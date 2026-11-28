@@ -154,7 +154,10 @@ Dependency Classes
    ``deps/<name>``, but they are not resolved by Bender. CVA6 currently uses this
    temporary model via ``make deps-cva6`` because its upstream Bender manifest
    requires an older ``pulp-platform/axi`` version than CoreJack, while Bender's
-   vendor-copy mode also trips over optional auxiliary upstream paths.
+   vendor-copy mode also trips over optional auxiliary upstream paths. VeeR
+   EL2 uses it as well, via ``make deps-veer_el2``, because its checkout needs
+   a patch and a generation step: VeeR's own Perl config script writes the
+   headers its RTL includes. See :doc:`veer_el2`.
 
 One known resolution conflict: ``clint`` and ``apb_uart`` declare
 ``register_interface ^0.3.x`` upstream while ``idma`` requires ``^0.4.3``. The

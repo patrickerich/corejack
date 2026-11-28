@@ -66,6 +66,8 @@ deps-base: $(BENDER_BIN) ## fetch shared base dependencies only
 deps-core: deps-base ## fetch only the selected CORE dependency
 	@if [ "$(CORE)" = "cva6" ]; then \
 		$(MAKE) deps-cva6; \
+	elif [ "$(CORE)" = "veer_el2" ]; then \
+		$(MAKE) deps-veer_el2; \
 	else \
 		$(PY) bin/deps_core.py --core "$(CORE)"; \
 	fi
@@ -114,4 +116,21 @@ deps-cva6: deps-base ## fetch CVA6 core dependency
 		git -C "$(CURDIR)/.bender/vendor/cva6" apply "$(CURDIR)/$$patch"; \
 	done
 
-.PHONY: bender deps deps-update deps-base deps-core deps-vendor deps-all deps-serv deps-picorv32 deps-cvw deps-cv32e40p deps-cv32e40x deps-cv32e40s deps-cva6
+# VeeR EL2 takes its configuration from headers that its own config script
+# generates. They are written next to the checkout, not into the repository.
+VEER_EL2_DIR := $(CURDIR)/.bender/vendor/veer_el2
+VEER_EL2_CFG := $(VEER_EL2_DIR)/snapshots/corejack
+
+deps-veer_el2: deps-base ## fetch VeeR EL2 core dependency and generate its config headers
+	@$(PY) bin/deps_core.py --core veer_el2
+	@for patch in $(VEER_EL2_PATCHES); do \
+		echo "Applying VeeR EL2 patch $$patch"; \
+		git -C "$(VEER_EL2_DIR)" apply "$(CURDIR)/$$patch"; \
+	done
+	@mkdir -p "$(VEER_EL2_CFG)"
+	@echo "Generating VeeR EL2 config headers: $(VEER_EL2_CONFIG)"
+	@cd "$(VEER_EL2_DIR)" && RV_ROOT="$(VEER_EL2_DIR)" BUILD_PATH="$(VEER_EL2_CFG)" \
+		perl configs/veer.config $(VEER_EL2_CONFIG) > "$(VEER_EL2_CFG)/veer_config.log" 2>&1 \
+		|| { tail -20 "$(VEER_EL2_CFG)/veer_config.log"; exit 1; }
+
+.PHONY: bender deps deps-update deps-base deps-core deps-vendor deps-all deps-serv deps-picorv32 deps-cvw deps-cv32e40p deps-cv32e40x deps-cv32e40s deps-cva6 deps-veer_el2

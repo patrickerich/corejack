@@ -54,7 +54,16 @@ else()
   set(COREJACK_RESET_AT_VECTOR_BASE 0)
 endif()
 
-if(COREJACK_CORE STREQUAL "serv" OR COREJACK_CORE STREQUAL "picorv32" OR COREJACK_CORE STREQUAL "cvw")
+# VeeR EL2 needs its memory-region and interrupt-controller setup in crt0.
+if(COREJACK_CORE STREQUAL "veer_el2")
+  set(COREJACK_VEER_EL2_SETUP 1)
+else()
+  set(COREJACK_VEER_EL2_SETUP 0)
+endif()
+
+# VeeR EL2's debug module is not connected yet.
+if(COREJACK_CORE STREQUAL "serv" OR COREJACK_CORE STREQUAL "picorv32" OR COREJACK_CORE STREQUAL "cvw"
+   OR COREJACK_CORE STREQUAL "veer_el2")
   set(COREJACK_HAS_JTAG_DEBUG 0)
 else()
   set(COREJACK_HAS_JTAG_DEBUG 1)

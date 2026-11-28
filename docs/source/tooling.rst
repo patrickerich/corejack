@@ -33,6 +33,9 @@ Check the host environment for the selected core/board and flow with:
    make check-tools FLOW=fpga
    make check-tools FLOW=debug
 
+VeeR EL2 also needs Perl, for the config script that generates its headers
+(:doc:`veer_el2`); ``make check-tools CORE=veer_el2`` reports it.
+
 Optional Generic RISC-V GNU Toolchain
 -------------------------------------
 

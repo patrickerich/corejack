@@ -50,3 +50,4 @@ compatible_cores:
   - serv
   - picorv32
   - cvw
+  - veer_el2

@@ -137,7 +137,7 @@ Simulation Targets
 ``make axi-smoke`` runs ``axi-addr-map-check``, ``axi-adapter-sim``,
 ``uart-loader-sim``, ``plic-sim``, ``mem-ss-bench``, ``sv-tb-smoke``, ``mem-bw-bench``, ``debug-sim``,
 ``cva6-reset-sim`` and ``core-reset-sim``, then ``sim-run-sw`` for each core in ``AXI_SMOKE_CORES`` (default
-``ibex cv32e40p cv32e40s cv32e40x cva6 serv picorv32 cvw``). Unsupported cores are intentionally excluded;
+``ibex cv32e40p cv32e40s cv32e40x cva6 serv picorv32 cvw veer_el2``). Unsupported cores are intentionally excluded;
 see :doc:`support_matrix`.
 
 ``make sim-sweep`` runs ``sim-run-sw`` for every app that ``make list-apps``
@@ -182,7 +182,7 @@ What a full ``axi-smoke`` actually costs
 The unit of cost is the **simulation**, not the test. Each simulation builds its
 own Verilator model; a model is never shared between simulations, because each
 one differs in either its toplevel, its cocotb module, or its compile-time core
-select (``-DCOREJACK_CORE_*``). A full run is 20 simulations, so 20 Verilator
+select (``-DCOREJACK_CORE_*``). A full run is 21 simulations, so 21 Verilator
 builds:
 
 .. list-table::
@@ -232,12 +232,12 @@ builds:
      - ``test_core_reset``
      - SERV, then PicoRV32
      - 1 each
-   * - core sweep, 8x
+   * - core sweep, 9x
      - ``test_soc_sw`` (``hello_world``)
      - one per ``AXI_SMOKE_CORES`` entry
      - 1 each
 
-That is **20 simulations and 38 cocotb tests**; the three ``sv-tb`` runs report
+That is **21 simulations and 39 cocotb tests**; the three ``sv-tb`` runs report
 PASS or FAIL themselves. The counts differ because a testbench
 file holds one or more ``@cocotb.test()`` functions and they all share the one
 model that simulation built - ``test_axi_adapters.py`` alone contributes 17. Tests

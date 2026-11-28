@@ -1,0 +1,59 @@
+name: veer_el2
+display_name: VeeR EL2
+
+integration:
+  sim: supported
+  fpga: planned
+  debug: planned
+
+dependency:
+  manager: project_local_git_checkout
+  package: veer_el2
+  path: deps/veer_el2
+  upstream: https://github.com/chipsalliance/Cores-VeeR-EL2.git
+  rev: c5c004589ee0a308b63278ee609e1597f61a4143
+
+adapter:
+  module: corejack_veer_el2_axi_adapter
+  file: rtl/cores/corejack_veer_el2_axi_adapter.sv
+
+platform:
+  core_type: 8
+  integration: native_axi
+
+wrapper:
+  module: el2_veer_wrapper
+
+fusesoc:
+  sim_target: sw-sim
+  core_flag: core_veer_el2
+
+isa:
+  xlen: 32
+  march: rv32imc
+  mabi: ilp32
+
+reset:
+  boot_addr: 0x80000080
+  mtvec_addr: 0x80000000
+
+debug:
+  supported: false
+
+buses:
+  instruction: axi
+  data: axi
+
+clocking:
+  validated_min_hz: 25000000
+  validated_max_hz: 25000000
+
+software:
+  default_target: sim
+  toolchain: riscv-multilib
+  zephyr:
+    status: planned
+
+compatible_boards:
+  - axku5
+  - arty_a7_100t

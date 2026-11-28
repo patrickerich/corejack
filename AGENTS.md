@@ -43,7 +43,8 @@ a combination — change the descriptor.
 
 - Defaults: `CORE=ibex BOARD=axku5`.
 - Cores: `ibex`, `cv32e40p`, `cv32e40s`, `cv32e40x`, `cva6` (RV64), `cvw`,
-  `serv`, `picorv32`. Boards: `axku5`, `arty_a7_100t`.
+  `serv`, `picorv32`, `veer_el2` (simulation only so far). Boards: `axku5`,
+  `arty_a7_100t`.
 - Scaffold new ones with `make new-core` / `make new-board` (they start as
   `planned`; the generated adapter/wrapper is a placeholder).
 
@@ -132,7 +133,8 @@ than `ubuntu-latest`.
 ## Architecture must-knows and gotchas
 
 - System fabric is the PULP `axi_xbar` crossbar (48-bit addr / 64-bit data).
-  RV32 cores reach it via split OBI → `soc_obi_to_axi`; CVA6 is AXI-native.
+  RV32 cores reach it via split OBI → `soc_obi_to_axi`; CVA6 and VeeR EL2 are
+  AXI-native and share one path (`gen_cva6_core_path` in `soc_top`).
   The crossbar carries non-RAM traffic plus debug SBA; every core's RAM-window
   traffic takes a direct `soc_mem_ss` port (RV32 via the instruction/data
   request routers, CVA6 via an `axi_demux`), and so does the iDMA data path.
@@ -156,8 +158,10 @@ than `ubuntu-latest`.
 - External IP is fetched, not vendored-in-tree: PULP `axi`, `apb`,
   `common_cells`, `idma`, `clint`, `obi`, `apb_uart`, `riscv-dbg` via Bender;
   cores `serv`/`picorv32`/`cvw`/`cv32e40p`/`cv32e40x`/`cv32e40s` via Bender
-  vendor packages; CVA6 fetched and patched by `mk/deps.mk`. Always
-  `make bender && make deps` before building.
+  vendor packages; CVA6 and VeeR EL2 fetched and patched by `mk/deps.mk`,
+  which also runs VeeR's own Perl config script to generate its headers
+  (see [VeeR EL2 Integration Notes](https://patrickerich.github.io/corejack/veer_el2.html)).
+  Always `make bender && make deps` before building.
 
 ### Memory map
 
