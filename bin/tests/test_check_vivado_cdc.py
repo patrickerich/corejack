@@ -29,11 +29,23 @@ def test_reviewed_crossings_pass(tmp_path: Path) -> None:
             "CDC-1\tCritical\tjtag_tck_pin\tcore_clk_raw\t"
             "i_soc_top/gen_platform.i_dmi_jtag/i_dmi_cdc/i_cdc_req/i_src/data_src_q_reg[3]/C\t"
             "i_soc_top/gen_platform.i_dm_top/i_dm_csrs/data_q_reg[0][3]/D",
-            "CDC-7\tCritical\tinput port clock\tcore_clk_raw\tsys_rst_n\tpll_locked_r_reg/CLR",
+            "CDC-7\tCritical\tinput port clock\tjtag_tck_pin\tjtag_trst_n\t"
+            "i_soc_top/gen_platform.i_dmi_jtag/address_q_reg[0]/CLR",
         ],
     )
     assert result.returncode == 0, result.stdout
     assert "Unreviewed" not in result.stdout
+
+
+def test_board_reset_crossing_fails(tmp_path: Path) -> None:
+    # report_cdc only reports this when the wrapper's reset synchronizer flops
+    # are not marked ASYNC_REG.
+    result = run_check(
+        tmp_path,
+        ["CDC-7\tCritical\tinput port clock\tcore_clk_raw\tsys_rst_n\tpll_locked_r_reg/CLR"],
+    )
+    assert result.returncode == 1
+    assert "pll_locked_r_reg" in result.stdout
 
 
 def test_new_crossing_fails(tmp_path: Path) -> None:

@@ -34,8 +34,10 @@ module soc_uart_sram_loader #(
   localparam int unsigned LaneWidth = (DataBytes > 1) ? $clog2(DataBytes) : 1;
   localparam int unsigned BaudDivRaw = ClockHz / Baud;
   localparam int unsigned BaudDiv = (BaudDivRaw > 0) ? BaudDivRaw : 1;
-  localparam int unsigned RxFirstSampleDiv = BaudDiv + (BaudDiv / 2);
-  localparam int unsigned BaudCntWidth = (RxFirstSampleDiv > 1) ? $clog2(RxFirstSampleDiv) : 1;
+  // Cycles from the start edge to the middle of the start bit.
+  localparam int unsigned RxStartDivRaw = BaudDiv / 2;
+  localparam int unsigned RxStartDiv = (RxStartDivRaw > 0) ? RxStartDivRaw : 1;
+  localparam int unsigned BaudCntWidth = (BaudDiv > 1) ? $clog2(BaudDiv) : 1;
 
   localparam logic [7:0] CmdPing = 8'h3f; // '?'
   localparam logic [7:0] CmdWrite = 8'h57; // 'W'
@@ -62,9 +64,9 @@ module soc_uart_sram_loader #(
   logic active_q;
   logic done_q;
 
-  logic rx_meta_q;
-  logic rx_sync_q;
+  logic rx_sync;
   logic rx_busy_q;
+  logic rx_start_q;
   logic [BaudCntWidth-1:0] rx_baud_cnt_q;
   logic [3:0] rx_bit_cnt_q;
   logic [7:0] rx_shift_q;
@@ -98,39 +100,53 @@ module soc_uart_sram_loader #(
   assign active_o = active_q;
   assign done_o = done_q;
 
+  // uart_rx_i is asynchronous to clk_i. The line idles high.
+  sync #(
+    .STAGES     (2),
+    .ResetValue (1'b1)
+  ) i_rx_sync (
+    .clk_i,
+    .rst_ni,
+    .serial_i (uart_rx_i),
+    .serial_o (rx_sync)
+  );
+
   always_ff @(posedge clk_i or negedge rst_ni) begin
     if (!rst_ni) begin
-      rx_meta_q     <= 1'b1;
-      rx_sync_q     <= 1'b1;
       rx_busy_q     <= 1'b0;
+      rx_start_q    <= 1'b0;
       rx_baud_cnt_q <= '0;
       rx_bit_cnt_q  <= '0;
       rx_shift_q    <= '0;
       rx_data_q     <= '0;
       rx_valid_q    <= 1'b0;
     end else begin
-      rx_meta_q  <= uart_rx_i;
-      rx_sync_q  <= rx_meta_q;
       rx_valid_q <= 1'b0;
 
       if (!active_q) begin
         rx_busy_q <= 1'b0;
       end else if (!rx_busy_q) begin
-        if (!rx_sync_q) begin
+        if (!rx_sync) begin
           rx_busy_q     <= 1'b1;
-          rx_baud_cnt_q <= BaudCntWidth'(RxFirstSampleDiv - 1);
+          rx_start_q    <= 1'b1;
+          rx_baud_cnt_q <= BaudCntWidth'(RxStartDiv - 1);
           rx_bit_cnt_q  <= '0;
         end
       end else if (rx_baud_cnt_q != '0) begin
         rx_baud_cnt_q <= rx_baud_cnt_q - 1'b1;
       end else begin
         rx_baud_cnt_q <= BaudCntWidth'(BaudDiv - 1);
-        if (rx_bit_cnt_q < 8) begin
-          rx_shift_q[rx_bit_cnt_q[2:0]] <= rx_sync_q;
+        if (rx_start_q) begin
+          // Middle of the start bit: a line that is high again was a glitch,
+          // not a frame.
+          rx_start_q <= 1'b0;
+          rx_busy_q  <= !rx_sync;
+        end else if (rx_bit_cnt_q < 8) begin
+          rx_shift_q[rx_bit_cnt_q[2:0]] <= rx_sync;
           rx_bit_cnt_q <= rx_bit_cnt_q + 1'b1;
         end else begin
           rx_busy_q <= 1'b0;
-          if (rx_sync_q) begin
+          if (rx_sync) begin
             rx_data_q  <= rx_shift_q;
             rx_valid_q <= 1'b1;
           end

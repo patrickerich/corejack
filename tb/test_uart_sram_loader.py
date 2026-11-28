@@ -93,3 +93,21 @@ async def ping_write_and_release_over_uart(dut):
     await wait_cycles(dut, 4)
     assert int(dut.active_o.value) == 0
     assert int(dut.done_o.value) == 1
+
+
+@cocotb.test()
+async def start_bit_glitch_is_ignored(dut):
+    cocotb.start_soon(Clock(dut.clk_i, 10, unit="ns").start())
+    await reset_dut(dut)
+
+    # A low pulse much shorter than half a bit is not a start bit. Received as
+    # a frame it would read as 0xff, which the loader answers with a NAK.
+    dut.uart_rx_i.value = 0
+    await wait_cycles(dut, 2)
+    dut.uart_rx_i.value = 1
+    for _ in range(14 * BIT_CYCLES):
+        await RisingEdge(dut.clk_i)
+        assert int(dut.uart_tx_o.value) == 1, "loader answered a glitch on its RX line"
+
+    await uart_send_byte(dut, ord("?"))
+    assert await uart_recv_byte(dut) == ACK
