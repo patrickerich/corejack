@@ -36,14 +36,23 @@ set_property IOSTANDARD LVCMOS33 [get_ports {jtag_tck jtag_tms jtag_trst_n jtag_
 set_property PULLTYPE PULLUP [get_ports {jtag_tms jtag_trst_n}]
 
 create_clock -period 100.000 -name jtag_tck_pin [get_ports jtag_tck]
-set_clock_groups -asynchronous \
-  -group [get_clocks jtag_tck_pin] \
-  -group [get_clocks -include_generated_clocks sys_clk_pin]
+# TCK is asynchronous to the SoC clock. The crossing is riscv-dbg's DMI
+# handshake (dmi_cdc, common_cells cdc_2phase_clearable), which needs its
+# request, acknowledge and data paths bounded by the shorter of the two clock
+# periods: the 40 ns SoC clock. -datapath_only leaves clock skew out of the
+# check, as befits an asynchronous pair, but still bounds the paths, which
+# set_clock_groups -asynchronous would not.
+set_max_delay -datapath_only 40.000 \
+  -from [get_clocks jtag_tck_pin] \
+  -to   [get_clocks -include_generated_clocks sys_clk_pin]
+set_max_delay -datapath_only 40.000 \
+  -from [get_clocks -include_generated_clocks sys_clk_pin] \
+  -to   [get_clocks jtag_tck_pin]
 
 set_max_delay -to   [get_ports {jtag_tdo}] 20
 set_max_delay -from [get_ports {jtag_tms}] 20
 set_max_delay -from [get_ports {jtag_tdi}] 20
-set_max_delay -from [get_ports {jtag_trst_n}] 20
+# TRST is an asynchronous reset by the JTAG standard.
 set_false_path -from [get_ports {jtag_trst_n}]
 
 set_property CLOCK_BUFFER_TYPE NONE [get_ports jtag_tck]

@@ -9,7 +9,7 @@
 # the RTL or add an entry here with the reason.
 #
 # CoreJack's own RTL runs on the single SoC clock, so every reviewed crossing
-# below belongs to the JTAG debug transport or a board reset input.
+# below belongs to the JTAG debug transport.
 
 # riscv-dbg's DMI crossing between the JTAG TCK and SoC clocks (dmi_cdc):
 # common_cells cdc_2phase_clearable, a two-phase handshake whose data registers
@@ -29,6 +29,6 @@ CDC-15 *.i_dmi_jtag/i_dmi_cdc/*  *.i_dmi_jtag/*
 # TCK-side DMI registers directly. The XDC declares it a false path.
 CDC-7  jtag_trst_n  *.i_dmi_jtag/*
 
-# The board reset input clears the first flop of the wrapper's reset
-# synchronizer asynchronously; that is what the synchronizer is for.
-CDC-7  sys_rst_n  pll_locked_r_reg/*
+# The board reset input into the wrapper's reset synchronizer has no entry:
+# with ASYNC_REG on both synchronizer flops, report_cdc does not report it. A
+# CDC-7 from the reset input means a wrapper is missing that attribute.

@@ -144,8 +144,9 @@ added.
 Clock-domain crossings are reviewed in ``cfg/vivado_cdc_allowlist.txt``, by
 ``report_cdc`` rule ID and both ends of the crossing. CoreJack's own RTL runs on the
 single SoC clock, so the reviewed crossings are all in the JTAG debug transport
-(``riscv-dbg``'s DMI handshake and the asynchronous JTAG TRST) plus the board
-reset input into its synchronizer. A new crossing - a second clock domain, or a
+(``riscv-dbg``'s DMI handshake and the asynchronous JTAG TRST). The board reset
+input goes into a synchronizer marked ``ASYNC_REG``, which ``report_cdc`` does
+not report. A new crossing - a second clock domain, or a
 signal sampled in another domain without a synchronizer - fails the build until
 it is reviewed. The reports are in the build's ``reports/`` directory:
 ``cdc_summary.rpt``, ``cdc_details.rpt``, and ``cdc_crossings.tsv``.

@@ -162,6 +162,10 @@ sequence for ``IdleTimeoutCycles`` (default one second at the loader clock) gets
 a NAK and the loader returns to idle, still active, so the host can retry the
 whole load.
 
+The receiver samples the RX line through a two-flop synchronizer. It samples
+the start bit again at mid-bit and drops the frame if the line is high by
+then, so a short glitch on the line is not received as a byte.
+
 Example byte stream for writing two bytes, ``0xa5`` and ``0x5a``, to
 ``0x80000003``:
 
@@ -202,6 +206,7 @@ This checks:
 -  unaligned byte writes into the 64-bit SRAM path
 -  ACK after write completion
 -  release after the ``G`` command
+-  no response to a low glitch shorter than half a bit on the RX line
 
 ``make axi-smoke`` also includes this regression.
 

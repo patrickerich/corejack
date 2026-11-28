@@ -156,8 +156,9 @@ def board_wrapper(args: argparse.Namespace) -> str:
   logic core_clk;
   logic pll_clkfb;
   logic pll_locked;
-  logic pll_locked_r;
-  logic rst_ni_raw;
+  // Reset synchronizer: keep the two flops together and out of retiming.
+  (* ASYNC_REG = "TRUE" *) logic pll_locked_r;
+  (* ASYNC_REG = "TRUE" *) logic rst_ni_raw;
   logic dmactive;
   logic debug_req;
   logic alert_minor;

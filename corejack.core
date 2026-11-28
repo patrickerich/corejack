@@ -389,6 +389,7 @@ targets:
         - trace_fst ? (--trace-fst --trace-structs)
         - trace_vcd ? (--trace --trace-structs)
     filesets:
+      - common_deps
       - tb_uart_loader_sv
       - tb_uart_loader_cocotb
       - lint_waivers
