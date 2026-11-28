@@ -405,6 +405,10 @@ support. Its local adapter bridges the core's AHB-Lite instruction/data traffic
 into the platform fabric. On FPGA, CVW uses the UART SRAM loader for bare-metal
 software loading. OpenOCD/GDB debug support remains unsupported.
 
+VeeR EL2 is present as a native AXI core descriptor with simulation support.
+FPGA and debug are ``planned``: it has a debug module of its own in place of
+the shared one, which is not connected yet. See :doc:`veer_el2`.
+
 The first implementation should prefer explicit, boring metadata over a complex
 generator. The descriptor format can grow once there are multiple real cores and
 boards to compare.

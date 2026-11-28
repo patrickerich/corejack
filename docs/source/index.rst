@@ -142,3 +142,4 @@ Core-Specific Notes
    :caption: Core-Specific Notes
 
    CV32E40X boot issue <cv32e40x_boot_issue>
+   VeeR EL2 integration <veer_el2>

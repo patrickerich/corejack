@@ -25,6 +25,15 @@ lint_off -rule SYMRSVDWORD -file "*/deps/*"
 lint_off -rule TIMESCALEMOD -file "*/deps/*"
 lint_off -rule UNOPTFLAT -file "*/deps/*"
 lint_off -rule SPLITVAR -file "*/deps/*"
+// VeeR EL2's el2_dec_tlu_ctl.sv holds two modules, and the file waiver above
+// does not take effect for it (it does once the second module is moved to a
+// file of its own), so its warnings are waived by rule and message. The same
+// goes for the parameter header its second module includes.
+lint_off -rule UNUSEDSIGNAL -file "*/deps/veer_el2/design/dec/el2_dec_tlu_ctl.sv" -match "*"
+lint_off -rule UNUSEDPARAM -file "*/deps/veer_el2/design/dec/el2_dec_tlu_ctl.sv" -match "*"
+lint_off -rule GENUNNAMED -file "*/deps/veer_el2/design/dec/el2_dec_tlu_ctl.sv" -match "*"
+lint_off -rule WIDTHTRUNC -file "*/deps/veer_el2/design/dec/el2_dec_tlu_ctl.sv" -match "*"
+lint_off -rule UNUSEDPARAM -file "*/deps/veer_el2/snapshots/corejack/el2_param.vh" -match "*'pt'*"
 lint_off -rule SELRANGE -file "*/corejack_ibex_design_*"
 lint_off -rule SYMRSVDWORD -file "*/corejack_ibex_design_*"
 lint_off -rule TIMESCALEMOD -file "*/corejack_ibex_design_*"
@@ -57,6 +66,9 @@ lint_off -rule UNUSEDSIGNAL -file "*/rtl/top/soc_top.sv" -match "*'data_axi_req'
 lint_off -rule UNUSEDSIGNAL -file "*/rtl/top/soc_top.sv" -match "*'core_axi_rsp'*"
 lint_off -rule UNUSEDSIGNAL -file "*/rtl/top/soc_top.sv" -match "*'cva6_axi_*"
 lint_off -rule UNUSEDSIGNAL -file "*/rtl/top/soc_top.sv" -match "*'mem_init_*"
+// VeeR EL2 has no debug ROM entry: it is debugged through its own debug module.
+lint_off -rule UNUSEDPARAM -file "*/rtl/top/soc_top.sv" -match "*'DmHaltAddr'*"
+lint_off -rule UNUSEDPARAM -file "*/rtl/top/soc_top.sv" -match "*'DmExceptionAddr'*"
 // The APB smoke port is only partly read once EnablePlatform = 1.
 lint_off -rule UNUSEDSIGNAL -file "*/rtl/top/soc_top.sv" -match "*'apb_req_i'*"
 // The CLINT is built for two harts; CoreJack has one.

@@ -365,12 +365,17 @@ module soc_top #(
                 end_addr:   {16'h0, PlicBaseAddr} + {16'h0, PlicSize}}
     };
 
-    if (CoreType == platform_pkg::CoreCva6) begin : gen_cva6_core_path
+    // CVA6 and VeeR EL2 are AXI initiators themselves and share the path that
+    // was built for CVA6, whose name the block and its signals keep.
+    localparam bit NativeAxiCore = (CoreType == platform_pkg::CoreCva6) ||
+                                   (CoreType == platform_pkg::CoreVeerEl2);
+
+    if (NativeAxiCore) begin : gen_cva6_core_path
       assign core_axi_req[1] = '0;
       assign instr_axi_rsp   = '0;
       assign data_axi_rsp    = '0;
 
-      // CVA6 is the only core that is itself the AXI initiator, so a core-only
+      // These cores are themselves the AXI initiator, so a core-only
       // reset can tear a transaction the fabric has already seen. The RV32 path
       // cannot: its bus-side blocks (OBI buffers, obi-to-axi bridges) sit on
       // rst_ni and own the fabric transaction, and the buffers' core-side
@@ -609,27 +614,49 @@ module soc_top #(
       assign data_wdata  = '0;
       assign data_rready = 1'b1;
 
-      corejack_cva6_axi_adapter #(
-        .BootAddr        ({32'h0, RamBaseAddr} + 64'h80),
-        .HartId          (64'h0),
-        .DmBaseAddr      ({32'h0, DebugBaseAddr}),
-        .DmHaltAddr      ({32'h0, DmHaltAddr}),
-        .DmExceptionAddr ({32'h0, DmExceptionAddr})
-      ) i_cva6_core (
-        .clk_i,
-        .rst_ni                 (core_rst_ni),
-        .debug_req_i            (debug_req_o),
-        .irq_software_i         (clint_ipi[0]),
-        .irq_timer_i            (clint_timer_irq[0]),
-        .irq_external_i         (plic_irq),
-        .axi_req_o              (cva6_axi_req),
-        .axi_rsp_i              (cva6_axi_rsp),
-        .alert_minor_o          (alert_minor_o),
-        .alert_major_internal_o (alert_major_internal_o),
-        .alert_major_bus_o      (alert_major_bus_o),
-        .debug_unavailable_o    (core_debug_unavailable),
-        .core_sleep_o           (core_sleep_o)
-      );
+      if (CoreType == platform_pkg::CoreCva6) begin : gen_cva6
+        corejack_cva6_axi_adapter #(
+          .BootAddr        ({32'h0, RamBaseAddr} + 64'h80),
+          .HartId          (64'h0),
+          .DmBaseAddr      ({32'h0, DebugBaseAddr}),
+          .DmHaltAddr      ({32'h0, DmHaltAddr}),
+          .DmExceptionAddr ({32'h0, DmExceptionAddr})
+        ) i_cva6_core (
+          .clk_i,
+          .rst_ni                 (core_rst_ni),
+          .debug_req_i            (debug_req_o),
+          .irq_software_i         (clint_ipi[0]),
+          .irq_timer_i            (clint_timer_irq[0]),
+          .irq_external_i         (plic_irq),
+          .axi_req_o              (cva6_axi_req),
+          .axi_rsp_i              (cva6_axi_rsp),
+          .alert_minor_o          (alert_minor_o),
+          .alert_major_internal_o (alert_major_internal_o),
+          .alert_major_bus_o      (alert_major_bus_o),
+          .debug_unavailable_o    (core_debug_unavailable),
+          .core_sleep_o           (core_sleep_o)
+        );
+      end else begin : gen_veer_el2
+        // VeeR EL2 does not take the debug request: its debug works through a
+        // debug module of its own, which is not connected yet.
+        corejack_veer_el2_axi_adapter #(
+          .BootAddr (RamBaseAddr + 32'h80),
+          .NmiAddr  (RamBaseAddr)
+        ) i_veer_el2_core (
+          .clk_i,
+          .rst_ni                 (core_rst_ni),
+          .irq_software_i         (clint_ipi[0]),
+          .irq_timer_i            (clint_timer_irq[0]),
+          .irq_external_i         (plic_irq),
+          .axi_req_o              (cva6_axi_req),
+          .axi_rsp_i              (cva6_axi_rsp),
+          .alert_minor_o          (alert_minor_o),
+          .alert_major_internal_o (alert_major_internal_o),
+          .alert_major_bus_o      (alert_major_bus_o),
+          .debug_unavailable_o    (core_debug_unavailable),
+          .core_sleep_o           (core_sleep_o)
+        );
+      end
     end else begin : gen_rv32_core_path
       assign core_axi_req[0] = instr_axi_req;
       assign core_axi_req[1] = data_axi_req;

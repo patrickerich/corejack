@@ -43,6 +43,27 @@ reset_handler:
 _start:
   .global _start
 
+#if COREJACK_VEER_EL2_SETUP
+  # VeeR EL2 reads and writes whole 64-bit words unless a 256 MiB region is
+  # marked as having side effects in its mrac CSR (0x7c0, bit 2n+1 for region
+  # n). Mark region 0 (debug, iDMA, CLINT, PLIC) and region 1 (UART) before the
+  # first peripheral access, or a register read also reads its neighbour.
+  li t0, 0xa
+  .option push
+  .option arch, +zicsr
+  csrw 0x7c0, t0
+  .option pop
+
+  # VeeR takes external interrupts only through its own interrupt controller,
+  # and the PLIC output is that controller's source 1. Give it priority 1 and
+  # enable it, so that mip.MEIP follows the PLIC as on the other cores.
+  li t0, 0xf00c0000    # controller base: priority of source 1 at +0x4
+  li t1, 1
+  sw t1, 4(t0)
+  li t0, 0xf00c2000    # enable of source 1 at +0x2004
+  sw t1, 4(t0)
+#endif
+
   la x26, _bss_start
   la x27, _bss_end
   bge x26, x27, zero_loop_end

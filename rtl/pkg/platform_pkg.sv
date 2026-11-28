@@ -10,7 +10,8 @@ package platform_pkg;
     CoreCva6 = 4,
     CoreServ = 5,
     CorePicorv32 = 6,
-    CoreCvw = 7
+    CoreCvw = 7,
+    CoreVeerEl2 = 8
   } core_type_e;
 
   typedef enum logic [1:0] {

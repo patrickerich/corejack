@@ -29,6 +29,11 @@ VERIBLE_SHA256_LINUX_ARM64 ?= e6184011e93eb843fe0b5f1ecc60dcb06eec0ca05784f5caff
 ZEPHYR_VERSION ?= v4.4.0
 ZEPHYR_APP ?= corejack_hello
 CVA6_PATCHES := patches/cva6/0001-fix-rv64-misa-mxl-width.patch
+VEER_EL2_PATCHES := patches/veer_el2/0001-drop-unused-bit-vector.patch
+# No closely coupled memories and no instruction cache: all code and data sit
+# in the SoC RAM, as for the other cores. One interrupt source, fed by the PLIC.
+VEER_EL2_CONFIG := -target=default -set=iccm_enable=0 -set=dccm_enable=0 \
+                   -set=icache_enable=0 -set=pic_total_int=1
 
 BENDER_DIR := $(TOOLS_DIR)/bender-v$(BENDER_VERSION)
 BENDER_BIN := $(BENDER_DIR)/bender
@@ -59,7 +64,7 @@ UART_LOADER_ADDR ?= 0x80000000
 UART_LOADER_CHUNK_SIZE ?= 4096
 UART_LOADER_TIMEOUT ?= 2
 UART_LOADER_EXPECT ?=
-AXI_SMOKE_CORES ?= ibex cv32e40p cv32e40s cv32e40x cva6 serv picorv32 cvw
+AXI_SMOKE_CORES ?= ibex cv32e40p cv32e40s cv32e40x cva6 serv picorv32 cvw veer_el2
 
 TARGET_CONFIG := $(shell $(PY) bin/validate_target.py --core "$(CORE)" --board "$(BOARD)" --make --allow-planned 2>/dev/null)
 $(eval $(TARGET_CONFIG))

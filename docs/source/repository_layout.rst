@@ -20,7 +20,7 @@ RTL
    not wired in).
 -  ``rtl/cores/`` - core adapters and the multi-core ``corejack_core_region``.
    Adapters exist for Ibex, CV32E40P, CV32E40S, CV32E40X, CVA6, SERV, PicoRV32,
-   and CVW/Wally, plus small per-core shims and renamed third-party overrides
+   CVW/Wally, and VeeR EL2, plus small per-core shims and renamed third-party overrides
    (e.g. the ``cvw_*`` copies that avoid module-name collisions).
 -  ``rtl/bus/`` - fabric building blocks (``soc_obi_to_axi``, ``soc_axi_to_mem``,
    ``soc_axi_to_apb``, ``soc_axi_to_dm``, ``soc_axi_to_reg``,

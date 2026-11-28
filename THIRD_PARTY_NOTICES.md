@@ -46,6 +46,9 @@ Current Bender-managed dependency families include:
 - `pulp-platform/obi`
 - `openhwgroup/cv32e40p` (optional checkout via Bender `vendor_package`)
 - `olofk/serv` (optional checkout via Bender `vendor_package`)
+- `chipsalliance/Cores-VeeR-EL2` (optional pinned checkout via
+  `make deps-veer_el2`, Apache-2.0; `patches/veer_el2/` is applied to the
+  checkout, not committed as modified source)
 
 These dependencies include permissive hardware/software licenses such as
 Apache-2.0 and Solderpad Hardware License variants. Consult each fetched

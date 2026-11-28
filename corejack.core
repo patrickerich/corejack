@@ -53,6 +53,9 @@ filesets:
   core_cvw_rtl:
     depend:
       - corejack:cores:cvw:0.3.0
+  core_veer_el2_rtl:
+    depend:
+      - corejack:cores:veer_el2:0.3.0
   core_region_rtl:
     files:
       - rtl/cores/corejack_core_region.sv
@@ -256,6 +259,12 @@ targets:
         - core_serv ? (-DCOREJACK_CORE_SERV)
         - core_picorv32 ? (-DCOREJACK_CORE_PICORV32)
         - core_cvw ? (-DCOREJACK_CORE_CVW)
+        - core_veer_el2 ? (-DCOREJACK_CORE_VEER_EL2)
+        # The macros VeeR's RTL reads: AXI4 bus, enable flops in place of most
+        # gated clocks, and the name of its clock-gate cell for the rest.
+        - core_veer_el2 ? (-DRV_BUILD_AXI4)
+        - core_veer_el2 ? (-DRV_FPGA_OPTIMIZE)
+        - core_veer_el2 ? (-DTEC_RV_ICG=clockhdr)
         - core_cv32e40x ? (-DDEBUG_TEST_HOOKS)
         - core_cv32e40s ? (-DDEBUG_TEST_HOOKS)
         - core_cva6 ? (-DDEBUG_TEST_HOOKS)
@@ -271,6 +280,7 @@ targets:
       - core_cva6 ? (core_cva6_rtl)
       - core_serv ? (core_serv_rtl)
       - core_picorv32 ? (core_picorv32_rtl)
+      - core_veer_el2 ? (core_veer_el2_rtl)
       - core_cvw ? (core_cvw_rtl)
       - core_region ? (core_region_rtl)
       - tb_sw_sv
@@ -460,6 +470,10 @@ targets:
         - -Wall
         - -Wno-fatal
         - -GEnablePlatform=1
+        # As in sw-sim.
+        - core_veer_el2 ? (-DRV_BUILD_AXI4)
+        - core_veer_el2 ? (-DRV_FPGA_OPTIMIZE)
+        - core_veer_el2 ? (-DTEC_RV_ICG=clockhdr)
     filesets_append:
       - lint_waivers
       - core_ibex ? (core_ibex_rtl)
@@ -469,6 +483,7 @@ targets:
       - core_cva6 ? (core_cva6_rtl)
       - core_serv ? (core_serv_rtl)
       - core_picorv32 ? (core_picorv32_rtl)
+      - core_veer_el2 ? (core_veer_el2_rtl)
       - core_cvw ? (core_cvw_rtl)
       - core_region ? (core_region_rtl)
     parameters:
@@ -490,6 +505,7 @@ targets:
       - core_cva6 ? (core_cva6_rtl)
       - core_serv ? (core_serv_rtl)
       - core_picorv32 ? (core_picorv32_rtl)
+      - core_veer_el2 ? (core_veer_el2_rtl)
       - core_cvw ? (core_cvw_rtl)
       - core_region ? (core_region_rtl)
       - board_axku5 ? (board_axku5_rtl)

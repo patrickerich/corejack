@@ -247,6 +247,9 @@ def main() -> int:
         Tool("Bender", "bender", ("--version",), ("all",), (bender_bin,)),
         Tool("FuseSoC", "fusesoc", ("--version",), ("all",), (venv_bin,)),
     ]
+    if args.core == "veer_el2":
+        # VeeR EL2's config script (make deps-veer_el2) is Perl.
+        core_tools.append(Tool("Perl", "perl", ("--version",), ("all",)))
     for tool in core_tools:
         all_ok &= check_tool(tool, args.flow)
 

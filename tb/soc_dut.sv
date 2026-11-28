@@ -18,6 +18,8 @@ module soc_dut;
   localparam int unsigned SocCoreType = CorePicorv32;
 `elsif COREJACK_CORE_CVW
   localparam int unsigned SocCoreType = CoreCvw;
+`elsif COREJACK_CORE_VEER_EL2
+  localparam int unsigned SocCoreType = CoreVeerEl2;
 `else
   localparam int unsigned SocCoreType = CoreIbex;
 `endif
@@ -264,6 +266,13 @@ module soc_dut;
   end
 
 `ifdef COREJACK_CORE_CVA6
+  `define _COREJACK_AXI_CORE_PATH
+`elsif COREJACK_CORE_VEER_EL2
+  `define _COREJACK_AXI_CORE_PATH
+`endif
+
+`ifdef _COREJACK_AXI_CORE_PATH
+  // CVA6 and VeeR EL2 share soc_top's AXI core path, named after CVA6.
   // The fabric side of soc_axi_reset_bridge must obey the handshake rule
   // through every core reset; the core side may not (the core legally drops
   // its valids in reset), so it is not checked on rst_ni.
@@ -274,7 +283,7 @@ module soc_dut;
     .rsp_i(i_soc_top.gen_platform.gen_cva6_core_path.cva6_bridge_rsp)
   );
 
-  // CVA6's RAM leg bypasses the crossbar, so the checkers above do not see it.
+  // The core's RAM leg bypasses the crossbar, so the checkers above do not see it.
   soc_axi_protocol_checker i_cva6_ram_axi_checker (
     .clk_i(clk_i),
     .rst_ni(rst_ni),
@@ -282,6 +291,7 @@ module soc_dut;
     .rsp_i(i_soc_top.gen_platform.gen_cva6_core_path.cva6_route_rsp[1])
   );
 `endif
+`undef _COREJACK_AXI_CORE_PATH
 
   // The iDMA's memory leg bypasses the crossbar as well.
   soc_axi_protocol_checker i_dma_mem_axi_checker (
@@ -340,23 +350,28 @@ module soc_dut;
 
 `ifdef COREJACK_CORE_CVA6
   assign dbg_cva6_debug_mode   =
-      i_soc_top.gen_platform.gen_cva6_core_path.i_cva6_core.i_cva6.debug_mode;
+      i_soc_top.gen_platform.gen_cva6_core_path.gen_cva6.i_cva6_core.i_cva6.debug_mode;
   assign dbg_cva6_set_debug_pc =
-      i_soc_top.gen_platform.gen_cva6_core_path.i_cva6_core.i_cva6.set_debug_pc;
+      i_soc_top.gen_platform.gen_cva6_core_path.gen_cva6.i_cva6_core.i_cva6.set_debug_pc;
   assign dbg_cva6_halt_frontend =
-      i_soc_top.gen_platform.gen_cva6_core_path.i_cva6_core.i_cva6.halt_frontend;
+      i_soc_top.gen_platform.gen_cva6_core_path.gen_cva6.i_cva6_core.i_cva6.halt_frontend;
   assign dbg_cva6_frontend_req =
-      i_soc_top.gen_platform.gen_cva6_core_path.i_cva6_core.i_cva6.i_frontend.icache_dreq_o.req;
+      i_soc_top.gen_platform.gen_cva6_core_path.gen_cva6.i_cva6_core.i_cva6.i_frontend.
+      icache_dreq_o.req;
   assign dbg_cva6_frontend_ready =
-      i_soc_top.gen_platform.gen_cva6_core_path.i_cva6_core.i_cva6.i_frontend.icache_dreq_i.ready;
+      i_soc_top.gen_platform.gen_cva6_core_path.gen_cva6.i_cva6_core.i_cva6.i_frontend.
+      icache_dreq_i.ready;
   assign dbg_cva6_frontend_valid =
-      i_soc_top.gen_platform.gen_cva6_core_path.i_cva6_core.i_cva6.i_frontend.icache_dreq_i.valid;
+      i_soc_top.gen_platform.gen_cva6_core_path.gen_cva6.i_cva6_core.i_cva6.i_frontend.
+      icache_dreq_i.valid;
   assign dbg_cva6_frontend_npc =
-      i_soc_top.gen_platform.gen_cva6_core_path.i_cva6_core.i_cva6.i_frontend.npc_q;
+      i_soc_top.gen_platform.gen_cva6_core_path.gen_cva6.i_cva6_core.i_cva6.i_frontend.npc_q;
   assign dbg_cva6_frontend_vaddr =
-      i_soc_top.gen_platform.gen_cva6_core_path.i_cva6_core.i_cva6.i_frontend.icache_dreq_o.vaddr;
+      i_soc_top.gen_platform.gen_cva6_core_path.gen_cva6.i_cva6_core.i_cva6.i_frontend.
+      icache_dreq_o.vaddr;
   assign dbg_cva6_frontend_data = 64'(
-      i_soc_top.gen_platform.gen_cva6_core_path.i_cva6_core.i_cva6.i_frontend.icache_dreq_i.data);
+      i_soc_top.gen_platform.gen_cva6_core_path.gen_cva6.i_cva6_core.i_cva6.i_frontend.
+      icache_dreq_i.data);
   assign dbg_cva6_axi_aw_valid = i_soc_top.gen_platform.cva6_axi_req.aw_valid;
   assign dbg_cva6_axi_aw_ready = i_soc_top.gen_platform.cva6_axi_rsp.aw_ready;
   assign dbg_cva6_axi_w_valid  = i_soc_top.gen_platform.cva6_axi_req.w_valid;

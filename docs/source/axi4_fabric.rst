@@ -74,6 +74,10 @@ therefore carry a wider ID than the initiator side (``AxiIdWidth + $clog2(N)`` f
 ``N`` initiators); ``soc_bus_pkg`` defines the matching ``soc_axi_mst_*`` types and
 the target adapters are parameterized to accept them.
 
+VeeR EL2 is the second native AXI core. Its adapter joins its fetch and
+load/store ports into one AXI port, and from there it takes the CVA6 path
+described next; see :doc:`veer_el2`.
+
 CVA6 is integrated as a native AXI core and follows the same dual-port shape as
 the RV32 routers: behind the reset-isolation stage, an ``axi_demux`` decodes each
 AW/AR address and sends RAM-window transactions to a dedicated ``soc_axi_to_mem``
@@ -390,7 +394,7 @@ Run the full AXI fabric smoke:
 
 The default supported-core simulation set is controlled by ``AXI_SMOKE_CORES``
 in the Makefile and currently covers ``ibex``, ``cv32e40p``, ``cv32e40s``,
-``cv32e40x``, ``cva6``, ``serv``, ``picorv32``, and ``cvw``.
+``cv32e40x``, ``cva6``, ``serv``, ``picorv32``, ``cvw``, and ``veer_el2``.
 
 Unsupported cores are not part of the default AXI smoke target and their
 optional RTL dependencies are not required for the default ``debug-sim`` gate.
