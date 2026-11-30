@@ -3,6 +3,7 @@ zephyr_sources(
   ${ZEPHYR_BASE}/soc/common/riscv-privileged/vector.S
 )
 zephyr_sources_ifdef(CONFIG_SOC_COREJACK_SERV spin_cpu_idle.c)
+zephyr_sources_ifdef(CONFIG_SOC_COREJACK_VEER_EL2 veer_el2_reset_hook.S)
 
 zephyr_include_directories(.)
 

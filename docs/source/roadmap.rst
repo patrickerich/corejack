@@ -13,10 +13,12 @@ Both FPGA board targets - ``axku5`` (ALINX AXKU5, Kintex UltraScale+) and
 ``arty_a7_100t`` (Arty A7-100T, Artix-7) - are hardware-validated across the
 supported core set with the crossbar fabric: a full ``make fpga-accept``
 regression builds a bitstream, programs the board, and runs bare-metal
-``hello_world`` for all eight cores - OpenOCD/GDB load/run for the
-debug-capable cores (ibex, cv32e40p, cv32e40x, cv32e40s, cva6) and the UART SRAM loader
-for the rest (serv, picorv32, cvw). Zephyr console/timer smoke is validated on
-both boards for the six Zephyr-capable cores.
+``hello_world`` for every core the board supports (nine on the AXKU5, eight on
+the Arty A7-100T, which does not carry VeeR EL2) - OpenOCD/GDB load/run for the
+debug-capable cores (ibex, cv32e40p, cv32e40x, cv32e40s, cva6, veer_el2) and
+the UART SRAM loader for the rest (serv, picorv32, cvw). Zephyr console/timer
+smoke is validated for the seven Zephyr-capable cores, on both boards except
+for VeeR EL2 (AXKU5 only).
 
 Platform pieces:
 

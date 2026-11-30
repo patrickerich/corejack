@@ -244,5 +244,5 @@ Core ISA Summary
      - ``rv32``
      - ``rv32imc``
      - ``ilp32``
-     - planned
+     - initial_supported
      - ``axku5``

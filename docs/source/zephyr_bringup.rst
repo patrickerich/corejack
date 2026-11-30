@@ -2,7 +2,7 @@ Zephyr Bring-Up
 ===============
 
 CoreJack's Zephyr targets are the supported cores on both FPGA boards, AXKU5
-and Arty A7-100T. The goal is to reuse the validated FPGA hardware path and add
+and Arty A7-100T (VeeR EL2 on the AXKU5 only). The goal is to reuse the validated FPGA hardware path and add
 a Zephyr software stack on top of it. Zephyr support is a per-core capability (see
 the Core ISA Summary in :doc:`support_matrix`); a board only
 needs to bring up and have enough RAM to hold the image.
@@ -29,7 +29,7 @@ Initial Target
    ``CORE`` and ``BOARD``.
 -  CoreJack core/board pairs: ``CORE=ibex``, ``cv32e40p``, ``cv32e40x``,
    ``cv32e40s``, ``cva6``, or ``serv``, each with ``BOARD=axku5`` or
-   ``BOARD=arty_a7_100t``
+   ``BOARD=arty_a7_100t``, and ``CORE=veer_el2`` with ``BOARD=axku5``
 -  SERV is loaded through the UART SRAM loader rather than OpenOCD/GDB
 -  AXKU5 executable image region: ``0x80000000`` to ``0x8003ffff``
 -  AXKU5 Zephyr RAM region: ``0x80040000`` to ``0x800fffff``
@@ -132,6 +132,9 @@ through the UART SRAM loader:
 SERV uses its own idle override to avoid Zephyr's default RISC-V
 ``wfi`` idle instruction. The upstream SERV Zephyr support uses the same approach
 because SERV can trap or lock up on ``wfi``.
+
+VeeR EL2 needs two settings before the first peripheral access, which a
+reset hook makes; see :doc:`veer_el2`.
 
 PicoRV32 is not a supported Zephyr runtime target in the current CoreJack
 integration. Zephyr's normal RISC-V port uses the standard privileged reset and

@@ -55,7 +55,7 @@ software:
   default_target: fpga
   toolchain: riscv-multilib
   zephyr:
-    status: planned
+    status: initial_supported
 
 compatible_boards:
   - axku5
