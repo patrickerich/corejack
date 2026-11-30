@@ -51,10 +51,11 @@ Who It's For
 What Makes It Different
 -----------------------
 
-1. **Swappable cores at a clean adapter boundary.** The current
-   release ships adapters for eight RISC-V cores drawn from three
-   upstream communities - lowRISC (Ibex); the OpenHW Group
-   (CV32E40P, CV32E40S, CV32E40X, CVA6, and CORE-V-Wally); and the
+1. **Swappable cores at a clean adapter boundary.** CoreJack ships
+   adapters for nine RISC-V cores drawn from four upstream
+   communities - lowRISC (Ibex); the OpenHW Group
+   (CV32E40P, CV32E40S, CV32E40X, CVA6, and CORE-V-Wally); CHIPS
+   Alliance (VeeR EL2); and the
    independent low-area cores SERV and PicoRV32. That set is a
    starting point, not a fixed list: the platform is built to keep
    growing, and ``make new-core`` scaffolds the descriptor, FuseSoC
