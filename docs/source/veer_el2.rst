@@ -19,7 +19,8 @@ Status
    `Timing on the Arty A7-100T`_.
 -  **Debug: supported.** Through the JTAG front end the other cores use and
    VeeR's own debug module. See `Debug`_.
--  **Zephyr: planned.**
+-  **Zephyr: initial support on the AXKU5.** Console, machine timer and PLIC
+   interrupt, as for the other Zephyr cores. See `Zephyr`_.
 
 Source and Configuration
 ------------------------
@@ -94,6 +95,7 @@ What the Startup Code Must Do
 -----------------------------
 
 ``sw/c/common/crt0.S`` does two things for VeeR before any C code runs.
+Zephyr does the same two in a reset hook; see `Zephyr`_.
 
 **Mark the peripheral regions.** VeeR's load/store unit reads and writes whole
 64-bit words, aligned to 8 bytes, unless the address lies in a region marked
@@ -174,6 +176,30 @@ Three things differ from the other cores and are worth knowing:
 ``make veer-debug-sim`` runs this path in simulation through the JTAG pins:
 halt, register access, memory access both ways, a program loaded and run by
 the debugger, and ``ndmreset``.
+
+Zephyr
+------
+
+VeeR is one more Zephyr SoC, ``corejack_veer_el2``, on the shared CoreJack
+RV32 platform (:doc:`zephyr_bringup`), with one board target,
+``corejack_axku5/corejack_veer_el2``. It differs from the other cores in three
+points:
+
+-  **Reset hook.** Zephyr's start code calls ``soc_reset_hook`` before
+   anything else when a SoC asks for it. VeeR's hook,
+   :repofile:`sw/zephyr/soc/corejack/corejack_rv32/veer_el2_reset_hook.S`,
+   marks the peripheral regions in ``mrac`` and enables source 1 of VeeR's
+   interrupt controller, as described under `What the Startup Code Must Do`_.
+   After that Zephyr's standard PLIC, timer and UART drivers work unchanged.
+-  **Instruction set.** The Zephyr build uses RV32IMC, like the bare-metal
+   build (``isa.march`` in :repofile:`cfg/cores/veer_el2.yaml`). The
+   bit-manipulation extensions are not used.
+-  **Bus errors.** Zephyr keeps no handler at VeeR's NMI vector (the RAM
+   base), so a bus error on a store is not reported the way Zephyr reports
+   other faults.
+
+On the AXKU5 the demo app passes FPGA acceptance, and Zephyr's shell and the
+DMA tests described in :doc:`zephyr_bringup` run as on the other cores.
 
 Timing on the Arty A7-100T
 --------------------------

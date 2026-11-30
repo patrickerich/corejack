@@ -419,7 +419,7 @@ into the platform fabric. On FPGA, CVW uses the UART SRAM loader for bare-metal
 software loading. OpenOCD/GDB debug support remains unsupported.
 
 VeeR EL2 is present as a native AXI core descriptor with simulation, FPGA and
-debug support. It has a debug module of its own in place of the shared one
+debug support and initial Zephyr support. It has a debug module of its own in place of the shared one
 (``debug.module: core``), and ``compatible_boards`` lists only the AXKU5,
 because it does not reliably meet timing on the Arty A7-100T. See
 :doc:`veer_el2`.

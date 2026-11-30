@@ -9,3 +9,4 @@ board:
     - name: corejack_cv32e40s
     - name: corejack_cva6
     - name: corejack_serv
+    - name: corejack_veer_el2
