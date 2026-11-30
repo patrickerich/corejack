@@ -123,6 +123,11 @@ Simulation Targets
      - ``soc_dut`` / ``test_core_reset``
      - no
      - :doc:`riscv_dbg_integration`
+   * - ``make veer-debug-sim``
+     - VeeR EL2 debug through the JTAG pins: halt, registers, memory, a loaded program, ``ndmreset``
+     - ``soc_dut`` / ``test_veer_el2_debug``
+     - no
+     - :doc:`veer_el2`
    * - ``make axi-smoke``
      - aggregate gate: address-map check, every focused sim above, then ``hello_world`` on each supported core
      - (composite)
@@ -136,7 +141,7 @@ Simulation Targets
 
 ``make axi-smoke`` runs ``axi-addr-map-check``, ``axi-adapter-sim``,
 ``uart-loader-sim``, ``plic-sim``, ``mem-ss-bench``, ``sv-tb-smoke``, ``mem-bw-bench``, ``debug-sim``,
-``cva6-reset-sim`` and ``core-reset-sim``, then ``sim-run-sw`` for each core in ``AXI_SMOKE_CORES`` (default
+``cva6-reset-sim``, ``core-reset-sim`` and ``veer-debug-sim``, then ``sim-run-sw`` for each core in ``AXI_SMOKE_CORES`` (default
 ``ibex cv32e40p cv32e40s cv32e40x cva6 serv picorv32 cvw veer_el2``). Unsupported cores are intentionally excluded;
 see :doc:`support_matrix`.
 
@@ -182,7 +187,7 @@ What a full ``axi-smoke`` actually costs
 The unit of cost is the **simulation**, not the test. Each simulation builds its
 own Verilator model; a model is never shared between simulations, because each
 one differs in either its toplevel, its cocotb module, or its compile-time core
-select (``-DCOREJACK_CORE_*``). A full run is 21 simulations, so 21 Verilator
+select (``-DCOREJACK_CORE_*``). A full run is 22 simulations, so 22 Verilator
 builds:
 
 .. list-table::
@@ -203,7 +208,7 @@ builds:
    * - ``uart-loader-sim``
      - ``test_uart_sram_loader``
      - ibex
-     - 1
+     - 2
    * - ``plic-sim``
      - ``test_plic``
      - ibex
@@ -227,17 +232,21 @@ builds:
    * - ``cva6-reset-sim``
      - ``test_cva6_reset_isolation``
      - CVA6
-     - 1
+     - 4
    * - ``core-reset-sim``, 2x
      - ``test_core_reset``
      - SERV, then PicoRV32
      - 1 each
+   * - ``veer-debug-sim``
+     - ``test_veer_el2_debug``
+     - VeeR EL2
+     - 3
    * - core sweep, 9x
      - ``test_soc_sw`` (``hello_world``)
      - one per ``AXI_SMOKE_CORES`` entry
      - 1 each
 
-That is **21 simulations and 39 cocotb tests**; the three ``sv-tb`` runs report
+That is **22 simulations and 46 cocotb tests**; the three ``sv-tb`` runs report
 PASS or FAIL themselves. The counts differ because a testbench
 file holds one or more ``@cocotb.test()`` functions and they all share the one
 model that simulation built - ``test_axi_adapters.py`` alone contributes 17. Tests

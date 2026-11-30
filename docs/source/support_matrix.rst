@@ -88,13 +88,6 @@ Digilent Arty A7-100T (``arty_a7_100t``)
      - UART loader
      - unsupported
      - yes
-   * - ``veer_el2``
-     - VeeR EL2
-     - supported
-     - planned
-     - none
-     - planned
-     - no
 
 ALINX AXKU5 (``axku5``)
 -----------------------
@@ -172,10 +165,10 @@ ALINX AXKU5 (``axku5``)
    * - ``veer_el2``
      - VeeR EL2
      - supported
-     - planned
-     - none
-     - planned
-     - no
+     - supported
+     - OpenOCD/GDB
+     - supported
+     - yes
 
 Core ISA Summary
 ----------------
@@ -252,4 +245,4 @@ Core ISA Summary
      - ``rv32imc``
      - ``ilp32``
      - planned
-     - ``axku5``, ``arty_a7_100t``
+     - ``axku5``

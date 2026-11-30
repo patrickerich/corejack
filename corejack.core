@@ -19,6 +19,20 @@ parameters:
     default: 262144
     paramtype: vlogparam
     description: Shared SRAM size in 32-bit words, derived from cfg/boards/<board>.yaml memory.ram_bytes / 4 (default 1 MiB)
+  # VeeR EL2's build switches, for the FPGA target. The simulation targets
+  # pass the same three as -D options.
+  RV_BUILD_AXI4:
+    datatype: bool
+    paramtype: vlogdefine
+    description: VeeR EL2 with AXI4 bus ports
+  RV_FPGA_OPTIMIZE:
+    datatype: bool
+    paramtype: vlogdefine
+    description: VeeR EL2 with enable flops in place of gated clocks
+  TECH_SPECIFIC_EC_RV_ICG:
+    datatype: bool
+    paramtype: vlogdefine
+    description: VeeR EL2 without its behavioural clock-gate cell, which the FPGA option leaves unused
 
 filesets:
   common_deps:
@@ -143,6 +157,10 @@ filesets:
     files:
       - tb/test_core_reset.py : {file_type : user, copyto : .}
 
+  tb_veer_el2_debug_cocotb:
+    files:
+      - tb/test_veer_el2_debug.py : {file_type : user, copyto : .}
+
   tb_axi_adapter_sv:
     files:
       - tb/soc_axi_protocol_checker.sv
@@ -260,11 +278,11 @@ targets:
         - core_picorv32 ? (-DCOREJACK_CORE_PICORV32)
         - core_cvw ? (-DCOREJACK_CORE_CVW)
         - core_veer_el2 ? (-DCOREJACK_CORE_VEER_EL2)
-        # The macros VeeR's RTL reads: AXI4 bus, enable flops in place of most
-        # gated clocks, and the name of its clock-gate cell for the rest.
+        # The macros VeeR's RTL reads: AXI4 bus, enable flops in place of gated
+        # clocks, and no behavioural clock-gate cell, which that leaves unused.
         - core_veer_el2 ? (-DRV_BUILD_AXI4)
         - core_veer_el2 ? (-DRV_FPGA_OPTIMIZE)
-        - core_veer_el2 ? (-DTEC_RV_ICG=clockhdr)
+        - core_veer_el2 ? (-DTECH_SPECIFIC_EC_RV_ICG)
         - core_cv32e40x ? (-DDEBUG_TEST_HOOKS)
         - core_cv32e40s ? (-DDEBUG_TEST_HOOKS)
         - core_cva6 ? (-DDEBUG_TEST_HOOKS)
@@ -339,6 +357,36 @@ targets:
       - core_region_rtl
       - tb_sw_sv
       - tb_cva6_reset_cocotb
+      - lint_waivers
+      - sim_waivers
+    toplevel: soc_dut
+
+  # VeeR EL2 debug through the JTAG pins. Separate from debug-sim for the same
+  # reason as cva6-reset-sim, and VeeR does not use the debug module that
+  # debug-sim tests.
+  veer-debug-sim:
+    <<: *default
+    flow: sim
+    flow_options:
+      tool: verilator
+      cocotb_module: test_veer_el2_debug
+      timescale: 1ns/1ps
+      verilator_options:
+        - trace_fst ? (--trace-fst --trace-structs)
+        - trace_vcd ? (--trace --trace-structs)
+        # As in sw-sim, so the platform starts the way it does there.
+        - --x-initial-edge
+        - -DCOREJACK_CORE_VEER_EL2
+        - -DRV_BUILD_AXI4
+        - -DRV_FPGA_OPTIMIZE
+        - -DTECH_SPECIFIC_EC_RV_ICG
+        - -DDEBUG_TEST_HOOKS
+        - asserts_off ? (-DASSERTS_OFF)
+    filesets_append:
+      - core_veer_el2_rtl
+      - core_region_rtl
+      - tb_sw_sv
+      - tb_veer_el2_debug_cocotb
       - lint_waivers
       - sim_waivers
     toplevel: soc_dut
@@ -473,7 +521,7 @@ targets:
         # As in sw-sim.
         - core_veer_el2 ? (-DRV_BUILD_AXI4)
         - core_veer_el2 ? (-DRV_FPGA_OPTIMIZE)
-        - core_veer_el2 ? (-DTEC_RV_ICG=clockhdr)
+        - core_veer_el2 ? (-DTECH_SPECIFIC_EC_RV_ICG)
     filesets_append:
       - lint_waivers
       - core_ibex ? (core_ibex_rtl)
@@ -515,3 +563,6 @@ targets:
       - CoreType
       - EnableUartLoader
       - RamWords
+      - core_veer_el2 ? (RV_BUILD_AXI4=true)
+      - core_veer_el2 ? (RV_FPGA_OPTIMIZE=true)
+      - core_veer_el2 ? (TECH_SPECIFIC_EC_RV_ICG=true)

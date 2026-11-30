@@ -18,10 +18,9 @@ meant to be read on the site above, not in the GitHub source view.
 
 ## Why CoreJack
 
-- **Swappable cores under one platform.** Eight RISC-V cores ship today
-  (Ibex, CV32E40P/S/X, CVA6, CVW/Wally, SERV, PicoRV32), a ninth, VeeR EL2,
-  runs in simulation, and the platform is built to keep growing -
-  `make new-core` scaffolds the next one.
+- **Swappable cores under one platform.** Nine RISC-V cores ship today
+  (Ibex, CV32E40P/S/X, CVA6, CVW/Wally, SERV, PicoRV32, VeeR EL2), and the
+  platform is built to keep growing - `make new-core` scaffolds the next one.
 - **ASIC-aware, not FPGA-first.** Production PULP-Platform IP (AXI4,
   APB, OBI, `riscv-dbg`, CLINT, `apb_uart`, `iDMA`), real reset domains, and
   thin board wrappers, so the same SoC structure is meaningful beyond
@@ -45,7 +44,7 @@ against Chipyard, LiteX, Rocket Chip, OpenTitan, and Cheshire/Carfield, see
   (Digilent Arty A7-100T, Artix-7, 256 KiB SRAM) - both validated across the
   supported core set
 - Supported cores: Ibex, CV32E40P, CV32E40X, CV32E40S, CVA6, SERV, PicoRV32,
-  CVW/Wally; VeeR EL2 in simulation only so far
+  CVW/Wally, VeeR EL2 (AXKU5 only)
 - SoC clock `25 MHz`; RAM at `0x80000000`; APB UART at `0x10000000`,
   `115200` baud
 - iDMA system DMA is the first tenant of the accelerator socket; PLIC at

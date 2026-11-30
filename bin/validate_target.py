@@ -22,6 +22,9 @@ UART_BANNER_FIELDS = {"core", "board", "target"}
 SUPPORTED_STATUS = "supported"
 ZEPHYR_STATUSES = {"initial_supported", "supported", "planned", "unsupported"}
 PLATFORM_INTEGRATIONS = {"socket_region", "native_axi"}
+# Which debug module serves the core: riscv-dbg's (the default), or one the
+# core brings itself, which has no debug ROM for the core to jump to.
+DEBUG_MODULES = {"riscv_dbg", "core"}
 
 
 def descriptor_names(directory: Path) -> list[str]:
@@ -718,14 +721,18 @@ def core_check(core: str, verbose: bool = True) -> None:
             require_scalar(core_text, ("debug", "hartsel"), f"CORE '{core}'"),
             "debug.hartsel",
         )
-        parse_nonnegative_int(
-            require_scalar(core_text, ("debug", "halt_addr"), f"CORE '{core}'"),
-            "debug.halt_addr",
-        )
-        parse_nonnegative_int(
-            require_scalar(core_text, ("debug", "exception_addr"), f"CORE '{core}'"),
-            "debug.exception_addr",
-        )
+        debug_module = yaml_path_scalar(core_text, ("debug", "module")) or "riscv_dbg"
+        if debug_module not in DEBUG_MODULES:
+            fail(f"debug.module must be one of {sorted(DEBUG_MODULES)}, got '{debug_module}'")
+        if debug_module == "riscv_dbg":
+            parse_nonnegative_int(
+                require_scalar(core_text, ("debug", "halt_addr"), f"CORE '{core}'"),
+                "debug.halt_addr",
+            )
+            parse_nonnegative_int(
+                require_scalar(core_text, ("debug", "exception_addr"), f"CORE '{core}'"),
+                "debug.exception_addr",
+            )
 
     known_boards = set(descriptor_names(BOARD_DIR))
     missing_boards = [board for board in compatible_boards if board not in known_boards]

@@ -17,12 +17,16 @@
 # recognise the handshake, so it reports the data and reset-controller bits as
 # unknown (CDC-1, CDC-4) or clock-enable controlled (CDC-15); CDC-3 is its
 # ASYNC_REG synchronizers.
-# Its destinations are the debug module (SoC clock) and the DTM (TCK).
+# Its destinations are the debug module (SoC clock) and the DTM (TCK). For
+# VeeR EL2 the debug module is the core's own, reached through its adapter, in
+# place of dm_top.
 CDC-1  *.i_dmi_jtag/i_dmi_cdc/*  *.i_dm_top/*
+CDC-1  *.i_dmi_jtag/i_dmi_cdc/*  *.i_veer_el2_core/*
 CDC-1  *.i_dmi_jtag/i_dmi_cdc/*  *.i_dmi_jtag/*
 CDC-3  *.i_dmi_jtag/i_dmi_cdc/*  *.i_dmi_jtag/*
 CDC-4  *.i_dmi_jtag/i_dmi_cdc/*  *.i_dmi_jtag/*
 CDC-15 *.i_dmi_jtag/i_dmi_cdc/*  *.i_dm_top/*
+CDC-15 *.i_dmi_jtag/i_dmi_cdc/*  *.i_veer_el2_core/*
 CDC-15 *.i_dmi_jtag/i_dmi_cdc/*  *.i_dmi_jtag/*
 
 # JTAG TRST is asynchronous by the JTAG standard: it resets the TAP and the

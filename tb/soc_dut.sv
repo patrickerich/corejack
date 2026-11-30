@@ -104,6 +104,20 @@ module soc_dut;
   logic [63:0] dbg_cva6_frontend_data;
   logic [47:0] dbg_cva6_axi_aw_addr;
   logic [47:0] dbg_cva6_axi_ar_addr;
+  // JTAG pins, for tests that drive the debug transport. Tests that leave them
+  // alone keep the TAP in reset.
+  logic dbg_jtag_tck;
+  logic dbg_jtag_tms;
+  logic dbg_jtag_trst_n;
+  logic dbg_jtag_tdi;
+  logic dbg_jtag_tdo;
+
+  initial begin
+    dbg_jtag_tck    = 1'b0;
+    dbg_jtag_tms    = 1'b0;
+    dbg_jtag_trst_n = 1'b0;
+    dbg_jtag_tdi    = 1'b0;
+  end
 `endif
 
   soc_apb_req_t apb_req;
@@ -124,11 +138,19 @@ module soc_dut;
     .apb_rsp_o(apb_rsp),
     .uart_rx_i(1'b1),
     .uart_tx_o(),
+`ifdef DEBUG_TEST_HOOKS
+    .jtag_tck_i(dbg_jtag_tck),
+    .jtag_tms_i(dbg_jtag_tms),
+    .jtag_trst_ni(dbg_jtag_trst_n),
+    .jtag_tdi_i(dbg_jtag_tdi),
+    .jtag_tdo_o(dbg_jtag_tdo),
+`else
     .jtag_tck_i(1'b0),
     .jtag_tms_i(1'b0),
     .jtag_trst_ni(1'b0),
     .jtag_tdi_i(1'b0),
     .jtag_tdo_o(),
+`endif
     .dmactive_o(),
     .debug_req_o(),
     .alert_minor_o(),
