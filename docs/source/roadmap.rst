@@ -111,6 +111,11 @@ The authoritative descriptor-derived matrix lives in
 -  **CVW/Wally** - bare-metal ``hello_world`` runs in simulation through a
    local AHB-Lite adapter and on FPGA through the UART SRAM loader.
    OpenOCD/GDB debug is unsupported.
+-  **VeeR EL2** - native AXI core with a debug module of its own behind the
+   shared JTAG front end. Simulation, FPGA, and OpenOCD/GDB
+   load/run/single-step validated on the AXKU5, the one board it supports: it
+   does not reliably meet the 25 MHz clock on the Arty A7-100T. Zephyr
+   initial. See :doc:`veer_el2`.
 
 Near-Term Priorities
 --------------------
@@ -124,9 +129,9 @@ Hardware regression and stability:
 -  Keep board LED mappings as simple status; add richer probes only when a
    specific debug investigation needs them.
 -  Keep ``25 MHz`` as the conservative FPGA default and treat higher clocks as
-   a later timing-closure task. The bound is CORE-V-Wally on the Arty A7-100T
-   at ``+5.6 ns`` of SoC-clock slack; any clock increase has to clear that
-   combination first.
+   a later timing-closure task. The bound is CORE-V-Wally on the Arty A7-100T,
+   whose SoC-clock slack has ranged from ``+3.3 ns`` to ``+10.3 ns`` between
+   builds; any clock increase has to clear that combination first.
 
 Software and validation flow:
 
@@ -175,7 +180,7 @@ Platform Architecture Direction
    the banked memory. This paid off with the *existing* initiator set - it was
    not blocked on AXI-native burst initiators arriving. Validated by the full
    ``make axi-smoke`` simulation set and by full ``make fpga-accept`` regressions on
-   both boards (AXKU5 and Arty A7-100T) across all eight supported cores; the
+   both boards (AXKU5 and Arty A7-100T) across all supported cores; the
    crossbar closes timing at the 25 MHz default on both. See
    :doc:`axi4_fabric`.
 -  Adopt a layered interconnect as the platform endpoint, structured as

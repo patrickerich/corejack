@@ -409,7 +409,7 @@ Debug-capable cores use OpenOCD/GDB in that gate. Supported cores without a
 RISC-V debug interface use the UART SRAM loader. The crossbar fabric, with every
 core's RAM traffic on direct ``soc_mem_ss`` ports (including CVA6's ``axi_demux``
 leg), has passed this gate on both boards (AXKU5 and Arty A7-100T) across all
-eight supported cores, and closes timing at the 25 MHz default on both. Vivado
+supported cores, and closes timing at the 25 MHz default on both. Vivado
 reports no LUTLP-1 combinational loop on the CVA6 leg, which has no spill
 registers.
 
@@ -417,7 +417,7 @@ Future Work
 -----------
 
 The AXI fabric baseline is complete for the currently supported cores
-(RV32 OBI sockets, native AXI for CVA6, and the small adapters used by
+(RV32 OBI sockets, native AXI for CVA6 and VeeR EL2, and the small adapters used by
 SERV, PicoRV32, and CVW/Wally). Future work is separate from the migration
 closure:
 
@@ -434,36 +434,40 @@ closure:
    (the bank-count vs port-count coupling; see :doc:`roadmap`)
 
 FPGA timing closure with the crossbar on the fabric path is validated at the
-25 MHz default on both boards: all fourteen combinations in the default FPGA
+25 MHz default on both boards: all seventeen combinations in the default FPGA
 acceptance set report ``DESIGN_TIMING_MET=1``. The meaningful figure is
 ``CORE_CLK_WNS_NS``, the SoC clock's intra-clock slack. The whole-design WNS
 spans every path group and normally resolves to a lone JTAG/IO endpoint, so it
 understates how much headroom the SoC logic actually has.
 
-SoC-clock slack (``CORE_CLK_WNS_NS``) from the 2026-09-23 acceptance run on
-``main`` at ``39fb151``, with ``mem_ss_pkg::MemNumBanksDefault`` = 8 and a
-40 ns period:
+SoC-clock slack (``CORE_CLK_WNS_NS``) from the 2026-11-29 acceptance run of
+the tree committed as ``89f3b82``, with ``mem_ss_pkg::MemNumBanksDefault`` = 8
+and a 40 ns period:
 
 ============ ========== ==============
 Core         AXKU5      Arty A7-100T
 ============ ========== ==============
-ibex         +29.97 ns  +16.19 ns
-cv32e40p     +31.63 ns  +17.12 ns
-cv32e40s     +29.95 ns  +14.86 ns
-cva6         +28.48 ns  +15.23 ns
-serv         +32.19 ns  +17.34 ns
-picorv32     +31.21 ns  +18.59 ns
-cvw          +17.03 ns  +3.33 ns
+ibex         +29.45 ns  +18.92 ns
+cv32e40p     +31.63 ns  +19.25 ns
+cv32e40x     +29.48 ns  +16.51 ns
+cv32e40s     +29.14 ns  +14.61 ns
+cva6         +26.36 ns  +14.92 ns
+serv         +31.56 ns  +17.69 ns
+picorv32     +30.75 ns  +13.95 ns
+cvw          +16.33 ns  +10.31 ns
+veer_el2     +19.22 ns  not supported
 ============ ========== ==============
+
+VeeR EL2 does not reliably meet this clock on the Arty; see :doc:`veer_el2`.
 
 CORE-V-Wally on the Arty is the tightest, and the only combination whose
 whole-design WNS equals its SoC-clock WNS, which makes it the combination that
 bounds any future clock increase. Its worst path runs from the core reset
 synchronizer to the reset pins of Wally's register file, which is clocked on the
 falling edge, so it is a half-cycle path whose delay is almost all routing
-across that reset net's fan-out. Slack there varies by a few ns between builds
-of near-identical RTL (+6.5 ns on 2026-09-20), so shortening that net is the
-first step if the clock is raised.
+across that reset net's fan-out. Slack there varies by several ns between
+builds of near-identical RTL (+6.5 ns on 2026-09-20, +3.3 ns on 2026-09-23), so
+shortening that net is the first step if the clock is raised.
 
 ``make fpga-bit`` writes these numbers to ``reports/timing_key.txt`` in the
 board/core build directory (under the ignored ``build/`` tree, so they are not
