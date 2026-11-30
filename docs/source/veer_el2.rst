@@ -14,8 +14,11 @@ Status
 -  **Simulation: supported.** Every bare-metal application runs in
    ``make sim-sweep``, including the timer interrupt and the PLIC external
    interrupt.
--  **FPGA: planned.** Not built yet. See `Open Points`_.
--  **Debug: planned.** VeeR's debug module is not connected. See `Debug`_.
+-  **FPGA: supported on the AXKU5.** The Arty A7-100T is not supported: VeeR
+   does not reliably meet the 25 MHz SoC clock there. See
+   `Timing on the Arty A7-100T`_.
+-  **Debug: supported.** Through the JTAG front end the other cores use and
+   VeeR's own debug module. See `Debug`_.
 -  **Zephyr: planned.**
 
 Source and Configuration
@@ -51,9 +54,14 @@ stock Perl does not have; upstream removed the same line after the release.
 
 Everything else is VeeR's default. The few macros VeeR's RTL reads directly
 are passed as defines by the ``corejack.core`` targets instead of through the
-generated ``common_defines.vh``: ``RV_BUILD_AXI4``, ``RV_FPGA_OPTIMIZE`` (enable
-flops in place of most gated clocks) and ``TEC_RV_ICG`` (the name of its
-clock-gate cell).
+generated ``common_defines.vh``:
+
+-  ``RV_BUILD_AXI4`` selects the AXI4 bus ports.
+-  ``RV_FPGA_OPTIMIZE`` puts enable flops in place of gated clocks. With it
+   set, VeeR has no gated clock left, in simulation and on FPGA alike, so it
+   needs no clock-gate replacement of the kind CV32E40P and CV32E40X have.
+-  ``TECH_SPECIFIC_EC_RV_ICG`` leaves out VeeR's behavioural clock-gate cell (a
+   latch and an AND gate), which the option above leaves without a user.
 
 Bus
 ---
@@ -74,8 +82,13 @@ port the platform provides:
 -  The read addresses of the two ports are arbitrated round-robin. The top bit
    of the AXI ID records the port, so read data finds its way back.
 
-VeeR's third initiator port (debug system bus) and its DMA target port are
-unused.
+VeeR's third initiator port belongs to its debug module; see `Debug`_. Its
+DMA target port is unused.
+
+The adapter instantiates ``el2_veer``, not ``el2_veer_wrapper``. The wrapper
+puts VeeR's own JTAG TAP in front of the debug module and leaves no way around
+it. What it adds besides are the closely coupled memories and the cache, which
+are configured out here.
 
 What the Startup Code Must Do
 -----------------------------
@@ -115,22 +128,92 @@ VeeR cannot be debugged through ``riscv-dbg``'s debug module. That module
 works by execution: it raises a debug request, the core jumps to a debug ROM
 and runs code there. VeeR has no debug ROM entry and no ``dret``. It halts in
 place, and its own debug module (RISC-V debug specification 0.13) reads and
-writes registers and memory directly.
+writes registers and memory directly. VeeR has no switch to leave that module
+out, and no input a different one could use.
 
-The plan is to keep the JTAG front end shared with the other cores
-(``dmi_jtag``) and connect it to VeeR's debug module in place of ``dm_top``.
-Until then the adapter holds VeeR's JTAG TAP in reset and reports the core as
-unavailable for debug.
+What is shared with the other cores is everything the debugger sees first: the
+JTAG pins, the TAP and the DMI transport (``dmi_jtag``), so the same OpenOCD
+configuration and the same ``make openocd`` / ``make fpga-run-sw`` flow serve
+VeeR. Behind the transport, ``soc_top`` leaves ``dm_top`` out for VeeR
+(``gen_no_dm_top``) and the adapter takes its place:
+
+-  **Register access.** VeeR's debug module takes a register access as a
+   one-cycle strobe and has the read data ready a cycle later. The adapter
+   turns each DMI request into that strobe and answers it the cycle after.
+-  **Memory access.** The debug module has a bus port of its own, an AXI
+   initiator. It takes the crossbar port that ``riscv-dbg``'s system-bus access
+   uses for the other cores, so it reaches all of memory and every
+   peripheral, and it works while the core is in reset. Both ways OpenOCD has
+   of reaching memory here, abstract commands and system-bus access, go out
+   through this port.
+-  **Reset.** On ``ndmreset`` VeeR's debug module resets the core by itself.
+   The adapter reports the reset the core actually sees, and ``soc_top`` uses
+   that to isolate the core's AXI link exactly as it does for a CVA6 reset
+   (:doc:`riscv_dbg_integration`).
+
+Three things differ from the other cores and are worth knowing:
+
+-  **No program buffer.** OpenOCD tries the program buffer first for memory
+   access, finds none and falls back to abstract commands. It logs
+   ``Unable to insert program into progbuf`` as an error each time; the access
+   then succeeds.
+-  **The debug window reads as zero.** The address range of ``riscv-dbg``'s
+   debug ROM (``0x0000_0000``) stays in the address map, with nothing behind
+   it.
+-  **An inactive debug module.** While its ``dmactive`` bit is clear, VeeR's
+   debug module answers every read with zero, ``dmstatus`` included. A board
+   reset clears the bit, and a debugger attached at that moment would no
+   longer recognise the module. This showed on the Arty A7, where merely
+   opening the serial port resets the board. The adapter therefore answers
+   ``dmstatus`` itself while the module is inactive, as ``riscv-dbg``'s module
+   does: the version, the state of the core, and the ``havereset`` flag from
+   which the debugger learns of the reset and activates the module again. The
+   ``dmactive`` output of ``soc_top`` (an LED on the boards) stays low for
+   VeeR, because VeeR does not bring the bit out.
+
+``make veer-debug-sim`` runs this path in simulation through the JTAG pins:
+halt, register access, memory access both ways, a program loaded and run by
+the debugger, and ``ndmreset``.
+
+Timing on the Arty A7-100T
+--------------------------
+
+VeeR resolves a branch, checks the new fetch address against the PMP entries
+and forms the next fetch request within one clock cycle. On the Arty's Artix-7
+(speed grade -1) that loop is about 56 logic levels and 40 ns long, the whole
+period of the 25 MHz SoC clock. Builds with Vivado 2025.2.1 gave:
+
+.. list-table::
+   :header-rows: 1
+
+   -  -  VeeR configuration
+      -  Worst slack
+   -  -  As used here
+      -  -0.41 ns
+   -  -  As used here, Vivado strategy ``Performance_ExplorePostRoutePhysOpt``
+      -  +0.03 ns
+   -  -  Without the bit-manipulation extensions
+      -  +0.04 ns
+   -  -  Branch target buffer and history table reduced from 512 entries each
+         to 32 and 128
+      -  -1.54 ns
+   -  -  Both reductions
+      -  -0.07 ns
+
+No configuration leaves a margin, and the differences are mostly place-and-route
+variation. A build that passes would fail again after an unrelated change, so
+:repofile:`cfg/cores/veer_el2.yaml` lists the AXKU5 as the only compatible
+board. There the same design has 18 ns of slack on the same clock.
+
+VeeR cannot be built without PMP entries in release 2.0 (``pmp_entries=0`` is
+accepted by the config script but does not elaborate), so that part of the loop
+cannot be configured away.
 
 Open Points
 -----------
 
--  **FPGA.** The remaining gated clocks use VeeR's default clock-gate cell, a
-   latch and an AND gate, which needs an FPGA replacement like the one the
-   CV32E40P and CV32E40X integrations have. The defines above also have to
-   reach Vivado. Until the debug module is connected, software would be
-   loaded through the :doc:`UART SRAM loader <uart_sram_loader>`.
--  **Debug.** As described above.
+-  **Arty A7-100T.** Supporting it needs a lower SoC clock on that board or a
+   shorter fetch loop in VeeR.
 -  **Performance.** Without an instruction cache every fetch is a bus read.
    Enabling the cache means providing its memories through VeeR's memory
    export interface.

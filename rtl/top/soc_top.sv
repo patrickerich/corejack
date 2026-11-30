@@ -400,12 +400,15 @@ module soc_top #(
       logic          cva6_isolate;
       logic          cva6_isolated;
       logic          cva6_isolate_q;
+      // The reset the core actually sees. For CVA6 that is core_rst_ni; VeeR
+      // EL2's own debug module can reset the core as well.
+      logic          cva6_core_rst_n;
       soc_axi_req_t  cva6_bridge_req;
       soc_axi_resp_t cva6_bridge_rsp;
       soc_axi_req_t  cva6_iso_mst_req;
       soc_axi_resp_t cva6_iso_mst_rsp;
 
-      assign cva6_isolate = ~core_rst_ni | ndmreset_pending_q |
+      assign cva6_isolate = ~cva6_core_rst_n | ndmreset_pending_q |
                             (cva6_isolate_q & ~cva6_isolated);
 
       always_ff @(posedge clk_i or negedge rst_ni) begin
@@ -416,7 +419,7 @@ module soc_top #(
         end
       end
 
-      // cva6_isolate must include ~core_rst_ni combinationally: the reset
+      // cva6_isolate must include ~cva6_core_rst_n combinationally: the reset
       // asserts asynchronously and the bridge has to take over that cycle.
       soc_axi_reset_bridge i_cva6_reset_bridge (
         .clk_i,
@@ -463,14 +466,14 @@ module soc_top #(
       // The drain must finish. It cannot if a request the fabric has seen is
       // never completed - before the bridge, a W lost to the core reset after
       // its AW was accepted (axi_isolate waits on pending_w and injects none).
-      // The window also covers the core reset itself, so a long ndmreset pulse
-      // can trip this without a stuck drain.
+      // Only the drain is timed, not the rest of the window: a debugger may
+      // hold the core in reset for as long as it likes.
       localparam int unsigned Cva6IsolateTimeout = 1024;
       int unsigned cva6_isolate_cnt_q;
       always_ff @(posedge clk_i or negedge rst_ni) begin
         if (!rst_ni) begin
           cva6_isolate_cnt_q <= 0;
-        end else if (!cva6_isolate) begin
+        end else if (!cva6_isolate || cva6_isolated) begin
           cva6_isolate_cnt_q <= 0;
         end else begin
           cva6_isolate_cnt_q <= cva6_isolate_cnt_q + 1;
@@ -636,26 +639,43 @@ module soc_top #(
           .debug_unavailable_o    (core_debug_unavailable),
           .core_sleep_o           (core_sleep_o)
         );
+
+        assign cva6_core_rst_n = core_rst_ni;
       end else begin : gen_veer_el2
-        // VeeR EL2 does not take the debug request: its debug works through a
-        // debug module of its own, which is not connected yet.
+        // VeeR EL2 does not take the debug request. Its debug module is its
+        // own and sits inside the adapter, in place of dm_top: it answers the
+        // DMI, resets the core on ndmreset and drives the crossbar's debug
+        // initiator port. See gen_no_dm_top below.
         corejack_veer_el2_axi_adapter #(
           .BootAddr (RamBaseAddr + 32'h80),
           .NmiAddr  (RamBaseAddr)
         ) i_veer_el2_core (
           .clk_i,
           .rst_ni                 (core_rst_ni),
+          .dbg_rst_ni             (rst_ni),
           .irq_software_i         (clint_ipi[0]),
           .irq_timer_i            (clint_timer_irq[0]),
           .irq_external_i         (plic_irq),
           .axi_req_o              (cva6_axi_req),
           .axi_rsp_i              (cva6_axi_rsp),
+          .dbg_axi_req_o          (core_axi_req[2]),
+          .dbg_axi_rsp_i          (core_axi_rsp[2]),
+          .dmi_rst_ni             (dmi_rst_n),
+          .dmi_req_i              (dmi_req),
+          .dmi_req_valid_i        (dmi_req_valid),
+          .dmi_req_ready_o        (dmi_req_ready),
+          .dmi_resp_o             (dmi_resp),
+          .dmi_resp_valid_o       (dmi_resp_valid),
+          .dmi_resp_ready_i       (dmi_resp_ready),
+          .core_rst_no            (cva6_core_rst_n),
           .alert_minor_o          (alert_minor_o),
           .alert_major_internal_o (alert_major_internal_o),
           .alert_major_bus_o      (alert_major_bus_o),
-          .debug_unavailable_o    (core_debug_unavailable),
           .core_sleep_o           (core_sleep_o)
         );
+
+        // Only dm_top reads this.
+        assign core_debug_unavailable = 1'b0;
       end
     end else begin : gen_rv32_core_path
       assign core_axi_req[0] = instr_axi_req;
@@ -948,26 +968,6 @@ module soc_top #(
     assign data_mem_rvalid = mem32_rvalid[0];
     assign data_mem_rdata  = mem32_rdata[0];
     assign data_mem_err    = mem32_err[0];
-
-    soc_obi_to_axi #(
-      .ObiAddrWidth (64),
-      .ObiDataWidth (64)
-    ) i_sba_obi_to_axi (
-      .clk_i,
-      .rst_ni,
-      .s_addr_i    (sba_addr),
-      .s_wdata_i   (sba_wdata),
-      .s_be_i      (sba_be),
-      .s_we_i      (sba_we),
-      .s_req_i     (sba_req),
-      .s_gnt_o     (sba_gnt),
-      .s_rvalid_o  (sba_r_valid),
-      .s_rready_i  (sba_r_ready),
-      .s_rdata_o   (sba_r_rdata),
-      .s_err_o     (sba_r_err),
-      .m_axi_req_o (core_axi_req[2]),
-      .m_axi_rsp_i (core_axi_rsp[2])
-    );
 
     // iDMA system DMA, plugged in through the accelerator socket: the CSR
     // leg arrives as APB from fabric target port [4], the completion interrupt
@@ -1314,48 +1314,97 @@ module soc_top #(
       .tdo_oe_o         ()
     );
 
-    dm_top #(
-      .NrHarts         (1),
-      .BusWidth        (64),
-      // Non-zero selects the two-scratch debug ROM. The core-visible debug
-      // window is still defined by DebugBaseAddr/DmHaltAddr/DmExceptionAddr.
-      .DmBaseAddress   (DmRomBaseSelect),
-      .SelectableHarts (1'b1)
-    ) i_dm_top (
-      .clk_i                (clk_i),
-      .rst_ni               (rst_ni),
-      .next_dm_addr_i       ('0),
-      .testmode_i           (1'b0),
-      .ndmreset_o           (ndmreset),
-      .ndmreset_ack_i       (ndmreset_ack),
-      .dmactive_o           (dmactive_o),
-      .debug_req_o          ({debug_req_o}),
-      .unavailable_i        ({core_debug_unavailable}),
-      .hartinfo_i           ({HartInfo}),
-      .slave_req_i          (dm_device_req),
-      .slave_we_i           (dm_device_we),
-      .slave_addr_i         (dm_device_addr),
-      .slave_be_i           (dm_device_be),
-      .slave_wdata_i        (dm_device_wdata),
-      .slave_rdata_o        (dm_device_rdata),
-      .master_req_o         (sba_req),
-      .master_add_o         (sba_addr),
-      .master_we_o          (sba_we),
-      .master_wdata_o       (sba_wdata),
-      .master_be_o          (sba_be),
-      .master_gnt_i         (sba_gnt),
-      .master_r_valid_i     (sba_r_valid),
-      .master_r_err_i       (sba_r_err),
-      .master_r_other_err_i (1'b0),
-      .master_r_rdata_i     (sba_r_rdata),
-      .dmi_rst_ni           (dmi_rst_n),
-      .dmi_req_valid_i      (dmi_req_valid),
-      .dmi_req_ready_o      (dmi_req_ready),
-      .dmi_req_i            (dmi_req),
-      .dmi_resp_valid_o     (dmi_resp_valid),
-      .dmi_resp_ready_i     (dmi_resp_ready),
-      .dmi_resp_o           (dmi_resp)
-    );
+    // riscv-dbg's debug module, for every core that takes its debug request
+    // and runs its debug ROM. VeeR EL2 is the exception: it has a debug module
+    // of its own (see gen_veer_el2 above), so this one and its system-bus
+    // bridge are left out.
+    if (CoreType != platform_pkg::CoreVeerEl2) begin : gen_dm_top
+      soc_obi_to_axi #(
+        .ObiAddrWidth (64),
+        .ObiDataWidth (64)
+      ) i_sba_obi_to_axi (
+        .clk_i,
+        .rst_ni,
+        .s_addr_i    (sba_addr),
+        .s_wdata_i   (sba_wdata),
+        .s_be_i      (sba_be),
+        .s_we_i      (sba_we),
+        .s_req_i     (sba_req),
+        .s_gnt_o     (sba_gnt),
+        .s_rvalid_o  (sba_r_valid),
+        .s_rready_i  (sba_r_ready),
+        .s_rdata_o   (sba_r_rdata),
+        .s_err_o     (sba_r_err),
+        .m_axi_req_o (core_axi_req[2]),
+        .m_axi_rsp_i (core_axi_rsp[2])
+      );
+
+      dm_top #(
+        .NrHarts         (1),
+        .BusWidth        (64),
+        // Non-zero selects the two-scratch debug ROM. The core-visible debug
+        // window is still defined by DebugBaseAddr/DmHaltAddr/DmExceptionAddr.
+        .DmBaseAddress   (DmRomBaseSelect),
+        .SelectableHarts (1'b1)
+      ) i_dm_top (
+        .clk_i                (clk_i),
+        .rst_ni               (rst_ni),
+        .next_dm_addr_i       ('0),
+        .testmode_i           (1'b0),
+        .ndmreset_o           (ndmreset),
+        .ndmreset_ack_i       (ndmreset_ack),
+        .dmactive_o           (dmactive_o),
+        .debug_req_o          ({debug_req_o}),
+        .unavailable_i        ({core_debug_unavailable}),
+        .hartinfo_i           ({HartInfo}),
+        .slave_req_i          (dm_device_req),
+        .slave_we_i           (dm_device_we),
+        .slave_addr_i         (dm_device_addr),
+        .slave_be_i           (dm_device_be),
+        .slave_wdata_i        (dm_device_wdata),
+        .slave_rdata_o        (dm_device_rdata),
+        .master_req_o         (sba_req),
+        .master_add_o         (sba_addr),
+        .master_we_o          (sba_we),
+        .master_wdata_o       (sba_wdata),
+        .master_be_o          (sba_be),
+        .master_gnt_i         (sba_gnt),
+        .master_r_valid_i     (sba_r_valid),
+        .master_r_err_i       (sba_r_err),
+        .master_r_other_err_i (1'b0),
+        .master_r_rdata_i     (sba_r_rdata),
+        .dmi_rst_ni           (dmi_rst_n),
+        .dmi_req_valid_i      (dmi_req_valid),
+        .dmi_req_ready_o      (dmi_req_ready),
+        .dmi_req_i            (dmi_req),
+        .dmi_resp_valid_o     (dmi_resp_valid),
+        .dmi_resp_ready_i     (dmi_resp_ready),
+        .dmi_resp_o           (dmi_resp)
+      );
+    end else begin : gen_no_dm_top
+      logic unused_dm_top;
+
+      assign ndmreset        = 1'b0;
+      // VeeR's debug module does not bring its dmactive bit out.
+      assign dmactive_o      = 1'b0;
+      assign debug_req_o     = 1'b0;
+      // The debug window stays in the address map and reads as zero.
+      assign dm_device_rdata = '0;
+      assign sba_req         = 1'b0;
+      assign sba_we          = 1'b0;
+      assign sba_addr        = '0;
+      assign sba_be          = '0;
+      assign sba_wdata       = '0;
+      assign sba_gnt         = 1'b0;
+      assign sba_r_valid     = 1'b0;
+      assign sba_r_err       = 1'b0;
+      assign sba_r_rdata     = '0;
+
+      assign unused_dm_top = ^{ndmreset_ack, core_debug_unavailable, dm_device_req,
+                               dm_device_we, dm_device_addr, dm_device_be, dm_device_wdata,
+                               sba_req, sba_we, sba_addr, sba_be, sba_wdata, sba_gnt,
+                               sba_r_valid, sba_r_ready, sba_r_err, sba_r_rdata};
+    end
 
     apb_uart_wrap #(
       .apb_req_t(soc_apb_req_t),

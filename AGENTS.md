@@ -43,7 +43,7 @@ a combination — change the descriptor.
 
 - Defaults: `CORE=ibex BOARD=axku5`.
 - Cores: `ibex`, `cv32e40p`, `cv32e40s`, `cv32e40x`, `cva6` (RV64), `cvw`,
-  `serv`, `picorv32`, `veer_el2` (simulation only so far). Boards: `axku5`,
+  `serv`, `picorv32`, `veer_el2` (AXKU5 only). Boards: `axku5`,
   `arty_a7_100t`.
 - Scaffold new ones with `make new-core` / `make new-board` (they start as
   `planned`; the generated adapter/wrapper is a placeholder).

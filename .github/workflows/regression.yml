@@ -1,11 +1,11 @@
 name: regression
 
-# The full `make axi-smoke` gate, split across machines. Locally it is 21
-# simulations run back to back -- about 25 minutes on four cores. Here the twelve
+# The full `make axi-smoke` gate, split across machines. Locally it is 22
+# simulations run back to back -- about 25 minutes on four cores. Here the thirteen
 # focused simulations take one runner and the nine-core sweep takes one runner
 # each, so wall time is the slowest job rather than the sum. See
-# docs/source/simulation.rst for what each simulation covers and why 21
-# simulations produce 39 cocotb tests.
+# docs/source/simulation.rst for what each simulation covers and why 22
+# simulations produce 46 cocotb tests.
 #
 # `smoke.yml` stays the fast gate on every PR (about a minute). This is the
 # heavier one, and runs only on PRs that touch the RTL, testbenches, software,
@@ -52,7 +52,7 @@ jobs:
           echo "cores=$(printf '%s' "$list" | jq -Rc 'split(" ")')" >> "$GITHUB_OUTPUT"
           echo "matrix: $list"
 
-  # The twelve focused simulations plus the address-map check: everything
+  # The thirteen focused simulations plus the address-map check: everything
   # `make axi-smoke` runs before its per-core sweep.
   focused:
     # Pinned for setup-verilator; see smoke.yml.
@@ -125,7 +125,7 @@ jobs:
           source ./sourceme.sh
           make axi-addr-map-check axi-adapter-sim uart-loader-sim plic-sim \
                mem-ss-bench sv-tb-smoke mem-bw-bench debug-sim cva6-reset-sim \
-               core-reset-sim
+               core-reset-sim veer-debug-sim
 
   # `hello_world` on each core in AXI_SMOKE_CORES, one runner apiece.
   cores:

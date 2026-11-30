@@ -155,6 +155,19 @@ values are:
 -  ``native_axi``: the core connects through a native AXI integration path, as
    CVA6 does. These cores do not use ``corejack_core_region``.
 
+``debug.module`` names the debug module that serves the core. It is optional:
+
+-  ``riscv_dbg`` (the default): the shared ``riscv-dbg`` module. The core jumps
+   into its debug ROM, so ``debug.halt_addr`` and ``debug.exception_addr`` are
+   required.
+-  ``core``: the core brings its own debug module behind the shared JTAG
+   transport, as VeeR EL2 does. There is no debug ROM, so the two addresses are
+   left out.
+
+``compatible_boards`` lists the boards a core may be built for. Leave a board
+out when the combination is known not to work; FPGA-facing targets then reject
+it.
+
 ``software.toolchain`` selects a named software toolchain flow. The only
 currently supported value is ``riscv-multilib``, which resolves to the
 repo-local ``TOOLS_DIR/riscv`` install and uses the ``riscv64-unknown-elf-*``
@@ -405,9 +418,11 @@ support. Its local adapter bridges the core's AHB-Lite instruction/data traffic
 into the platform fabric. On FPGA, CVW uses the UART SRAM loader for bare-metal
 software loading. OpenOCD/GDB debug support remains unsupported.
 
-VeeR EL2 is present as a native AXI core descriptor with simulation support.
-FPGA and debug are ``planned``: it has a debug module of its own in place of
-the shared one, which is not connected yet. See :doc:`veer_el2`.
+VeeR EL2 is present as a native AXI core descriptor with simulation, FPGA and
+debug support. It has a debug module of its own in place of the shared one
+(``debug.module: core``), and ``compatible_boards`` lists only the AXKU5,
+because it does not reliably meet timing on the Arty A7-100T. See
+:doc:`veer_el2`.
 
 The first implementation should prefer explicit, boring metadata over a complex
 generator. The descriptor format can grow once there are multiple real cores and

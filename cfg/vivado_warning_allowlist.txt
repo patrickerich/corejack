@@ -26,6 +26,11 @@ Synth 8-7137
 # when optional features such as IRQ and barrel shifting are disabled.
 Synth 8-151
 
+# VeeR EL2 keeps its PMP address CSRs in an unpacked array that the PMP check
+# reads all at once, so Vivado first tries a RAM and then, correctly, uses
+# registers.
+Synth 8-4767
+
 # Tool-flow informational diagnostics.
 Synth 8-7080
 

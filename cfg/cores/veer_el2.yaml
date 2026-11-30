@@ -3,8 +3,8 @@ display_name: VeeR EL2
 
 integration:
   sim: supported
-  fpga: planned
-  debug: planned
+  fpga: supported
+  debug: supported
 
 dependency:
   manager: project_local_git_checkout
@@ -22,7 +22,7 @@ platform:
   integration: native_axi
 
 wrapper:
-  module: el2_veer_wrapper
+  module: el2_veer
 
 fusesoc:
   sim_target: sw-sim
@@ -38,7 +38,10 @@ reset:
   mtvec_addr: 0x80000000
 
 debug:
-  supported: false
+  supported: true
+  module: core
+  hart_count: 1
+  hartsel: 0
 
 buses:
   instruction: axi
@@ -49,11 +52,10 @@ clocking:
   validated_max_hz: 25000000
 
 software:
-  default_target: sim
+  default_target: fpga
   toolchain: riscv-multilib
   zephyr:
     status: planned
 
 compatible_boards:
   - axku5
-  - arty_a7_100t
