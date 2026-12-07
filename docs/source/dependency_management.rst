@@ -134,9 +134,11 @@ Dependency Classes
    code, but updates must be deliberate because re-vendoring can overwrite local
    integration files.
 -  **Bender vendor-package checkouts** live in ignored ``.bender/vendor/<name>/``
-   directories and are exposed through stable ``deps/<name>`` symlinks. They can
-   be populated by ``make deps-all`` through Bender's vendor-copy flow, or by
-   ``make deps-core CORE=<core>`` for just the selected core. CV32E40P, CV32E40X,
+   directories and are exposed through stable ``deps/<name>`` symlinks. They are
+   populated by ``make deps-core CORE=<core>`` for just the selected core, or by
+   ``make deps-all`` for every core. Both fetch the pinned commit with Git;
+   Bender's own vendor-copy flow is not used, because it aborts on a dangling
+   symbolic link in the CVW repository. CV32E40P, CV32E40X,
    CV32E40S, SERV, PicoRV32, and CVW/Wally currently use this model. Their
    upstream repository and exact revision are recorded in ``Bender.yml`` under
    ``vendor_package``. This is used when a core can be pinned and fetched, but its
