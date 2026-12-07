@@ -113,7 +113,7 @@ Inside GDB:
    target extended-remote localhost:3333
    monitor reset halt
    load
-   set $pc = (unsigned int)_entry_point
+   set $pc = (unsigned int)&_entry_point
    break main
    continue
 
@@ -192,7 +192,7 @@ Reload the program:
 
    monitor reset halt
    load
-   set $pc = (unsigned int)_entry_point
+   set $pc = (unsigned int)&_entry_point
 
 Detach from the target:
 

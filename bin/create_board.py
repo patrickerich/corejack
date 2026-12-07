@@ -222,10 +222,6 @@ def board_wrapper(args: argparse.Namespace) -> str:
   soc_top #(
     .apb_req_t       (soc_apb_req_t),
     .apb_rsp_t       (soc_apb_resp_t),
-    .axi_req_t       (soc_axi_req_t),
-    .axi_rsp_t       (soc_axi_resp_t),
-    .obi_req_t       (soc_obi_req_t),
-    .obi_rsp_t       (soc_obi_rsp_t),
     .CoreType        (CoreType),
     .EnablePlatform  (1'b1),
     .EnableUartLoader(EnableUartLoader),

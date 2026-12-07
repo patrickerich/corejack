@@ -87,6 +87,8 @@ Core-Specific Notes
 
 -  :doc:`CV32E40X boot issue <cv32e40x_boot_issue>` - how a CoreJack clock-gate
    bug looked like a core fetch bug, and the fix.
+-  :doc:`VeeR EL2 integration notes <veer_el2>` - its own debug module and
+   interrupt controller, and why it is supported on the AXKU5 only.
 
 .. toctree::
    :hidden:

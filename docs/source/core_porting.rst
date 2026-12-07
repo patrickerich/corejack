@@ -99,7 +99,7 @@ Use this as the starting point for ``cfg/cores/<core>.yaml``:
      file: rtl/cores/corejack_mycore_socket_adapter.sv
 
    platform:
-     core_type: 8
+     core_type: 9
      integration: socket_region
 
    wrapper:
@@ -137,11 +137,11 @@ Use this as the starting point for ``cfg/cores/<core>.yaml``:
      - axku5
 
 Also add a unique enum value to ``rtl/pkg/platform_pkg.sv``, in UpperCamelCase
-like the existing members (values 0 to 7 are taken by the shipped cores):
+like the existing members (values 0 to 8 are taken by the shipped cores):
 
 .. code:: systemverilog
 
-   CoreMycore = 8
+   CoreMycore = 9
 
 The descriptor ``platform.core_type`` value must match this enum value; the
 ``make new-core`` scaffold picks the next free value and adds the member for you.

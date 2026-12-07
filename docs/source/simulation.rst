@@ -203,19 +203,19 @@ builds:
      - -
    * - ``axi-adapter-sim``
      - ``test_axi_adapters``
-     - ibex
+     - none
      - 17
    * - ``uart-loader-sim``
      - ``test_uart_sram_loader``
-     - ibex
+     - none
      - 2
    * - ``plic-sim``
      - ``test_plic``
-     - ibex
+     - none
      - 5
    * - ``mem-ss-bench``
      - ``test_mem_ss_bench``
-     - ibex
+     - none
      - 1
    * - ``sv-tb-smoke``, 3x
      - ``tb_mem_ss``; ``tb_axi_to_mem`` on the model and Xilinx slices

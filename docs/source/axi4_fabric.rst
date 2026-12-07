@@ -473,5 +473,6 @@ shortening that net is the first step if the clock is raised.
 board/core build directory (under the ignored ``build/`` tree, so they are not
 checked in); ``bin/fpga_debug_acceptance.sh`` echoes them per combination and
 exits non-zero when timing is unmet. If a future higher clock or a larger
-initiator set regresses timing, the crossbar's ``LatencyMode`` (e.g.
-``CUT_ALL_AX``) is the first knob to try.
+initiator set regresses timing, the crossbar's ``LatencyMode`` is the first knob
+to try: it is ``CUT_ALL_AX`` today, and ``CUT_ALL_PORTS`` cuts the remaining
+channels.

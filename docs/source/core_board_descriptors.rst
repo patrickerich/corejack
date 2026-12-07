@@ -109,7 +109,7 @@ Suggested fields:
      mabi: ilp32
 
    reset:
-     boot_addr: 0x80000000
+     boot_addr: 0x80000080
      mtvec_addr: 0x80000000
 
    debug:
