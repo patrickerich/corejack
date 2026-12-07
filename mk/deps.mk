@@ -72,22 +72,10 @@ deps-core: deps-base ## fetch only the selected CORE dependency
 		$(PY) bin/deps_core.py --core "$(CORE)"; \
 	fi
 
-deps-all: deps-base ## fetch all optional core dependencies
-	@if [ ! -f "$(CURDIR)/.bender/vendor/serv/serv.core" ] || \
-	    [ ! -f "$(CURDIR)/.bender/vendor/picorv32/picorv32.v" ] || \
-	    [ ! -f "$(CURDIR)/.bender/vendor/cvw/src/wally/wallypipelinedcore.sv" ] || \
-	    [ ! -d "$(CURDIR)/.bender/vendor/cv32e40p/rtl" ] || \
-	    [ ! -d "$(CURDIR)/.bender/vendor/cv32e40x/rtl" ] || \
-	    [ ! -d "$(CURDIR)/.bender/vendor/cv32e40s/rtl" ]; then \
-		"$(BENDER)" vendor init -n; \
-	fi
-	@ln -sfn "$(CURDIR)/.bender/vendor/serv" "deps/serv"
-	@ln -sfn "$(CURDIR)/.bender/vendor/picorv32" "deps/picorv32"
-	@rm -f "$(CURDIR)/.bender/vendor/picorv32/picorv32.core"
-	@ln -sfn "$(CURDIR)/.bender/vendor/cvw" "deps/cvw"
-	@ln -sfn "$(CURDIR)/.bender/vendor/cv32e40p" "deps/cv32e40p"
-	@ln -sfn "$(CURDIR)/.bender/vendor/cv32e40x" "deps/cv32e40x"
-	@ln -sfn "$(CURDIR)/.bender/vendor/cv32e40s" "deps/cv32e40s"
+# Every core goes through its own target, the same pinned-commit fetch that
+# deps-core uses. Bender's vendor copy is not used: it aborts on CVW, whose
+# bin/sim_bp is a link into a submodule that is not fetched.
+deps-all: deps-serv deps-picorv32 deps-cvw deps-cv32e40p deps-cv32e40x deps-cv32e40s deps-cva6 deps-veer_el2 ## fetch all optional core dependencies
 
 deps-vendor: deps-all
 
