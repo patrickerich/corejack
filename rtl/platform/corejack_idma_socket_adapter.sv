@@ -26,8 +26,10 @@ module corejack_idma_socket_adapter (
 
   localparam logic [11:0] IrqStatusOffset = 12'hF00;
 
+  soc_reg_req_t apb_reg_req;
   soc_reg_req_t csr_reg_req;
   soc_reg_rsp_t csr_reg_rsp;
+  logic [3:0]   pstrb_q;
   soc_reg_req_t dma_reg_req;
   soc_reg_rsp_t dma_reg_rsp;
 
@@ -52,9 +54,25 @@ module corejack_idma_socket_adapter (
     .prdata_o  (sock.csr_rsp.prdata),
     .pready_o  (sock.csr_rsp.pready),
     .pslverr_o (sock.csr_rsp.pslverr),
-    .reg_req_o (csr_reg_req),
+    .reg_req_o (apb_reg_req),
     .reg_rsp_i (csr_reg_rsp)
   );
+
+  // apb_to_reg_v2 has no PSTRB port and reports every write as a full-word
+  // write. Register the strobes the way it registers the address and the
+  // data, and put them back into the request.
+  always_ff @(posedge sock.clk or negedge sock.rst_n) begin
+    if (!sock.rst_n) begin
+      pstrb_q <= '0;
+    end else begin
+      pstrb_q <= sock.csr_req.pstrb;
+    end
+  end
+
+  always_comb begin
+    csr_reg_req       = apb_reg_req;
+    csr_reg_req.wstrb = pstrb_q;
+  end
 
   // Split the CSR stream: the CoreJack IRQ status register is handled here,
   // everything else goes to the engine's register frontend.

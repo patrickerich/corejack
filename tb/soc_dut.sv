@@ -62,7 +62,7 @@ module soc_dut;
   logic [31:0] dbg_data_wdata;
   logic dbg_sba_req;
   logic dbg_sba_we;
-  logic [3:0] dbg_sba_be;
+  logic [7:0] dbg_sba_be;
   logic [31:0] dbg_sba_addr;
   logic [31:0] dbg_sba_wdata;
   logic dbg_cva6_debug_mode;
@@ -346,7 +346,7 @@ module soc_dut;
     if (dbg_force_sba_req) begin
       force i_soc_top.gen_platform.sba_req   = dbg_sba_req;
       force i_soc_top.gen_platform.sba_we    = dbg_sba_we;
-      force i_soc_top.gen_platform.sba_be    = 8'(dbg_sba_be);
+      force i_soc_top.gen_platform.sba_be    = dbg_sba_be;
       force i_soc_top.gen_platform.sba_addr  = 64'(dbg_sba_addr);
       force i_soc_top.gen_platform.sba_wdata = 64'(dbg_sba_wdata);
     end else begin
