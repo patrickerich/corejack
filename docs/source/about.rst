@@ -142,7 +142,7 @@ this one*.
 |                  |                  |                  | focus            | CVA6 ASIC        |
 |                  |                  |                  |                  | platform         |
 +------------------+------------------+------------------+------------------+------------------+
-| **CoreJack**     | SystemVerilog    | Eight swappable  | AXI4-centric,    | Comparing        |
+| **CoreJack**     | SystemVerilog    | Nine swappable   | AXI4-centric,    | Comparing        |
 |                  |                  | cores (and       | PULP fabric IP,  | several cores on |
 |                  |                  | growing)         | d                | the same SoC,    |
 |                  |                  |                  | escriptor-driven | with an          |

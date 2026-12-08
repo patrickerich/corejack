@@ -49,9 +49,10 @@ The Zephyr app uses out-of-tree board and SoC definitions. This follows
 Zephyr's current hardware model, where board and SoC metadata are kept in
 explicit ``board.yml``, devicetree, and Kconfig files. The RV32 targets share the
 same CoreJack RV32 SoC, memory, and UART definitions, with small per-core
-devicetree files for CPU ISA details. CVA6 uses a separate CoreJack RV64 SoC and
-sets ``CONFIG_ROM_START_OFFSET=0x80`` so the ELF entry point matches the platform
-CVA6 boot address ``0x80000080``.
+devicetree files for CPU ISA details. CVA6 uses a separate CoreJack RV64 SoC.
+Every core except CV32E40S sets ``CONFIG_ROM_START_OFFSET=0x80`` so the ELF
+entry point matches the platform boot address ``0x80000080``; CV32E40S boots at
+``0x80000000``.
 
 There is one board folder per FPGA board under ``sw/zephyr/boards/corejack``.
 It holds what the cores share on that board, plus a two-line devicetree file
@@ -115,8 +116,8 @@ Expected ELF:
 
    sw/build/zephyr/corejack_<core>_<board>/corejack_hello/zephyr/zephyr.elf
 
-The initial build produces an RV32 ELF with entry point ``0x80000000``, matching
-the CoreJack SRAM base.
+The build produces an RV32 ELF with entry point ``0x80000080``, the address the
+core starts at (``0x80000000``, the SRAM base, for CV32E40S).
 
 SERV has an out-of-tree Zephyr board and boots the CoreJack timer-smoke sample
 through the UART SRAM loader:

@@ -180,7 +180,8 @@ For interactive stepping, use:
 
    make fpga-load-sw SW_APP=hello_world CORE=<core> BOARD=axku5
 
-Then use GDB commands such as:
+The target loads the program and starts it, so the core is already running
+when GDB hands over. Press Ctrl-C to halt it, then use GDB commands such as:
 
 .. code:: gdb
 

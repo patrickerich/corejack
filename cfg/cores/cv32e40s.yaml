@@ -22,7 +22,7 @@ platform:
   integration: socket_region
 
 wrapper:
-  module: corejack_cv32e40s_wrapper
+  module: cv32e40s_core
 
 fusesoc:
   sim_target: sw-sim

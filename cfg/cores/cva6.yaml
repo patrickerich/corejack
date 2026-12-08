@@ -22,7 +22,7 @@ platform:
   integration: native_axi
 
 wrapper:
-  module: corejack_cva6_wrapper
+  module: cva6
 
 fusesoc:
   sim_target: sw-sim
