@@ -48,12 +48,6 @@ else()
   message(FATAL_ERROR "Unsupported COREJACK_TARGET='${COREJACK_TARGET}'. Expected 'fpga' or 'sim'.")
 endif()
 
-if(COREJACK_CORE STREQUAL "cv32e40s")
-  set(COREJACK_RESET_AT_VECTOR_BASE 1)
-else()
-  set(COREJACK_RESET_AT_VECTOR_BASE 0)
-endif()
-
 # VeeR EL2 needs its memory-region and interrupt-controller setup in crt0.
 if(COREJACK_CORE STREQUAL "veer_el2")
   set(COREJACK_VEER_EL2_SETUP 1)
