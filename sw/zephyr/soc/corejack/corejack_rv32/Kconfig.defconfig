@@ -45,6 +45,6 @@ config GEN_IRQ_VECTOR_TABLE
 	default y
 
 config ROM_START_OFFSET
-	default 0x80 if !SOC_COREJACK_CV32E40S
+	default 0x80
 
 endif

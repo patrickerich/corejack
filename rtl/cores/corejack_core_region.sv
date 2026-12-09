@@ -161,7 +161,7 @@ module corejack_core_region #(
     assign debug_unavailable_o = 1'b0;
   end else if (CoreType == platform_pkg::CoreCv32e40s) begin : gen_cv32e40s
     corejack_cv32e40s_socket_adapter #(
-      .BootAddr        (BootAddr),
+      .BootAddr        (BootAddr + 32'h80),
       .MtvecAddr       (BootAddr),
       .HartId          (HartId),
       .DmBaseAddr      (DmBaseAddr),

@@ -103,11 +103,7 @@ corejack_external_vector:
   .global _vectors
 _vectors:
   .org 0x00
-#if COREJACK_RESET_AT_VECTOR_BASE
-  jal x0, reset_handler
-#else
   jal x0, default_exc_handler
-#endif
   .rept 6
   jal x0, default_exc_handler
   .endr
