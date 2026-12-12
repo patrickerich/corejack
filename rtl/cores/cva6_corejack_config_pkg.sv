@@ -75,9 +75,12 @@ package cva6_config_pkg;
     PMPEntryReadOnly: 64'd0,
     PMPNapotEn: bit'(0),
     NOCType: config_pkg::NOC_TYPE_AXI4_ATOP,
-    NrNonIdempotentRules: unsigned'(0),
-    NonIdempotentAddrBase: 1024'({64'b0, 64'b0}),
-    NonIdempotentLength: 1024'({64'b0, 64'b0}),
+    // Everything between the debug module and the RAM is a peripheral whose
+    // registers may change state when read (PLIC claim, UART receive data,
+    // iDMA NEXT_ID). CVA6 reads these only once the load is certain to commit.
+    NrNonIdempotentRules: unsigned'(1),
+    NonIdempotentAddrBase: 1024'({64'b0, 64'h0100_0000}),
+    NonIdempotentLength: 1024'({64'b0, 64'h7F00_0000}),
     NrExecuteRegionRules: unsigned'(2),
     ExecuteRegionAddrBase: 1024'({64'h0, 64'h8000_0000}),
     ExecuteRegionLength: 1024'({64'h1000, 64'h4000_0000}),
