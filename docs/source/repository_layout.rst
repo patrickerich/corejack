@@ -33,6 +33,8 @@ RTL
    (``soc_mem_port``), the OBI memory buffer (``soc_obi_mem_buffer``), and SRAM slice
    models/wrappers for behavioral and Xilinx targets.
 -  ``rtl/platform/soc_uart_sram_loader.sv`` - side-path UART SRAM loader.
+-  ``rtl/platform/soc_clint.sv`` - CLINT register bank integration, timer and
+   software interrupts, and the shared ``mtime`` value for core time CSRs.
 -  ``rtl/platform/soc_idma.sv`` - PULP iDMA system DMA wrapper (register
    frontend, ND midend, AXI backend, burst splitter, fabric cuts), and
    ``rtl/platform/corejack_idma_socket_adapter.sv``, its accelerator-socket

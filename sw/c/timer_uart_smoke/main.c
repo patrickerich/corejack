@@ -73,6 +73,37 @@ static uint64_t read_mtime(void) {
   return ((uint64_t)hi0 << 32) | lo;
 }
 
+#if COREJACK_HAS_TIME_CSR
+/* Return a coherent RV32 time CSR sample even if the low word rolls over. */
+static uint64_t read_time_csr(void) {
+  uint32_t hi0;
+  uint32_t lo;
+  uint32_t hi1;
+  do {
+    __asm__ volatile(".option push\n"
+                     ".option arch,+zicsr\n"
+                     "rdtimeh %0\n"
+                     "rdtime %1\n"
+                     "rdtimeh %2\n"
+                     ".option pop" : "=r"(hi0), "=r"(lo), "=r"(hi1) : : "memory");
+  } while (hi0 != hi1);
+  return ((uint64_t)hi0 << 32) | lo;
+}
+
+/* Return 1 if both CSR halves track the writable CLINT counter, else 0. */
+static int time_csr_matches_mtime(void) {
+  /* Exercise timeh without waiting for a natural rollover. Interrupts are off. */
+  uint32_t saved_hi = mmio_read32(CLINT_MTIME_HI);
+  mmio_write32(CLINT_MTIME_HI, 0x1234u);
+  uint64_t before = read_mtime();
+  uint64_t first = read_time_csr();
+  uint64_t second = read_time_csr();
+  uint64_t after = read_mtime();
+  mmio_write32(CLINT_MTIME_HI, saved_hi);
+  return (before >> 32) == 0x1234u && before <= first && first < second && second <= after;
+}
+#endif
+
 static void write_mtimecmp(uint64_t value) {
   mmio_write32(CLINT_MTIMECMP_HI, 0xffffffffu);
   mmio_write32(CLINT_MTIMECMP_LO, (uint32_t)value);
@@ -105,6 +136,15 @@ int main(void) {
   csr_write_mtvec((uint32_t)(uintptr_t)_vectors | 1u);  /* vectored mode */
 #else
   csr_write_mtvec((uint32_t)(uintptr_t)corejack_timer_vector);  /* direct mode */
+#endif
+
+#if COREJACK_HAS_TIME_CSR
+  if (!time_csr_matches_mtime()) {
+    printf("timer_uart_smoke FAIL time CSR mismatch\n");
+    sim_ctrl_fail(1u);
+    return 1;
+  }
+  printf("timer_uart_smoke time CSRs match mtime\n");
 #endif
 
   now = read_mtime();

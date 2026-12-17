@@ -36,7 +36,7 @@ the fabric targets:
    access)
 -  UART through ``soc_axi_to_apb``
 -  debug module register/ROM window through ``soc_axi_to_dm``
--  CLINT through ``soc_axi_to_reg``
+-  CLINT (``rtl/platform/soc_clint.sv``) through ``soc_axi_to_reg``
 -  the iDMA configuration window through a second ``soc_axi_to_apb`` into the
    accelerator socket's APB CSR leg (``corejack_idma_socket_adapter`` converts
    to the ``idma_reg32_3d`` register interface internally)
@@ -113,6 +113,16 @@ windows are non-overlapping.
 
 .. image:: media/corejack_soc_memory_map.svg
    :alt: Memory Map
+
+CLINT time counter
+------------------
+
+``soc_clint`` uses the PULP CLINT register bank and RTC edge detector.
+The 64-bit ``mtime`` register at ``0x0200bff8`` advances once every two
+SoC clocks. The same value drives the timer comparisons and the
+``time`` and ``timeh`` CSRs on CV32E40X and CVW. Writes to either half of
+``mtime`` are visible through both interfaces. On RV32, read the high word,
+the low word and the high word again, retrying if the high words differ.
 
 iDMA launch and error handling
 ------------------------------

@@ -10,6 +10,7 @@ module corejack_core_region #(
 ) (
   input  logic        clk_i,
   input  logic        rst_ni,
+  input  logic [63:0] mtime_i,
   input  logic        debug_req_i,
   input  logic        irq_software_i,
   input  logic        irq_timer_i,
@@ -40,6 +41,12 @@ module corejack_core_region #(
   output logic        debug_unavailable_o,
   output logic        core_sleep_o
 );
+  if ((CoreType != platform_pkg::CoreCv32e40x) &&
+      (CoreType != platform_pkg::CoreCvw)) begin : gen_no_time_csr
+    logic unused_mtime;
+    assign unused_mtime = ^mtime_i;
+  end
+
   if (CoreType == platform_pkg::CoreIbex) begin : gen_ibex
     corejack_ibex_socket_adapter #(
       .BootAddr        (BootAddr),
@@ -131,6 +138,7 @@ module corejack_core_region #(
     ) i_cv32e40x_adapter (
       .clk_i                  (clk_i),
       .rst_ni                 (rst_ni),
+      .mtime_i                (mtime_i),
       .debug_req_i            (debug_req_i),
       .irq_software_i         (irq_software_i),
       .irq_timer_i            (irq_timer_i),
@@ -281,6 +289,7 @@ module corejack_core_region #(
     ) i_cvw_adapter (
       .clk_i          (clk_i),
       .rst_ni         (rst_ni),
+      .mtime_i        (mtime_i),
       .irq_software_i (irq_software_i),
       .irq_timer_i    (irq_timer_i),
       .irq_external_i (irq_external_i),

@@ -10,6 +10,7 @@ module corejack_cv32e40x_socket_adapter #(
 ) (
   input  logic        clk_i,
   input  logic        rst_ni,
+  input  logic [63:0] mtime_i,
   input  logic        debug_req_i,
   input  logic        irq_software_i,
   input  logic        irq_timer_i,
@@ -234,7 +235,7 @@ module corejack_cv32e40x_socket_adapter #(
     .data_err_i           (data_err_i),
     .data_exokay_i        (1'b0),
     .mcycle_o             (mcycle_unused),
-    .time_i               (64'h0),
+    .time_i               (mtime_i),
     .xif_compressed_if    (xif_compressed_if.cpu_compressed),
     .xif_issue_if         (xif_issue_if.cpu_issue),
     .xif_commit_if        (xif_commit_if.cpu_commit),

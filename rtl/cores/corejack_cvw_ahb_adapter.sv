@@ -5,6 +5,7 @@ module corejack_cvw_ahb_adapter #(
 ) (
   input  logic        clk_i,
   input  logic        rst_ni,
+  input  logic [63:0] mtime_i,
   input  logic        irq_software_i,
   input  logic        irq_timer_i,
   input  logic        irq_external_i,
@@ -195,12 +196,7 @@ module corejack_cvw_ahb_adapter #(
     .MExtInt       (irq_external_i),
     .SExtInt       (1'b0),
     .MSwInt        (irq_software_i),
-    // KNOWN LIMITATION: Wally shadows the CLINT's memory-mapped mtime through
-    // this port for the time/timeh CSRs (rdtime), but the platform's vendored
-    // PULP CLINT does not export its mtime counter, so rdtime reads 0 on CVW.
-    // Software must use the memory-mapped mtime at 0x0200_bff8 instead. See
-    // docs/source/open_items.rst.
-    .MTIME_CLINT   (64'h0),
+    .MTIME_CLINT   (mtime_i),
     .HRDATA        (hrdata),
     .HREADY        (hready),
     .HRESP         (hresp),

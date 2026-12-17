@@ -301,6 +301,7 @@ module soc_top #(
     logic          plic_irq;
     logic          uart_irq;
     logic [1:0]    clint_timer_irq;
+    logic [63:0]   clint_mtime;
     logic [1:0]    clint_ipi;
     logic          clint_rtc_q;
 
@@ -372,6 +373,10 @@ module soc_top #(
                                    (CoreType == platform_pkg::CoreVeerEl2);
 
     if (NativeAxiCore) begin : gen_cva6_core_path
+      // The native AXI adapters take the timer interrupt only.
+      logic unused_mtime;
+      assign unused_mtime = ^clint_mtime;
+
       assign core_rst_ni  = core_rst_sync_n;
       assign core_init_ni = core_init_sync_n;
 
@@ -733,6 +738,7 @@ module soc_top #(
       ) i_core_region (
         .clk_i                  (clk_i),
         .rst_ni                 (core_rst_ni),
+        .mtime_i                (clint_mtime),
         .debug_req_i            (debug_req_o),
         .irq_software_i         (clint_ipi[0]),
         .irq_timer_i            (clint_timer_irq[0]),
@@ -1462,16 +1468,13 @@ module soc_top #(
       end
     end
 
-    clint #(
-      .reg_req_t (soc_reg_req_t),
-      .reg_rsp_t (soc_reg_rsp_t)
-    ) i_clint (
+    soc_clint i_clint (
       .clk_i       (clk_i),
       .rst_ni      (rst_ni),
-      .testmode_i  (1'b0),
       .reg_req_i   (clint_reg_req),
       .reg_rsp_o   (clint_reg_rsp),
       .rtc_i       (clint_rtc_q),
+      .mtime_o     (clint_mtime),
       .timer_irq_o (clint_timer_irq),
       .ipi_o       (clint_ipi)
     );
