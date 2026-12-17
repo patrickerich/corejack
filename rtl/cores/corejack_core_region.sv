@@ -247,12 +247,12 @@ module corejack_core_region #(
       .data_wdata_o   (data_wdata_o),
       .data_rdata_i   (data_rdata_i),
       .data_err_i     (data_err_i),
+      .alert_major_bus_o (alert_major_bus_o),
       .core_sleep_o   (core_sleep_o)
     );
 
     assign alert_minor_o          = 1'b0;
     assign alert_major_internal_o = 1'b0;
-    assign alert_major_bus_o      = 1'b0;
     assign debug_unavailable_o    = 1'b1;
   end else if (CoreType == platform_pkg::CorePicorv32) begin : gen_picorv32
     corejack_picorv32_socket_adapter #(
@@ -279,11 +279,11 @@ module corejack_core_region #(
       // A trapped PicoRV32 is halted forever (no debug module to recover it);
       // report it on the major-internal alert so it is observable.
       .trap_o         (alert_major_internal_o),
+      .alert_major_bus_o (alert_major_bus_o),
       .core_sleep_o   (core_sleep_o)
     );
 
     assign alert_minor_o          = 1'b0;
-    assign alert_major_bus_o      = 1'b0;
     assign debug_unavailable_o    = 1'b1;
   end else if (CoreType == platform_pkg::CoreCvw) begin : gen_cvw
     corejack_cvw_ahb_adapter #(

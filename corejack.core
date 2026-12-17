@@ -393,7 +393,8 @@ targets:
     toplevel: soc_dut
 
   # Core-only reset on the split OBI path. Ibex queues multiple fetches and
-  # uses FPGA SRAM latency. SERV and PicoRV32 reset synchronously.
+  # uses FPGA SRAM latency. SERV and PicoRV32 reset synchronously. These two
+  # and CV32E40P also exercise the hardware alert for unsupported bus errors.
   core-reset-sim:
     <<: *default
     flow: sim
@@ -409,12 +410,16 @@ targets:
         # As in sw-sim, so the platform starts the way it does there.
         - --x-initial-edge
         - core_ibex ? (-DCOREJACK_SIM_XILINX_SRAM)
+        - core_cv32e40p ? (-DCOREJACK_CORE_CV32E40P)
         - core_serv ? (-DCOREJACK_CORE_SERV)
         - core_picorv32 ? (-DCOREJACK_CORE_PICORV32)
+        # Allow intentional error responses past the adapters' simulation checks.
+        - -DCOREJACK_TEST_BUS_ALERT
         - -DDEBUG_TEST_HOOKS
         - asserts_off ? (-DASSERTS_OFF)
     filesets_append:
       - core_ibex ? (core_ibex_rtl)
+      - core_cv32e40p ? (core_cv32e40p_rtl)
       - core_serv ? (core_serv_rtl)
       - core_picorv32 ? (core_picorv32_rtl)
       - core_region_rtl

@@ -119,8 +119,12 @@ Simulation Targets
      - no
      - :doc:`riscv_dbg_integration`
    * - ``make core-reset-sim``
-     - Ibex, SERV and PicoRV32 drain outstanding OBI accesses across ``ndmreset``
-       and restart at the boot instruction. PicoRV32 also stores its reset
+     - Ibex, CV32E40P, SERV and PicoRV32 drain outstanding OBI accesses across
+       ``ndmreset`` and restart at the boot instruction. The last three also
+       fetch and load from unmapped memory to check that ``alert_major_bus_o``
+       stays high until reset. Only this target defines ``COREJACK_TEST_BUS_ALERT``
+       to let those errors reach the test. Other simulations stop on the
+       first unsupported error response. PicoRV32 also stores its reset
        stack pointer before startup code runs. It must point 16 bytes below
        the end of the selected board's RAM. CI uses ``BOARD=arty_a7_100t``.
      - ``soc_dut`` / ``test_core_reset``
@@ -235,10 +239,10 @@ select (``-DCOREJACK_CORE_*``). The table lists each build in a full run.
      - ``test_cva6_reset_isolation``
      - CVA6
      - 4
-   * - ``core-reset-sim``, 3x
+   * - ``core-reset-sim``, 4x
      - ``test_core_reset``
-     - Ibex, SERV, PicoRV32
-     - 2 each, plus 1 on PicoRV32
+     - Ibex, SERV, PicoRV32, CV32E40P
+     - 2, 4, 5, 4
    * - ``veer-debug-sim``
      - ``test_veer_el2_debug``
      - VeeR EL2
@@ -248,7 +252,7 @@ select (``-DCOREJACK_CORE_*``). The table lists each build in a full run.
      - one per ``AXI_SMOKE_CORES`` entry
      - 1 each
 
-That is **24 simulations and 60 cocotb tests**. The four ``sv-tb`` runs report
+That is **25 simulations and 68 cocotb tests**. The four ``sv-tb`` runs report
 PASS or FAIL themselves. The counts differ because a testbench
 file holds one or more ``@cocotb.test()`` functions and they all share the one
 model that simulation built - ``test_axi_adapters.py`` alone contributes 19. Tests

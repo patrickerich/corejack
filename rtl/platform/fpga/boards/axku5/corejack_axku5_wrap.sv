@@ -132,5 +132,6 @@ module corejack_axku5_wrap #(
   // led[1]: debug module active,
   // led[2]: live debug request,
   // led[3]: core sleep state.
-  assign led = {core_sleep, debug_req, dmactive, rst_ni_raw};
+  // A major bus alert overrides status with a pattern impossible in normal operation.
+  assign led = alert_major_bus ? 4'b1110 : {core_sleep, debug_req, dmactive, rst_ni_raw};
 endmodule

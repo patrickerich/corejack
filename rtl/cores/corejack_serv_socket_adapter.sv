@@ -24,6 +24,7 @@ module corejack_serv_socket_adapter #(
   input  logic [31:0] data_rdata_i,
   input  logic        data_err_i,
 
+  output logic        alert_major_bus_o,
   output logic        core_sleep_o
 );
   logic        ibus_cyc;
@@ -56,7 +57,13 @@ module corejack_serv_socket_adapter #(
     if (!rst_ni) begin
       ibus_outstanding_q <= 1'b0;
       dbus_outstanding_q <= 1'b0;
+      alert_major_bus_o  <= 1'b0;
     end else begin
+      // SERV has no bus-error inputs. Keep the fault visible until core reset.
+      if ((instr_rvalid_i && instr_err_i) || (data_rvalid_i && data_err_i)) begin
+        alert_major_bus_o <= 1'b1;
+      end
+
       unique case ({ibus_accept, instr_rvalid_i})
         2'b10: ibus_outstanding_q <= 1'b1;
         2'b01,
@@ -74,6 +81,7 @@ module corejack_serv_socket_adapter #(
   end
 
 `ifndef SYNTHESIS
+`ifndef COREJACK_TEST_BUS_ALERT
   always_ff @(posedge clk_i) begin
     if (rst_ni) begin
       if (instr_err_i && instr_rvalid_i) begin
@@ -85,6 +93,7 @@ module corejack_serv_socket_adapter #(
       end
     end
   end
+`endif
 `endif
 
   // SERV resets synchronously, so o_dbus_cyc stays high for a cycle after

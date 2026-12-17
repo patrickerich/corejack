@@ -173,6 +173,34 @@ async def _wait_restart(sock: _Socket) -> None:
     raise AssertionError(f"the core did not restart within {RESTART_LIMIT} cycles")
 
 
+@cocotb.test(skip=os.getenv("COREJACK_CORE") not in {"cv32e40p", "serv", "picorv32"})
+@cocotb.parametrize(port=["data", "instr"])
+async def unsupported_bus_errors_latch_until_reset(dut: HierarchyObject, port: str) -> None:
+    """Fetch and load from an unmapped address on cores without error inputs."""
+    alert = dut.i_soc_top.alert_major_bus_o
+    # lui x1, 0x40000, then lw x2, 0(x1) or jalr x0, 0(x1), then spin.
+    instruction = 0x0000_A103 if port == "data" else 0x0000_8067
+    await _reset_and_load(dut, (0x4000_00B7, instruction, 0x0000_006F))
+    sock = _Socket(dut)
+    await sock.cycle(ndmreset=0)
+    await _wait_restart(sock)
+    valid = getattr(sock.p, f"core_{port}_rvalid")
+    error = getattr(sock.p, f"core_{port}_err")
+    for _ in range(ACCESS_LIMIT):
+        await sock.cycle()
+        assert not int(alert.value), "alert before failed response"
+        if int(valid.value) and int(error.value):
+            break
+    else:
+        raise AssertionError(f"no {port} error response")
+    for _ in range(8):
+        await sock.cycle()
+        assert int(alert.value), f"{port} bus error was not latched"
+    await sock.cycle(ndmreset=1)
+    await sock.cycle()
+    assert not int(alert.value), "core reset did not clear the alert"
+
+
 @cocotb.test(skip=os.getenv("COREJACK_CORE") != "picorv32")
 async def picorv32_reset_stack(dut: HierarchyObject) -> None:
     """Use the hardware stack pointer before startup code can overwrite it."""
