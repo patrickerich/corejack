@@ -498,6 +498,7 @@ targets:
         - --timing
         - asserts_off ? (-DASSERTS_OFF)
         - memimpl_xilinx ? (-DMEMIMPL_XILINX)
+        - mem_ss_single_port ? (-DMEM_SS_SINGLE_PORT)
     filesets:
       - common_deps
       - tb_sv_bench

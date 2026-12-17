@@ -157,6 +157,7 @@ module soc_mem_ss
 
   for (genvar b = 0; b < NumBanks; b++) begin : gen_bank
     logic [NumPorts-1:0]            req_b;
+    logic [NumPorts-1:0]            gnt_b;
     logic [NumPorts-1:0][PayW-1:0]  data_b;
     logic [PayW-1:0]                won_pay;
 
@@ -170,10 +171,14 @@ module soc_mem_ss
       .NumIn(NumPorts), .DataWidth(PayW), .LockIn(1'b1), .FairArb(1'b1)
     ) i_arb (
       .clk_i, .rst_ni, .flush_i(1'b0), .rr_i('0),
-      .req_i(req_b), .gnt_o(bank_gnt[b]), .data_i(data_b),
+      .req_i(req_b), .gnt_o(gnt_b), .data_i(data_b),
       .req_o(bank_in_valid[b]), .gnt_i(bank_in_ready[b]),
       .data_o(won_pay), .idx_o()
     );
+
+    // With a single port rr_arb_tree passes the ready through as the grant,
+    // whether or not the port requests this bank.
+    assign bank_gnt[b] = gnt_b & req_b;
 
     logic                    bk_we;
     logic [AddrWidth-1:0]    bk_addr;

@@ -328,7 +328,7 @@ async def debug_read_routes_through_axi_to_dm_bridge(dut):
     await reset_dut(dut)
 
     await issue_obi(dut, we=False, addr=0x0000_0804)
-    await wait_dm_req(dut, we=False, addr=0x804)
+    await wait_dm_req(dut, we=False, addr=0x800)
     dut.dm_rdata_i.value = 0x0180006F_00000000
     data, err = await wait_obi_rsp(dut)
     assert err == 0
@@ -341,11 +341,43 @@ async def debug_write_routes_through_axi_to_dm_bridge(dut):
     await reset_dut(dut)
 
     await issue_obi(dut, we=True, addr=0x0000_0004, wdata=0xDEADBEEF, be=0x3)
-    await wait_dm_req(dut, we=True, addr=0x4)
+    await wait_dm_req(dut, we=True, addr=0x0)
     assert int(dut.dm_be_o.value) == 0x30
     assert int(dut.dm_wdata_o.value) == 0xDEADBEEF_00000000
     data, err = await wait_obi_rsp(dut)
     assert data == 0
+    assert err == 0
+
+
+@cocotb.test()
+async def debug_write_to_upper_word_keeps_aligned_address(dut):
+    """dm_mem picks the register from the 64-bit word address and the byte
+    enables. With the address of the upper word it looks one register too far
+    and drops a 32-bit write to data1 (0x384)."""
+    cocotb.start_soon(Clock(dut.clk_i, 10, unit="ns").start())
+    await reset_dut(dut)
+
+    await issue_obi(dut, we=True, addr=0x0000_0384, wdata=0xCAFEF00D)
+    await wait_dm_req(dut, we=True, addr=0x380)
+    assert int(dut.dm_be_o.value) == 0xF0
+    assert int(dut.dm_wdata_o.value) == 0xCAFEF00D_00000000
+    _data, err = await wait_obi_rsp(dut)
+    assert err == 0
+
+
+@cocotb.test()
+async def apb_address_is_word_aligned(dut):
+    """A byte access selects its lane with PSTRB; PADDR names the word, so a
+    target that decodes the full address still finds its register."""
+    cocotb.start_soon(Clock(dut.clk_i, 10, unit="ns").start())
+    await reset_dut(dut)
+
+    dut.apb_prdata_i.value = 0x13579BDF
+    await issue_obi(dut, we=True, addr=0x1000_0004, wdata=0x00005500, be=0x2)
+    await wait_apb_access(dut, pwrite=True, paddr=0x4)
+    assert int(dut.apb_pstrb_o.value) == 0x2
+    dut.apb_pready_i.value = 1
+    _data, err = await wait_obi_rsp(dut)
     assert err == 0
 
 
@@ -369,7 +401,7 @@ async def concurrent_initiators_reach_distinct_targets(dut):
     # While that RAM read is still in flight, initiator 1 targets the debug
     # module. With per-target arbitration it reaches and completes independently.
     await issue_obi1(dut, we=False, addr=0x0000_0804)
-    await wait_dm_req(dut, we=False, addr=0x804)
+    await wait_dm_req(dut, we=False, addr=0x800)
     dut.dm_rdata_i.value = 0x0180006F_00000000
     data1, err1 = await wait_obi1_rsp(dut)
     assert err1 == 0

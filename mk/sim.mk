@@ -60,6 +60,7 @@ CORE_RESET_SIM_CORES := serv picorv32
 
 SV_TB_BENCHES := tb_mem_ss tb_axi_to_mem
 SV_TB_SLICE   := $(if $(filter 1,$(SV_TB_XILINX_SRAM)),xilinx,model)
+SV_TB_PORTS   := $(if $(filter 1,$(SV_TB_SINGLE_PORT)),-single-port,)
 
 SIM_TRACE_FUSESOC_FLAGS :=
 ifeq ($(SIM_WAVES),1)
@@ -250,15 +251,18 @@ sv-tb: deps-base ## run a self-checking SV bench: TB=tb_mem_ss|tb_axi_to_mem
 		*) echo "Error: set TB to one of: $(SV_TB_BENCHES)"; exit 1;; esac
 	@PATH="$(CURDIR)/.venv/bin:$$PATH" VIRTUAL_ENV="$(CURDIR)/.venv" CCACHE_DISABLE=1 \
 		fusesoc --cores-root . run --clean --target sv-tb --tool verilator \
-		--work-root "$(CURDIR)/build/sim/sv-tb/$(TB)-$(SV_TB_SLICE)" --flag $(TB) \
+		--work-root "$(CURDIR)/build/sim/sv-tb/$(TB)-$(SV_TB_SLICE)$(SV_TB_PORTS)" --flag $(TB) \
 		$(if $(filter xilinx,$(SV_TB_SLICE)),--flag memimpl_xilinx,) \
+		$(if $(SV_TB_PORTS),--flag mem_ss_single_port,) \
 		$(SIM_ASSERT_FUSESOC_FLAGS) corejack:corejack:platform $(SIM_MAKE_OPTIONS)
 ## set SV_TB_XILINX_SRAM=1 to use the Xilinx SRAM slice
+## set SV_TB_SINGLE_PORT=1 to give tb_mem_ss a single port
 
 # The SV benches in axi-smoke. tb_axi_to_mem runs on both slices because
 # the bridge's in-flight bound is derived from the slice read latency.
 sv-tb-smoke: ## run the SV benches in the axi-smoke set
 	@$(MAKE) sv-tb TB=tb_mem_ss
+	@$(MAKE) sv-tb TB=tb_mem_ss SV_TB_SINGLE_PORT=1
 	@$(MAKE) sv-tb TB=tb_axi_to_mem
 	@$(MAKE) sv-tb TB=tb_axi_to_mem SV_TB_XILINX_SRAM=1
 
