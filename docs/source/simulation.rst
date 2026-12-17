@@ -119,7 +119,7 @@ Simulation Targets
      - no
      - :doc:`riscv_dbg_integration`
    * - ``make core-reset-sim``
-     - SERV and PicoRV32 repeat no bus access across an ``ndmreset``
+     - Ibex, SERV and PicoRV32 drain outstanding OBI accesses across ``ndmreset`` and restart at the boot instruction
      - ``soc_dut`` / ``test_core_reset``
      - no
      - :doc:`riscv_dbg_integration`
@@ -187,8 +187,7 @@ What a full ``axi-smoke`` actually costs
 The unit of cost is the **simulation**, not the test. Each simulation builds its
 own Verilator model; a model is never shared between simulations, because each
 one differs in either its toplevel, its cocotb module, or its compile-time core
-select (``-DCOREJACK_CORE_*``). A full run is 22 simulations, so 22 Verilator
-builds:
+select (``-DCOREJACK_CORE_*``). The table lists each build in a full run.
 
 .. list-table::
    :header-rows: 1
@@ -208,7 +207,7 @@ builds:
    * - ``uart-loader-sim``
      - ``test_uart_sram_loader``
      - none
-     - 2
+     - 5
    * - ``plic-sim``
      - ``test_plic``
      - none
@@ -228,15 +227,15 @@ builds:
    * - ``debug-sim``
      - ``test_debug_integration``
      - ibex
-     - 3
+     - 4
    * - ``cva6-reset-sim``
      - ``test_cva6_reset_isolation``
      - CVA6
      - 4
-   * - ``core-reset-sim``, 2x
+   * - ``core-reset-sim``, 3x
      - ``test_core_reset``
-     - SERV, then PicoRV32
-     - 1 each
+     - Ibex, SERV, PicoRV32
+     - 2 each
    * - ``veer-debug-sim``
      - ``test_veer_el2_debug``
      - VeeR EL2
@@ -246,7 +245,7 @@ builds:
      - one per ``AXI_SMOKE_CORES`` entry
      - 1 each
 
-That is **23 simulations and 49 cocotb tests**; the four ``sv-tb`` runs report
+That is **24 simulations and 57 cocotb tests**. The four ``sv-tb`` runs report
 PASS or FAIL themselves. The counts differ because a testbench
 file holds one or more ``@cocotb.test()`` functions and they all share the one
 model that simulation built - ``test_axi_adapters.py`` alone contributes 19. Tests

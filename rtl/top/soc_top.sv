@@ -178,6 +178,8 @@ module soc_top #(
 
     logic ndmreset;
     logic ndmreset_ack;
+    logic core_rst_sync_n;
+    logic core_init_sync_n;
     logic core_rst_ni;
     logic core_init_ni;
     logic core_init_ni_q;
@@ -220,6 +222,7 @@ module soc_top #(
     logic          core_instr_err;
 
     logic          instr_req;
+    logic          instr_rt_busy_q;
     logic          instr_gnt;
     logic          instr_rvalid;
     logic          instr_rready;
@@ -238,6 +241,7 @@ module soc_top #(
     logic          core_data_err;
 
     logic          data_req;
+    logic          data_rt_busy_q;
     logic          data_gnt;
     logic          data_rvalid;
     logic          data_rready;
@@ -316,19 +320,16 @@ module soc_top #(
     // Core-only reset: ndmreset / the UART loader reset the core while the
     // debug module, fabric, and memory stay live (required for SBA during
     // ndmreset). The bus-side blocks that hold core-initiated transaction
-    // state (OBI buffers, routers, obi-to-axi bridges) deliberately stay on
-    // rst_ni: their response inputs are always-ready (s_rready tied high), so
-    // in-flight responses drain during the multi-cycle window between reset
-    // assertion and rstgen's synchronized release, leaving no stale state.
+    // state stay on rst_ni so they can finish requests while the hart resets.
     rstgen i_rstgen_core (
       .clk_i       (clk_i),
       .rst_ni      (rst_ni & ~ndmreset & ~uart_loader_active),
       .test_mode_i (1'b0),
-      .rst_no      (core_rst_ni),
-      .init_no     (core_init_ni)
+      .rst_no      (core_rst_sync_n),
+      .init_no     (core_init_sync_n)
     );
 
-    // ndmreset acknowledge: rstgen releases core_init_ni several cycles after
+    // ndmreset acknowledge: core_init_ni rises several cycles after
     // ndmreset deasserts, so a sticky pending flag (not a delayed ndmreset
     // sample) must qualify the core_init_ni rising edge - the debug module
     // sets dmstatus.{all,any}havereset only on this pulse.
@@ -371,6 +372,9 @@ module soc_top #(
                                    (CoreType == platform_pkg::CoreVeerEl2);
 
     if (NativeAxiCore) begin : gen_cva6_core_path
+      assign core_rst_ni  = core_rst_sync_n;
+      assign core_init_ni = core_init_sync_n;
+
       assign core_axi_req[1] = '0;
       assign instr_axi_rsp   = '0;
       assign data_axi_rsp    = '0;
@@ -678,6 +682,26 @@ module soc_top #(
         assign core_debug_unavailable = 1'b0;
       end
     end else begin : gen_rv32_core_path
+      // Each accepted access is in the request FIFO (req), the single-entry
+      // router (busy), or the response FIFO (core_*_rvalid). The FIFOs are
+      // registered and the core-side response ready is tied high, so all
+      // three stages drain even with the core in reset.
+      logic obi_busy;
+      assign obi_busy = instr_req || instr_rt_busy_q || core_instr_rvalid ||
+                        data_req  || data_rt_busy_q  || core_data_rvalid;
+
+      // Assert asynchronously. After rstgen releases, wait for both ports
+      // to empty before restarting the hart and acknowledging ndmreset.
+      // Once released, normal traffic must never reassert reset.
+      always_ff @(posedge clk_i or negedge core_rst_sync_n) begin
+        if (!core_rst_sync_n) begin
+          core_rst_ni <= 1'b0;
+        end else if (!obi_busy) begin
+          core_rst_ni <= 1'b1;
+        end
+      end
+      assign core_init_ni = core_init_sync_n && core_rst_ni;
+
       assign core_axi_req[0] = instr_axi_req;
       assign core_axi_req[1] = data_axi_req;
       assign instr_axi_rsp   = core_axi_rsp[0];
@@ -810,7 +834,6 @@ module soc_top #(
     // instruction OBI idle (instr_req = 0), so both paths stay quiescent.
     // ------------------------------------------------------------------------
     logic        instr_is_ram;
-    logic        instr_rt_busy_q;
     logic        instr_rt_sel_ram_q;
     logic        instr_rt_accept;
     logic        instr_to_ram;
@@ -897,7 +920,6 @@ module soc_top #(
     // (data_req = 0), so both paths stay quiescent for it.
     // ------------------------------------------------------------------------
     logic        data_is_ram;
-    logic        data_rt_busy_q;
     logic        data_rt_sel_ram_q;
     logic        data_rt_accept;
     logic        data_to_ram;

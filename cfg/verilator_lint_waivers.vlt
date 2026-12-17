@@ -81,6 +81,9 @@ lint_off -rule UNUSEDSIGNAL -file "*/rtl/top/soc_top.sv" -match "*'clint_ipi'*"
 // common_cells cdc_2phase_clearable reset controllers use it that way upstream.
 lint_off -rule SYNCASYNCNET -file "*/rtl/top/soc_top.sv" -match "*'rst_ni'*"
 lint_off -rule SYNCASYNCNET -file "*/rtl/top/soc_top.sv" -match "*'jtag_trst_ni'*"
+// The registered OBI reset clears adapter state asynchronously. The SERV
+// and CVW adapters also sample it to guard clocked simulation assertions.
+lint_off -rule SYNCASYNCNET -file "*/rtl/top/soc_top.sv" -match "*'*.gen_platform.core_rst_ni'*"
 
 // Core region: the shared port list covers every core; cores without debug
 // support or with fewer interrupt inputs leave some unused.
