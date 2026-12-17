@@ -57,10 +57,11 @@ module soc_axi_to_apb #(
   assign wr_req   = s_axi_req_i.aw_valid && s_axi_req_i.w_valid;
   assign arb_read = rd_req && (!wr_req || rr_prefer_read_q);
 
+  // Word address: PSTRB selects the bytes within it.
   function automatic logic [31:0] active_addr(input logic second);
     logic [31:0] addr;
     addr = op_write_q ? aw_q.addr[31:0] : ar_q.addr[31:0];
-    return addr + (second ? 32'd4 : 32'd0);
+    return (addr & ~32'h3) + (second ? 32'd4 : 32'd0);
   endfunction
 
   // Which 32-bit half of the 64-bit AXI data bus the current APB transfer uses.
