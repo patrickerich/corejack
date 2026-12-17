@@ -5,12 +5,8 @@ module soc_uart_sram_loader #(
   parameter int unsigned Baud = 115_200,
   parameter int unsigned AddrWidth = 32,
   parameter int unsigned DataWidth = 64,
-  // Mid-command host-silence timeout (protocol resync): if the host stops
-  // sending while a 'W' command is in flight (e.g. a corrupted byte was
-  // dropped by the stop-bit check and both sides are waiting on each other),
-  // the loader NAKs and returns to idle so the host can retry, instead of
-  // hanging forever with the core held in reset. Default is one second at the
-  // loader clock; 0 disables the timeout.
+  // Host-silence timeout during a write. Zero disables the watchdog.
+  // Framing errors still require a quiet line before the host can retry.
   parameter int unsigned IdleTimeoutCycles = ClockHz
 ) (
   input  logic                     clk_i,
@@ -56,6 +52,7 @@ module soc_uart_sram_loader #(
     StateData,
     StateMemReq,
     StateMemRsp,
+    StateResync,
     StateResp,
     StateRelease
   } state_e;
@@ -72,6 +69,7 @@ module soc_uart_sram_loader #(
   logic [7:0] rx_shift_q;
   logic [7:0] rx_data_q;
   logic rx_valid_q;
+  logic rx_error_q;
 
   logic tx_busy_q;
   logic [BaudCntWidth-1:0] tx_baud_cnt_q;
@@ -81,8 +79,12 @@ module soc_uart_sram_loader #(
   logic tx_start_q;
   logic [7:0] tx_data;
 
-  localparam int unsigned TimeoutCntW =
-      (IdleTimeoutCycles > 1) ? $clog2(IdleTimeoutCycles + 1) : 1;
+  // Even a stream of 0xff bytes has a low start bit every ten bit times.
+  // With the watchdog disabled, keep the default one-second recovery gap.
+  localparam int unsigned FrameCycles = 10 * BaudDiv;
+  localparam int unsigned GapCycles = (IdleTimeoutCycles == 0) ? ClockHz : IdleTimeoutCycles;
+  localparam int unsigned ResyncCycles = (GapCycles < FrameCycles) ? FrameCycles : GapCycles;
+  localparam int unsigned TimeoutCntW = $clog2(ResyncCycles + 1);
 
   logic [TimeoutCntW-1:0] timeout_cnt_q;
   logic awaiting_host;
@@ -120,13 +122,15 @@ module soc_uart_sram_loader #(
       rx_shift_q    <= '0;
       rx_data_q     <= '0;
       rx_valid_q    <= 1'b0;
+      rx_error_q    <= 1'b0;
     end else begin
       rx_valid_q <= 1'b0;
 
-      if (!active_q) begin
-        rx_busy_q <= 1'b0;
+      if (!active_q || state_q == StateResync) begin
+        rx_busy_q  <= 1'b0;
+        rx_error_q <= 1'b0;
       end else if (!rx_busy_q) begin
-        if (!rx_sync) begin
+        if (!rx_error_q && !rx_sync) begin
           rx_busy_q     <= 1'b1;
           rx_start_q    <= 1'b1;
           rx_baud_cnt_q <= BaudCntWidth'(RxStartDiv - 1);
@@ -149,6 +153,9 @@ module soc_uart_sram_loader #(
           if (rx_sync) begin
             rx_data_q  <= rx_shift_q;
             rx_valid_q <= 1'b1;
+          end else begin
+            // Hold the error until the parser has drained any pending write.
+            rx_error_q <= 1'b1;
           end
         end
       end
@@ -200,7 +207,9 @@ module soc_uart_sram_loader #(
   always_ff @(posedge clk_i or negedge rst_ni) begin
     if (!rst_ni) begin
       timeout_cnt_q <= '0;
-    end else if (!awaiting_host || rx_busy_q || rx_valid_q) begin
+    end else if (state_q == StateResync) begin
+      timeout_cnt_q <= rx_sync ? timeout_cnt_q + 1'b1 : '0;
+    end else if (!awaiting_host || rx_busy_q || rx_valid_q || rx_error_q) begin
       timeout_cnt_q <= '0;
     end else begin
       timeout_cnt_q <= timeout_cnt_q + 1'b1;
@@ -345,6 +354,14 @@ module soc_uart_sram_loader #(
             end
           end
 
+          StateResync: begin
+            // Ignore the damaged packet, including any command-like payload.
+            if (rx_sync && timeout_cnt_q == TimeoutCntW'(ResyncCycles - 1)) begin
+              resp_q  <= RespNak;
+              state_q <= StateResp;
+            end
+          end
+
           StateResp: begin
             if (!tx_busy_q) begin
               release_seen_busy_q <= 1'b0;
@@ -367,10 +384,13 @@ module soc_uart_sram_loader #(
           end
         endcase
 
-        // Watchdog override: abandon a stalled command, NAK, resync to idle.
-        // The loader stays active (core held in reset) so the host can retry
-        // the whole load.
-        if (host_timeout) begin
+        // Let an issued SRAM write finish before abandoning the command.
+        // Suppress its ACK if the error was latched during the handshake.
+        if (rx_error_q && (awaiting_host || state_q inside {StateIdle, StateResp})) begin
+          pending_release_q <= 1'b0;
+          tx_start_q        <= 1'b0;
+          state_q           <= StateResync;
+        end else if (host_timeout) begin
           resp_q  <= RespNak;
           state_q <= StateResp;
         end

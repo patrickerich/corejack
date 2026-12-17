@@ -155,16 +155,26 @@ The initial protocol is byte-oriented and intentionally small:
 |                  |                        |                        | start the core         |
 +------------------+------------------------+------------------------+------------------------+
 
-Invalid commands return NAK (``0x15``) and leave the loader active. Two more
-cases are handled the same way: a ``W`` with a zero length is ACKed immediately
-with no memory write, and a host that goes silent in the middle of a ``W``
-sequence for ``IdleTimeoutCycles`` (default one second at the loader clock) gets
-a NAK and the loader returns to idle, still active, so the host can retry the
-whole load.
+Invalid commands return NAK (``0x15``) and leave the loader active. A zero-length
+``W`` receives an immediate ACK and writes no data. If the host goes silent
+during a write for ``IdleTimeoutCycles`` (one second by default), the loader
+returns a NAK and waits for a new command.
 
 The receiver samples the RX line through a two-flop synchronizer. It samples
 the start bit again at mid-bit and drops the frame if the line is high by
 then, so a short glitch on the line is not received as a byte.
+
+A low stop bit aborts the command. The loader keeps the CPU in reset,
+finishes any outstanding SRAM write and ignores the remaining bytes,
+including any ``G`` in the payload. Every low level on RX restarts the
+recovery interval. After RX stays high for ``IdleTimeoutCycles`` (at least
+one full UART frame), the loader sends one NAK and accepts commands again.
+Setting ``IdleTimeoutCycles`` to zero disables the mid-write watchdog and
+keeps a one-second recovery interval for framing errors.
+
+After a NAK, retry the whole load before sending ``G``. Bytes already
+written remain in SRAM. The protocol uses the quiet interval as a packet
+boundary, so the host must discard any unsent tail of the failed packet.
 
 Example byte stream for writing two bytes, ``0xa5`` and ``0x5a``, to
 ``0x80000003``:
@@ -207,6 +217,9 @@ This checks:
 -  ACK after write completion
 -  release after the ``G`` command
 -  no response to a low glitch shorter than half a bit on the RX line
+-  rejection of a bad stop bit in a write length, followed by a successful retry
+-  completion of a stalled SRAM write when the next byte has a framing error
+-  recovery from a sustained low RX line and a mid-write host timeout
 
 ``make axi-smoke`` also includes this regression.
 
