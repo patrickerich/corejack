@@ -9,6 +9,7 @@ a disabled source being ignored, and the standard register layout.
 
 import cocotb
 from cocotb.clock import Clock
+from cocotb.handle import HierarchyObject
 from cocotb.triggers import RisingEdge, Timer
 
 
@@ -42,12 +43,17 @@ async def reset_dut(dut) -> None:
         await RisingEdge(dut.clk_i)
 
 
-async def reg_write(dut, addr: int, data: int, strb: int = 0xF) -> None:
+async def reg_write(
+    dut: HierarchyObject, addr: int, data: int, strb: int = 0xF, *, expect_error: bool = False
+) -> None:
     dut.reg_valid_i.value = 1
     dut.reg_write_i.value = 1
     dut.reg_addr_i.value = addr
     dut.reg_wdata_i.value = data
     dut.reg_wstrb_i.value = strb
+    await settle(dut)
+    assert int(dut.reg_ready_o.value) == 1
+    assert int(dut.reg_error_o.value) == expect_error, f"write to {addr:#x} with wstrb={strb:#x}"
     await RisingEdge(dut.clk_i)
     dut.reg_valid_i.value = 0
     dut.reg_write_i.value = 0
@@ -200,6 +206,31 @@ async def test_complete_disabled_source_ignored(dut):
     assert await reg_read(dut, CLAIM) == 1
     dut.irq_sources_i.value = 0x0
     await reg_write(dut, CLAIM, 1)
+
+
+@cocotb.test()
+async def test_partial_writes(dut: HierarchyObject) -> None:
+    """Reject every partial strobe mask without changing settings or completing a claim."""
+    await reset_dut(dut)
+    settings = ((prio_addr(1), 5), (ENABLE, 0x2), (THRESHOLD, 3))
+    for addr, value in settings:
+        await reg_write(dut, addr, value)
+
+    # Keep the source high so an accidental completion will immediately re-pend it.
+    dut.irq_sources_i.value = 1
+    await wait_cycles(dut, 2)
+    assert await reg_read(dut, CLAIM) == 1
+    for strb in range(0xF):
+        for addr, value in settings:
+            await reg_write(dut, addr, 0, strb, expect_error=strb != 0)
+            assert await reg_read(dut, addr) == value
+        await reg_write(dut, CLAIM, 1, strb, expect_error=strb != 0)
+        await wait_cycles(dut, 2)
+        assert await reg_read(dut, PENDING) == 0
+
+    await reg_write(dut, CLAIM, 1)
+    await wait_cycles(dut, 2)
+    assert irq(dut) == 1
 
 
 @cocotb.test()

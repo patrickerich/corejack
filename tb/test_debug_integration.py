@@ -170,6 +170,24 @@ async def _sba_read(dut, addr):
 
 
 @cocotb.test()
+async def plic_rejects_partial_writes(dut: HierarchyObject) -> None:
+    """A narrow AXI write must reach SBA as an error and preserve the enable bits."""
+    await _reset(dut)
+    dut.dbg_force_ndmreset.value = 1
+    dut.dbg_force_sba_req.value = 1
+    for _ in range(8):
+        await RisingEdge(dut.clk_i)
+
+    plic_enable = 0x0C00_2000
+    err, _ = await _sba_access(dut, plic_enable, we=True, wdata=0x6)
+    assert err == 0
+    for be in (0x2, 0x3):
+        err, _ = await _sba_access(dut, plic_enable, we=True, wdata=0, be=be)
+        assert await _sba_read(dut, plic_enable) == 0x6, f"enable changed with be={be:#x}"
+        assert err == 1, f"partial write accepted with be={be:#x}"
+
+
+@cocotb.test()
 async def idma_csr_writes_honour_byte_strobes(dut):
     await _reset(dut)
     dut.dbg_force_ndmreset.value = 1

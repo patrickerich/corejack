@@ -161,6 +161,11 @@ handshake. Its register layout follows the de-facto standard PLIC memory map
 (SiFive E/U series, QEMU ``virt``), so stock Zephyr/Linux PLIC drivers program
 it unmodified; ``make plic-sim`` runs its focused cocotb regression.
 
+Use 32-bit writes to PLIC registers. A partial write to a register returns
+AXI ``SLVERR`` and leaves that register unchanged, including the completion
+state of a claimed interrupt. A write with all byte strobes clear succeeds
+without changing state.
+
 The PLIC exists for uniformity: fast IRQ inputs are a vendor-specific feature
 of the Ibex/CV32E40\* family, but the machine external interrupt (``mip.MEIP``)
 is the one interrupt line every core contract provides. The PLIC's context-0

@@ -89,7 +89,7 @@ Simulation Targets
      - no
      - :doc:`uart_sram_loader`
    * - ``make plic-sim``
-     - ``soc_plic`` claim/complete, gateway, and threshold regression
+     - ``soc_plic`` claim/complete, gateway, threshold and partial-write regression
      - ``plic_dut`` / ``test_plic``
      - no
      - :doc:`axi4_fabric`
@@ -214,7 +214,7 @@ select (``-DCOREJACK_CORE_*``). The table lists each build in a full run.
    * - ``plic-sim``
      - ``test_plic``
      - none
-     - 5
+     - 6
    * - ``mem-ss-bench``
      - ``test_mem_ss_bench``
      - none
@@ -230,7 +230,7 @@ select (``-DCOREJACK_CORE_*``). The table lists each build in a full run.
    * - ``debug-sim``
      - ``test_debug_integration``
      - ibex
-     - 4
+     - 5
    * - ``cva6-reset-sim``
      - ``test_cva6_reset_isolation``
      - CVA6
@@ -248,7 +248,7 @@ select (``-DCOREJACK_CORE_*``). The table lists each build in a full run.
      - one per ``AXI_SMOKE_CORES`` entry
      - 1 each
 
-That is **24 simulations and 58 cocotb tests**. The four ``sv-tb`` runs report
+That is **24 simulations and 60 cocotb tests**. The four ``sv-tb`` runs report
 PASS or FAIL themselves. The counts differ because a testbench
 file holds one or more ``@cocotb.test()`` functions and they all share the one
 model that simulation built - ``test_axi_adapters.py`` alone contributes 19. Tests

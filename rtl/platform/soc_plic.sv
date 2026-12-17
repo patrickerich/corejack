@@ -26,8 +26,8 @@
 // the threshold only gates the irq_o (EIP) output. Undecoded offsets read as
 // zero and ignore writes; the register port responds in a single cycle.
 //
-// Sub-word writes are not supported: writes apply the full 32-bit wdata
-// whenever any wstrb bit is set (PLIC drivers issue word accesses only).
+// Writes require all four byte strobes. Partial writes return an error without
+// changing state. A write with no strobes is a successful no-op.
 
 module soc_plic #(
   parameter int unsigned NumSources = 2,
@@ -70,10 +70,13 @@ module soc_plic #(
   logic [31:0] req_addr;
   logic        req_read;
   logic        req_write;
+  logic        write_error;
 
   assign req_addr  = 32'(reg_req_i.addr);
   assign req_read  = reg_req_i.valid && !reg_req_i.write;
-  assign req_write = reg_req_i.valid && reg_req_i.write && (reg_req_i.wstrb != '0);
+  assign req_write = reg_req_i.valid && reg_req_i.write && (reg_req_i.wstrb == '1);
+  assign write_error = reg_req_i.valid && reg_req_i.write &&
+                       (reg_req_i.wstrb != '0) && (reg_req_i.wstrb != '1);
 
   // Claim/complete selection: highest priority among pending-and-enabled
   // sources with a nonzero priority; the lowest ID wins a priority tie.
@@ -118,7 +121,7 @@ module soc_plic #(
   // Single-cycle response; reads of the claim register have the claim side
   // effect (handled in the sequential block below).
   always_comb begin
-    reg_rsp_o = '{ready: 1'b1, rdata: 32'h0, error: 1'b0};
+    reg_rsp_o = '{ready: 1'b1, rdata: 32'h0, error: write_error};
 
     if (req_read) begin
       if ((req_addr >= PrioBase + 4) && (req_addr < PrioBase + 4 * (NumSources + 1)) &&
