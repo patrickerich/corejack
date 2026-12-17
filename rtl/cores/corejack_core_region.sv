@@ -3,6 +3,7 @@
 module corejack_core_region #(
   parameter int unsigned CoreType = platform_pkg::CoreIbex,
   parameter logic [31:0] BootAddr = 32'h8000_0000,
+  parameter logic [31:0] RamEnd,
   parameter logic [31:0] HartId = 32'h0,
   parameter logic [31:0] DmBaseAddr = 32'h0000_0000,
   parameter logic [31:0] DmHaltAddr = 32'h0000_0800,
@@ -255,7 +256,8 @@ module corejack_core_region #(
     assign debug_unavailable_o    = 1'b1;
   end else if (CoreType == platform_pkg::CorePicorv32) begin : gen_picorv32
     corejack_picorv32_socket_adapter #(
-      .BootAddr (BootAddr + 32'h80)
+      .BootAddr (BootAddr + 32'h80),
+      .RamEnd   (RamEnd)
     ) i_picorv32_adapter (
       .clk_i          (clk_i),
       .rst_ni         (rst_ni),

@@ -731,6 +731,7 @@ module soc_top #(
       corejack_core_region #(
         .CoreType        (CoreType),
         .BootAddr        (RamBaseAddr),
+        .RamEnd          (RamBaseAddr + RamSize),
         .HartId          (32'h0),
         .DmBaseAddr      (DebugBaseAddr),
         .DmHaltAddr      (DmHaltAddr),

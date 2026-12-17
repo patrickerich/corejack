@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //
-module soc_dut;
+module soc_dut #(
+  parameter int unsigned RamWords = 262144
+);
   import platform_pkg::*;
   import soc_bus_pkg::*;
 
@@ -127,6 +129,7 @@ module soc_dut;
 
   soc_top #(
     .CoreType(SocCoreType),
+    .RamWords(RamWords),
     .apb_req_t(soc_apb_req_t),
     .apb_rsp_t(soc_apb_resp_t),
     .MemImpl(SocMemImpl),

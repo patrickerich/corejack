@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 module corejack_picorv32_socket_adapter #(
-  parameter logic [31:0] BootAddr = 32'h8000_0080
+  parameter logic [31:0] BootAddr = 32'h8000_0080,
+  parameter logic [31:0] RamEnd
 ) (
   input  logic        clk_i,
   input  logic        rst_ni,
@@ -134,7 +135,8 @@ module corejack_picorv32_socket_adapter #(
     .LATCHED_IRQ          (32'h0000_0000),
     .PROGADDR_RESET       (BootAddr),
     .PROGADDR_IRQ         (32'h0000_0000),
-    .STACKADDR            (32'h800f_fff0)
+    // Keep the reset stack pointer one 16-byte slot below the exclusive RAM end.
+    .STACKADDR            (RamEnd - 32'd16)
   ) i_picorv32 (
     .clk         (clk_i),
     .resetn      (rst_ni),

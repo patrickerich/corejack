@@ -91,6 +91,8 @@ lint_off -rule UNUSEDSIGNAL -file "*/rtl/cores/corejack_core_region.sv" -match "
 lint_off -rule UNUSEDSIGNAL -file "*/rtl/cores/corejack_core_region.sv" -match "*'irq_*"
 lint_off -rule UNUSEDPARAM -file "*/rtl/cores/corejack_core_region.sv" -match "*'HartId'*"
 lint_off -rule UNUSEDPARAM -file "*/rtl/cores/corejack_core_region.sv" -match "*'Dm*"
+// Only PicoRV32 takes a hardware reset stack pointer derived from the RAM end.
+lint_off -rule UNUSEDPARAM -file "*/rtl/cores/corejack_core_region.sv" -match "*'RamEnd'*"
 
 // Core adapters: core outputs CoreJack does not use (Ibex icache RAM config,
 // integrity, and scrambling), and AHB fields that are constant for CVW's

@@ -397,6 +397,8 @@ targets:
   core-reset-sim:
     <<: *default
     flow: sim
+    parameters:
+      - RamWords
     flow_options:
       tool: verilator
       cocotb_module: test_core_reset

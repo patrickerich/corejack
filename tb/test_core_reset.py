@@ -15,6 +15,7 @@ in reset. Each kind of access counts the resets that found it in flight, and
 the test fails if that was none.
 """
 
+import os
 from collections import deque
 
 import cocotb
@@ -50,8 +51,8 @@ async def _wait_for_signal(clk, signal, cycles):
     raise AssertionError(f"Timed out waiting for {signal._path}")
 
 
-async def _reset_and_load(dut):
-    """Reset the platform and load PROGRAM, leaving the core in ndmreset."""
+async def _reset_and_load(dut: HierarchyObject, program: tuple[int, ...] = PROGRAM) -> None:
+    """Reset the platform and load the program, leaving the core in ndmreset."""
     cocotb.start_soon(Clock(dut.clk_i, 20, unit="ns").start())
     p = dut.i_soc_top.gen_platform
     dut.rst_ni.value = 0
@@ -85,7 +86,7 @@ async def _reset_and_load(dut):
     dut.dbg_force_core_req.value = 1
     dut.dbg_data_we.value = 1
     dut.dbg_data_be.value = 0xF
-    for index, word in enumerate(PROGRAM):
+    for index, word in enumerate(program):
         dut.dbg_data_addr.value = BOOT_ADDR + 4 * index
         dut.dbg_data_wdata.value = word
         dut.dbg_data_req.value = 1
@@ -170,6 +171,20 @@ async def _wait_restart(sock: _Socket) -> None:
             )
             return
     raise AssertionError(f"the core did not restart within {RESTART_LIMIT} cycles")
+
+
+@cocotb.test(skip=os.getenv("COREJACK_CORE") != "picorv32")
+async def picorv32_reset_stack(dut: HierarchyObject) -> None:
+    """Use the hardware stack pointer before startup code can overwrite it."""
+    # sw sp, -4(sp) followed by an infinite loop.
+    await _reset_and_load(dut, (0xFE21_2E23, 0x0000_006F))
+    sock = _Socket(dut)
+    await sock.cycle(ndmreset=0)
+    await _run_until(sock, "store")
+    expected_sp = RAM_BASE + int(os.environ["COREJACK_RAM_BYTES"], 0) - 16
+    sp = int(sock.p.core_data_wdata.value)
+    assert sp == expected_sp, f"reset sp=0x{sp:08x}, expected 0x{expected_sp:08x}"
+    assert int(sock.p.core_data_addr.value) == expected_sp - 4
 
 
 @cocotb.test()

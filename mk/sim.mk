@@ -138,7 +138,7 @@ core-reset-sim: deps-base deps-serv deps-picorv32 ## run core-only reset regress
 	@for core in $(CORE_RESET_SIM_CORES); do \
 		echo "core-reset-sim: CORE=$$core"; \
 		wave_file="$(SIM_WAVE_DIR)/core-reset-sim-$$core.$(SIM_WAVE_FORMAT)"; \
-		extra_args=(); \
+		extra_args=(--RamWords="$(RAM_WORDS)"); \
 		if [ "$(SIM_WAVES)" = "1" ]; then \
 			mkdir -p "$$(dirname "$$wave_file")"; \
 			echo "Waveform: $$wave_file"; \
@@ -147,6 +147,7 @@ core-reset-sim: deps-base deps-serv deps-picorv32 ## run core-only reset regress
 		results="$(SIM_RESULTS_DIR)/core-reset-sim-$$core.xml"; \
 		mkdir -p "$(SIM_RESULTS_DIR)"; rm -f "$$results"; \
 		PATH="$(CURDIR)/.venv/bin:$$PATH" VIRTUAL_ENV="$(CURDIR)/.venv" CCACHE_DISABLE=1 \
+			COREJACK_CORE="$$core" COREJACK_RAM_BYTES="$(SOC_RAM_BYTES)" \
 			COCOTB_RESULTS_FILE="$$results" \
 			fusesoc --cores-root . run --clean --target core-reset-sim --tool verilator --flag "core_$$core" $(SIM_TRACE_FUSESOC_FLAGS) $(SIM_ASSERT_FUSESOC_FLAGS) corejack:corejack:platform $(SIM_MAKE_OPTIONS) "$${extra_args[@]}" && \
 		$(call sim_check_results,$$results) || exit 1; \

@@ -125,7 +125,9 @@ jobs:
           source ./sourceme.sh
           make axi-addr-map-check axi-adapter-sim uart-loader-sim plic-sim \
                mem-ss-bench sv-tb-smoke mem-bw-bench debug-sim cva6-reset-sim \
-               core-reset-sim veer-debug-sim
+               veer-debug-sim
+          # Exercise PicoRV32's reset stack with less than the default 1 MiB.
+          make core-reset-sim BOARD=arty_a7_100t
 
   # `hello_world` on each core in AXI_SMOKE_CORES, one runner apiece.
   cores:
