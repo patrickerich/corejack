@@ -39,10 +39,15 @@ module tc_sram_wrapper #(
   assign unused_print_sim_cfg = PrintSimCfg;
   assign unused_sim_init = (SimInit == "none");
 
-  if (Latency == 0) begin : gen_comb_read
-    for (genvar port = 0; port < NumPorts; port++) begin : gen_port
-      assign rdata_o[port] = (req_i[port] && !we_i[port]) ? mem_q[addr_i[port]] : '0;
-    end
+  // The process below writes whole bytes and only exists with a read register.
+  // CVA6 asks for nothing else. Bit-wise writes in their own process would
+  // lift both limits, but Vivado then loses its byte-write block RAM mapping.
+  if ((DataWidth % ByteWidth) != 0) begin : gen_validate_data_width
+    $fatal(1, "tc_sram_wrapper: DataWidth must be a multiple of ByteWidth");
+  end
+
+  if (Latency == 0) begin : gen_validate_latency
+    $fatal(1, "tc_sram_wrapper: Latency must be at least 1");
   end else begin : gen_sync_read
     for (genvar port = 0; port < NumPorts; port++) begin : gen_port
       assign rdata_o[port] = rdata_q[port][0];
