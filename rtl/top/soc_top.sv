@@ -993,15 +993,18 @@ module soc_top #(
     assign i_dma_socket.csr_req  = dma_apb_req;
     assign dma_apb_rsp           = i_dma_socket.csr_rsp;
 
-    corejack_idma_socket_adapter i_idma_socket_adapter (
+    corejack_idma_socket_adapter #(
+      .RamBaseAddr (RamBaseAddr),
+      .RamSize     (RamSize)
+    ) i_idma_socket_adapter (
       .sock (i_dma_socket.accel)
     );
 
     // Dedicated iDMA RAM path: its single-beat AXI memory manager drives its
     // own soc_mem_ss read/write init ports (3/4), bypassing the xbar so iDMA
     // RAM traffic does not contend with the CPU on the xbar's single RAM master
-    // port. iDMA data is RAM-to-RAM; an out-of-RAM target errors cleanly via
-    // soc_mem_ss's range check. (DMA to a non-RAM peripheral would need a
+    // port. soc_idma checks both RAM ranges before issuing any traffic.
+    // (DMA to a non-RAM peripheral would need a
     // request route back onto the xbar; not provided - the iDMA is a memory
     // mover here.)
     soc_axi_to_mem #(

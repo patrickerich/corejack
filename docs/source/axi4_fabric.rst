@@ -114,6 +114,33 @@ windows are non-overlapping.
 .. image:: media/corejack_soc_memory_map.svg
    :alt: Memory Map
 
+iDMA launch and error handling
+------------------------------
+
+Reading ``NEXT_ID_0`` launches a copy only if it has at least one row,
+its length is nonzero and every source and destination byte lies in RAM.
+A range can end exactly at the exclusive upper bound. For a strided copy,
+the controller checks every row before sending the first request to memory.
+This adds one cycle per row to the launch read for multi-row copies.
+
+On rejection, ``NEXT_ID_0`` returns zero. The rejected copy consumes no ID,
+issues no memory traffic and generates no completion or interrupt.
+Check the ID before waiting for ``DONE_ID_0`` or an interrupt.
+
+The status register at DMA offset ``0xF00`` has two sticky flags. Write a one
+to the corresponding bit to clear each flag independently.
+
+-  Bit 0 records a completion and drives PLIC source 2.
+-  Bit 1 records a rejected launch or an error response from the memory
+   path. This flag covers the whole queue. An unexpected bus error during
+   an accepted copy can leave partial writes and the ID can still retire.
+
+In ``sw/c/common/dma.h``, ``dma_memcpy_start()`` returns ``DMA_INVALID_ID``
+on rejection. On RV64 it also rejects addresses above 32 bits locally,
+before touching the hardware. ``dma_wait()`` and ``dma_memcpy()`` return
+``-1`` for an invalid ID or a pending hardware error. Inspect the flag with
+``dma_error_pending()`` and clear it with ``dma_error_clear()`` before retrying.
+
 Platform Interrupts
 -------------------
 

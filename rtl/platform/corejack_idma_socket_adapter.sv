@@ -2,7 +2,7 @@
 //
 // iDMA tenant of the accelerator socket (accel_socket_if).
 //
-// Wraps the unchanged soc_idma engine and adapts it to the socket contract:
+// Wraps the soc_idma engine and adapts it to the socket contract:
 // - CSR leg: the socket's APB stream is converted with apb_to_reg_v2 (latched,
 //   APB-spec timing) into the register interface the idma_reg32_3d frontend
 //   speaks. Addresses arrive window-relative from soc_axi_to_apb, so the
@@ -13,13 +13,16 @@
 //   bit 0). The flag drives the socket's level-sensitive irq_o, which the
 //   platform routes to PLIC source 2. Interrupt handlers acknowledge here
 //   first and complete at the PLIC second, or the still-high level pends
-//   again immediately.
+//   again immediately. Bit 1 is an independent sticky W1C error flag.
 // - Memory leg: the engine's burst-split, single-beat AXI manager passes
 //   through to the socket's mem port.
 // - Power intent: no platform power controller exists yet; the pins must sit
 //   in the static active state (checked by a sim-only assertion).
 
-module corejack_idma_socket_adapter (
+module corejack_idma_socket_adapter #(
+  parameter logic [31:0] RamBaseAddr,
+  parameter logic [31:0] RamSize
+) (
   accel_socket_if.accel sock
 );
   import soc_bus_pkg::*;
@@ -35,6 +38,9 @@ module corejack_idma_socket_adapter (
 
   logic sel_irq_reg;
   logic irq_q;
+  logic error_q;
+  logic dma_error;
+  logic status_write;
   logic dma_done;
 
   apb_to_reg_v2 #(
@@ -83,30 +89,32 @@ module corejack_idma_socket_adapter (
     dma_reg_req.valid = csr_reg_req.valid && !sel_irq_reg;
 
     if (sel_irq_reg) begin
-      csr_reg_rsp = '{ready: 1'b1, rdata: 32'(irq_q), error: 1'b0};
+      csr_reg_rsp = '{ready: 1'b1, rdata: {30'b0, error_q, irq_q}, error: 1'b0};
     end else begin
       csr_reg_rsp = dma_reg_rsp;
     end
   end
 
-  // Sticky completion interrupt: set on transfer retire, W1C from software.
-  // A retire coinciding with the clear wins so a completion is never lost.
+  // Only byte zero contains flags. Hardware set wins over a simultaneous clear.
+  assign status_write = csr_reg_req.valid && csr_reg_req.write && sel_irq_reg &&
+                        csr_reg_req.wstrb[0];
+
   always_ff @(posedge sock.clk or negedge sock.rst_n) begin
     if (!sock.rst_n) begin
-      irq_q <= 1'b0;
-    end else if (dma_done) begin
-      irq_q <= 1'b1;
-    end else if (csr_reg_req.valid && csr_reg_req.write && sel_irq_reg &&
-                 csr_reg_req.wstrb[0] && csr_reg_req.wdata[0]) begin
-      // wstrb[0] qualifies the clear: byte 0 carries the W1C bit, so a write
-      // that does not strobe it must not clear the flag whatever wdata holds.
-      irq_q <= 1'b0;
+      irq_q   <= 1'b0;
+      error_q <= 1'b0;
+    end else begin
+      irq_q   <= dma_done  || (irq_q   && !(status_write && csr_reg_req.wdata[0]));
+      error_q <= dma_error || (error_q && !(status_write && csr_reg_req.wdata[1]));
     end
   end
 
   assign sock.irq_o = irq_q;
 
-  soc_idma i_soc_idma (
+  soc_idma #(
+    .RamBaseAddr (RamBaseAddr),
+    .RamSize     (RamSize)
+  ) i_soc_idma (
     .clk_i       (sock.clk),
     .rst_ni      (sock.rst_n),
     .reg_req_i   (dma_reg_req),
@@ -114,7 +122,8 @@ module corejack_idma_socket_adapter (
     .m_axi_req_o (sock.mem_req),
     .m_axi_rsp_i (sock.mem_rsp),
     .busy_o      (/* status not routed; software polls DONE_ID or uses irq */),
-    .done_o      (dma_done)
+    .done_o      (dma_done),
+    .error_o     (dma_error)
   );
 
 `ifndef SYNTHESIS

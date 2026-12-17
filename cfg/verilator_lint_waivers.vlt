@@ -130,7 +130,7 @@ lint_off -rule UNUSEDSIGNAL -file "*/rtl/interfaces/accel_socket_if.sv" -match "
 lint_off -rule UNOPTFLAT -file "*/rtl/bus/soc_axi_to_mem.sv" -match "*'*.rd_admit'*"
 lint_off -rule UNOPTFLAT -file "*/rtl/bus/soc_axi_to_mem.sv" -match "*'*.wr_admit'*"
 
-// iDMA: only the 1-D frontend is used, so the N-D response is ignored.
+// iDMA: only the error flag is needed from the N-D response payload.
 lint_off -rule UNUSEDSIGNAL -file "*/rtl/platform/soc_idma.sv" -match "*'nd_rsp'*"
 
 // UART loader: the start bit is driven straight onto uart_tx_o when a frame is

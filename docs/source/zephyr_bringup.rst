@@ -202,8 +202,10 @@ The driver offers the standard Zephyr DMA API for memory-to-memory copies
 (``dma_config``, ``dma_start``, ``dma_reload``, ``dma_stop``,
 ``dma_get_status``), with these limits from the hardware:
 
--  Source and destination must both lie in RAM; the iDMA reaches nothing
-   else. Any byte alignment and length is accepted.
+-  Both ranges must fit in RAM. Any byte alignment and nonzero length
+   are accepted. If hardware rejects a block after configuration,
+   ``dma_start`` waits for any earlier blocks in the same transfer to
+   finish and returns ``-EIO``. Those earlier writes remain in memory.
 -  Four logical channels (``dma-channels``) share the iDMA's one transfer
    queue, so their copies run one after another in launch order.
 -  A transfer is at most 16 blocks, each one queued copy. With

@@ -1,6 +1,7 @@
 from cocotb.clock import Clock
 from cocotb.triggers import ReadOnly, ReadWrite, RisingEdge
 import cocotb
+from cocotb.handle import HierarchyObject
 
 
 DEBUG_BASE = 0x0000_0000
@@ -133,6 +134,7 @@ DMA_REG_DST_ADDR = DMA_BASE + 0xD0
 DMA_REG_SRC_ADDR = DMA_BASE + 0xD8
 DMA_REG_LENGTH = DMA_BASE + 0xE0
 DMA_REG_IRQ_STATUS = DMA_BASE + 0xF00
+DMA_ERROR = 2
 
 
 async def _sba_access(dut, addr, *, we=False, wdata=0, be=0xF):
@@ -149,7 +151,11 @@ async def _sba_access(dut, addr, *, we=False, wdata=0, be=0xF):
     dut.dbg_sba_be.value = be << shift
     dut.dbg_sba_wdata.value = wdata
     dut.dbg_sba_req.value = 1
-    await _wait_for_signal(dut.clk_i, p.sba_gnt)
+    # The idle bridge grants combinationally. Waiting for the next edge to
+    # start sampling misses that grant and launches NEXT_ID a second time.
+    await ReadOnly()
+    if not p.sba_gnt.value:
+        await _wait_for_signal(dut.clk_i, p.sba_gnt)
     await RisingEdge(dut.clk_i)
     dut.dbg_sba_req.value = 0
     await _wait_for_signal(dut.clk_i, p.sba_r_valid, cycles=64)
@@ -210,3 +216,90 @@ async def idma_csr_writes_honour_byte_strobes(dut):
     await RisingEdge(dut.clk_i)
     dut.dbg_force_sba_req.value = 0
     dut.dbg_force_ndmreset.value = 0
+
+
+@cocotb.test()
+async def idma_rejects_invalid_ranges_before_copying(dut: HierarchyObject) -> None:
+    await _reset(dut)
+    dut.dbg_force_ndmreset.value = 1
+    dut.dbg_force_sba_req.value = 1
+    for _ in range(8):
+        await RisingEdge(dut.clk_i)
+
+    async def write(addr: int, value: int) -> None:
+        err, _ = await _sba_access(dut, addr, we=True, wdata=value)
+        assert not err, f"write to 0x{addr:08x} failed"
+
+    async def launch(src: int, dst: int, size: int) -> int:
+        await write(DMA_REG_SRC_ADDR, src)
+        await write(DMA_REG_DST_ADDR, dst)
+        await write(DMA_REG_LENGTH, size)
+        return await _sba_read(dut, DMA_REG_NEXT_ID_0)
+
+    async def watch_dma_ports() -> None:
+        # SRAM ports 3 and 4 carry the DMA read and write requests.
+        while True:
+            await RisingEdge(dut.clk_i)
+            assert int(_platform(dut).mem_init_req.value) & 0b11000 == 0
+
+    end = RAM_BASE + 4 * int(dut.i_soc_top.RamWords.value)
+    dst = RAM_BASE + 0x100
+    await write(RAM_BASE, 0x12345678)
+    await write(dst, 0xDEADBEEF)
+    await write(end - 8, 0x87654321)
+    done = await _sba_read(dut, DMA_REG_DONE_ID_0)
+    monitor = cocotb.start_soon(watch_dma_ports())
+    for src, dest, length in (
+        (end, dst, 4),
+        (RAM_BASE, end, 4),
+        (RAM_BASE - 1, dst, 4),
+        (RAM_BASE, RAM_BASE - 1, 4),
+        (end - 8, dst, 9),
+        (RAM_BASE, end - 8, 9),
+        (RAM_BASE, dst, 0xFFFFFFFF),
+        (RAM_BASE, dst, 0),
+    ):
+        assert await launch(src, dest, length) == 0
+        assert await _sba_read(dut, DMA_REG_IRQ_STATUS) == DMA_ERROR
+        assert await _sba_read(dut, DMA_REG_DONE_ID_0) == done
+        assert await _sba_read(dut, dst) == 0xDEADBEEF
+        assert await _sba_read(dut, end - 8) == 0x87654321
+        await write(DMA_REG_IRQ_STATUS, DMA_ERROR)
+        assert await _sba_read(dut, DMA_REG_IRQ_STATUS) == 0
+
+    # No rows in either dimension.
+    await write(DMA_REG_CONF, 2 << 10)
+    assert await launch(RAM_BASE, dst, 8) == 0
+    assert await _sba_read(dut, DMA_REG_IRQ_STATUS) == DMA_ERROR
+    await write(DMA_REG_IRQ_STATUS, DMA_ERROR)
+
+    # Reject the entire copy if either row is outside RAM, even when the
+    # other row is valid. Then retry with a range ending exactly at end.
+    await write(DMA_REG_CONF, 1 << 10)
+    await write(DMA_BASE + 0xF8, 2)  # REPS_2
+    await write(DMA_BASE + 0xE8, 8)  # DST_STRIDE_2
+    # The last stride would alias RAM if the second row were truncated to 32 bits.
+    for src, stride in ((RAM_BASE - 8, 8), (RAM_BASE + 8, 0xFFFF_FFF8), (end - 8, 8)):
+        await write(DMA_BASE + 0xF0, stride)  # SRC_STRIDE_2
+        await write(DMA_REG_IRQ_STATUS, DMA_ERROR)
+        assert await launch(src, dst, 8) == 0
+        assert await _sba_read(dut, dst) == 0xDEADBEEF
+        assert await _sba_read(dut, DMA_REG_IRQ_STATUS) == DMA_ERROR
+        assert await _sba_read(dut, DMA_REG_DONE_ID_0) == done
+    monitor.cancel()
+    await write(end - 16, 0xABCDEF01)
+    assert await launch(end - 16, dst, 8) == done + 1
+    for _ in range(50):
+        if await _sba_read(dut, DMA_REG_DONE_ID_0) == done + 1:
+            break
+    else:
+        raise AssertionError("valid transfer after rejection did not retire")
+    assert await _sba_read(dut, dst) == 0xABCDEF01
+    assert await _sba_read(dut, dst + 8) == 0x87654321
+    assert await _sba_read(dut, DMA_REG_IRQ_STATUS) == DMA_ERROR | 1
+    await _sba_access(dut, DMA_REG_IRQ_STATUS, we=True, wdata=DMA_ERROR, be=0xE)
+    assert await _sba_read(dut, DMA_REG_IRQ_STATUS) == DMA_ERROR | 1
+    await write(DMA_REG_IRQ_STATUS, 1)
+    assert await _sba_read(dut, DMA_REG_IRQ_STATUS) == DMA_ERROR
+    await write(DMA_REG_IRQ_STATUS, DMA_ERROR)
+    assert await _sba_read(dut, DMA_REG_IRQ_STATUS) == 0

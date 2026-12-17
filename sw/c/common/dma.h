@@ -23,17 +23,28 @@
  * Bit 0 reads the sticky completion flag (the level on PLIC source 2);
  * writing 1 to bit 0 clears it. Interrupt handlers must clear it here
  * before completing the claim at the PLIC, or the still-high level pends
- * again immediately. */
+ * again immediately. Bit 1 independently records rejected launches and
+ * bus errors. Write 1 to that bit to clear it. */
 #define DMA_REG_IRQ_STATUS 0xf00u
+#define DMA_STATUS_ERROR (1u << 1)
+#define DMA_INVALID_ID 0u
 
-/* Start a 1D memory-to-memory copy of len bytes; returns the transfer id. */
+/* Start a nonempty copy of len bytes from src to dst in SRAM. Returns a
+ * transfer id or DMA_INVALID_ID on rejection (no completion interrupt). */
 uint32_t dma_memcpy_start(uintptr_t dst, uintptr_t src, uint32_t len);
 
-/* Block until the given transfer id has completed. */
-void dma_wait(uint32_t transfer_id);
+/* Wait for transfer_id to retire. Returns -1 for an invalid id or a sticky
+ * queue error, otherwise 0. Check and clear errors before retrying. */
+int dma_wait(uint32_t transfer_id);
 
-/* Convenience: start a copy and wait for completion. */
-void dma_memcpy(uintptr_t dst, uintptr_t src, uint32_t len);
+/* Copy len bytes from src to dst and return the result of dma_wait. */
+int dma_memcpy(uintptr_t dst, uintptr_t src, uint32_t len);
+
+/* Return 1 if any hardware error has occurred since the last clear, else 0. */
+uint32_t dma_error_pending(void);
+
+/* Clear the sticky error flag without acknowledging a completion. */
+void dma_error_clear(void);
 
 /* Completion-interrupt helpers (PLIC source 2). */
 uint32_t dma_irq_pending(void);

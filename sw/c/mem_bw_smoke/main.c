@@ -135,9 +135,9 @@ int main(void) {
   /* --- iDMA copy alone ---------------------------------------------------- */
   dma_dst_clear_marks();
   t0 = read_mcycle();
-  dma_memcpy((uintptr_t)dma_dst, (uintptr_t)dma_src, DMA_WORDS * 4u);
+  int dma_result = dma_memcpy((uintptr_t)dma_dst, (uintptr_t)dma_src, DMA_WORDS * 4u);
   uint32_t dma_alone = read_mcycle() - t0;
-  if (!dma_marks_ok()) {
+  if (dma_result != 0 || !dma_marks_ok()) {
     fail("dma copy mismatch", 0x30u);
   }
 
@@ -149,14 +149,14 @@ int main(void) {
                                  DMA_WORDS * 4u);
   uint32_t cpu_cmp = cpu_stream(CPU_PASSES);
   uint32_t cpu_dma = read_mcycle() - ov0;
-  dma_wait(id);
+  dma_result = dma_wait(id);
   uint32_t overlap = read_mcycle() - ov0;
 
   /* Functional gates. */
   if (cpu_cmp != cpu_ref) {
     fail("cpu checksum diverged under dma", 0x31u);
   }
-  if (!dma_marks_ok()) {
+  if (dma_result != 0 || !dma_marks_ok()) {
     fail("concurrent dma copy mismatch", 0x32u);
   }
   if (cpu_alone == 0u || dma_alone == 0u) {

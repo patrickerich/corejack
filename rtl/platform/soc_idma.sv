@@ -17,11 +17,14 @@
 // Software contract (see sw/c/common/dma.h): program SRC_ADDR_LOW /
 // DST_ADDR_LOW / LENGTH_LOW and CONF (0 selects a plain 1D AXI-to-AXI
 // transfer), then read NEXT_ID_0 to launch; the read returns the transfer id.
-// Poll DONE_ID_0 until it reaches that id.
+// A rejected launch returns zero without consuming an id. Otherwise poll
+// DONE_ID_0 until it reaches the returned id.
 
 `include "idma/typedef.svh"
 
 module soc_idma #(
+  parameter logic [31:0] RamBaseAddr,
+  parameter logic [31:0] RamSize,
   // AX bursts the backend keeps in flight per direction (the depth of its
   // datapath request FIFOs). They are counted ahead of the burst splitter, not
   // as the splitter's single-beat transactions, so this need not match
@@ -46,7 +49,8 @@ module soc_idma #(
   output logic busy_o,
   // One-cycle pulse per retired (fully completed) transfer; the socket
   // adapter turns it into the sticky completion interrupt.
-  output logic done_o
+  output logic done_o,
+  output logic error_o
 );
   import soc_bus_pkg::*;
 
@@ -88,6 +92,8 @@ module soc_idma #(
   idma_nd_req_t nd_req;
   logic         nd_req_valid;
   logic         nd_req_ready;
+  logic         launch_ready;
+  logic         reject;
   idma_rsp_t    nd_rsp;
   logic         nd_rsp_valid;
 
@@ -95,6 +101,7 @@ module soc_idma #(
   idma_req_t burst_req;
   logic      burst_req_valid;
   logic      burst_req_ready;
+  logic      backend_ready;
   idma_rsp_t burst_rsp;
   logic      burst_rsp_valid;
   logic      burst_rsp_ready;
@@ -118,6 +125,49 @@ module soc_idma #(
   axi_req_t axi_split_req;
   axi_rsp_t axi_split_rsp;
 
+  // Validate byte ranges before the backend can issue even the first write.
+  // Preserve the carry and the midend's high address bits (strides can take a
+  // row past 4 GiB). The memory bridge only sees the low 32 bits.
+  localparam axi_addr_t RamEnd = axi_addr_t'(RamBaseAddr) + axi_addr_t'(RamSize);
+
+  function automatic logic in_ram(input axi_addr_t addr, input tf_len_t length);
+    return (addr >= axi_addr_t'(RamBaseAddr)) && (addr < RamEnd) &&
+           (addr + axi_addr_t'(length) <= RamEnd);
+  endfunction
+
+  // For a multi-row copy, walk the midend once with the backend disconnected.
+  // The frontend holds the descriptor until launch_ready. At the last row the
+  // midend rewinds, so a valid copy can run with exactly the addresses checked.
+  // Single-row requests are checked inline, including when the queue stalls.
+  logic empty_req;
+  logic check_rows;
+  logic checked_q;
+  logic bad_row;
+  logic bad_row_q;
+
+  assign empty_req = (nd_req.burst_req.length == '0) ||
+                     ((nd_req.d_req[0].reps == '0) && (nd_req.d_req[1].reps == '0));
+  assign check_rows = !checked_q && ((nd_req.d_req[0].reps > 32'd1) ||
+                                     (nd_req.d_req[1].reps > 32'd1));
+  assign bad_row = !in_ram(burst_req.src_addr, burst_req.length) ||
+                   !in_ram(burst_req.dst_addr, burst_req.length);
+  assign burst_req_ready = check_rows || bad_row || backend_ready;
+  assign reject = nd_req_valid && (empty_req || (nd_req_ready && (bad_row || bad_row_q)));
+  assign launch_ready = reject || (nd_req_ready && !check_rows);
+
+  always_ff @(posedge clk_i or negedge rst_ni) begin
+    if (!rst_ni) begin
+      checked_q <= 1'b0;
+      bad_row_q <= 1'b0;
+    end else if (launch_ready) begin
+      checked_q <= 1'b0;
+      bad_row_q <= 1'b0;
+    end else if (check_rows && burst_req_valid) begin
+      checked_q <= nd_req_ready;
+      bad_row_q <= bad_row_q || bad_row;
+    end
+  end
+
   idma_reg32_3d #(
     .NumRegs        (32'd1),
     .NumStreams     (32'd1),
@@ -132,8 +182,8 @@ module soc_idma #(
     .dma_ctrl_rsp_o (reg_rsp_o),
     .dma_req_o      (nd_req),
     .req_valid_o    (nd_req_valid),
-    .req_ready_i    (nd_req_ready),
-    .next_id_i      (next_id),
+    .req_ready_i    (launch_ready),
+    .next_id_i      (reject ? '0 : next_id),
     .stream_idx_o   (/* single stream */),
     .done_id_i      (done_id),
     .busy_i         (backend_busy),
@@ -145,7 +195,7 @@ module soc_idma #(
   ) i_idma_transfer_id_gen (
     .clk_i,
     .rst_ni,
-    .issue_i     (nd_req_valid && nd_req_ready),
+    .issue_i     (nd_req_valid && launch_ready && !reject),
     .retire_i    (nd_rsp_valid),
     .next_o      (next_id),
     .completed_o (done_id)
@@ -162,7 +212,7 @@ module soc_idma #(
     .clk_i,
     .rst_ni,
     .nd_req_i          (nd_req),
-    .nd_req_valid_i    (nd_req_valid),
+    .nd_req_valid_i    (nd_req_valid && !empty_req),
     .nd_req_ready_o    (nd_req_ready),
     .nd_rsp_o          (nd_rsp),
     .nd_rsp_valid_o    (nd_rsp_valid),
@@ -198,8 +248,8 @@ module soc_idma #(
     .rst_ni,
     .testmode_i      (1'b0),
     .idma_req_i      (burst_req),
-    .req_valid_i     (burst_req_valid),
-    .req_ready_o     (burst_req_ready),
+    .req_valid_i     (burst_req_valid && !check_rows && !bad_row),
+    .req_ready_o     (backend_ready),
     .idma_rsp_o      (burst_rsp),
     .rsp_valid_o     (burst_rsp_valid),
     .rsp_ready_i     (burst_rsp_ready),
@@ -293,4 +343,9 @@ module soc_idma #(
 
   assign busy_o = midend_busy || (|backend_busy);
   assign done_o = nd_rsp_valid;
+  // The RAM's only error today is an address miss. Also latch unexpected
+  // bus errors here since the backend is configured without error handling.
+  assign error_o = reject || (nd_rsp_valid && nd_rsp.error) ||
+                   (m_axi_rsp_i.r_valid && m_axi_req_o.r_ready && m_axi_rsp_i.r.resp[1]) ||
+                   (m_axi_rsp_i.b_valid && m_axi_req_o.b_ready && m_axi_rsp_i.b.resp[1]);
 endmodule
