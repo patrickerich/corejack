@@ -104,12 +104,12 @@ Simulation Targets
      - yes
      - :doc:`axi4_fabric`
    * - ``make sv-tb TB=<bench>``
-     - a self-checking SystemVerilog bench, no cocotb: ``tb_mem_ss`` (``soc_mem_ss`` guarantees) or ``tb_axi_to_mem`` (``soc_axi_to_mem`` against ``soc_mem_ss``); ``SV_TB_XILINX_SRAM=1`` selects the Xilinx SRAM slice
+     - a self-checking SystemVerilog bench, no cocotb: ``tb_mem_ss`` (``soc_mem_ss`` guarantees) or ``tb_axi_to_mem`` (``soc_axi_to_mem`` against ``soc_mem_ss``); ``SV_TB_XILINX_SRAM=1`` selects the Xilinx SRAM slice, ``SV_TB_SINGLE_PORT=1`` gives ``tb_mem_ss`` a single port
      - ``tb_mem_ss`` / ``tb_axi_to_mem`` (no cocotb)
      - no
      - :doc:`mem_ss_redesign`, :doc:`axi4_fabric`
    * - ``make sv-tb-smoke``
-     - the ``sv-tb`` runs in ``axi-smoke``: ``tb_mem_ss``, and ``tb_axi_to_mem`` on both SRAM slices
+     - the ``sv-tb`` runs in ``axi-smoke``: ``tb_mem_ss`` with four ports and with one, and ``tb_axi_to_mem`` on both SRAM slices
      - (composite)
      - no
      - —
@@ -204,7 +204,7 @@ builds:
    * - ``axi-adapter-sim``
      - ``test_axi_adapters``
      - none
-     - 17
+     - 19
    * - ``uart-loader-sim``
      - ``test_uart_sram_loader``
      - none
@@ -217,8 +217,8 @@ builds:
      - ``test_mem_ss_bench``
      - none
      - 1
-   * - ``sv-tb-smoke``, 3x
-     - ``tb_mem_ss``; ``tb_axi_to_mem`` on the model and Xilinx slices
+   * - ``sv-tb-smoke``, 4x
+     - ``tb_mem_ss`` with four ports and with one; ``tb_axi_to_mem`` on the model and Xilinx slices
      - none
      - n/a (self-checking SystemVerilog)
    * - ``mem-bw-bench``
@@ -228,7 +228,7 @@ builds:
    * - ``debug-sim``
      - ``test_debug_integration``
      - ibex
-     - 2
+     - 3
    * - ``cva6-reset-sim``
      - ``test_cva6_reset_isolation``
      - CVA6
@@ -246,10 +246,10 @@ builds:
      - one per ``AXI_SMOKE_CORES`` entry
      - 1 each
 
-That is **22 simulations and 46 cocotb tests**; the three ``sv-tb`` runs report
+That is **23 simulations and 49 cocotb tests**; the four ``sv-tb`` runs report
 PASS or FAIL themselves. The counts differ because a testbench
 file holds one or more ``@cocotb.test()`` functions and they all share the one
-model that simulation built - ``test_axi_adapters.py`` alone contributes 17. Tests
+model that simulation built - ``test_axi_adapters.py`` alone contributes 19. Tests
 are therefore nearly free to add; simulations are not.
 
 Measured on four cores (``taskset -c 0-3``, matching a GitHub-hosted runner), all

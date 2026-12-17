@@ -16,8 +16,16 @@
 // hazards and the reference model is exact. Run with `make sv-tb TB=tb_mem_ss`
 // (Verilator --binary --timing); the run exits nonzero on failure.
 module tb_mem_ss;
+`ifdef MEM_SS_SINGLE_PORT
+  // One port in total: the bank arbiters have nothing to arbitrate.
+  localparam int unsigned NumPorts32   = 1;
+  localparam int unsigned NumPorts64   = 0;
+`else
   localparam int unsigned NumPorts32   = 2;
   localparam int unsigned NumPorts64   = 2;
+`endif
+  // Declared width of the 64-bit port group, which may be empty.
+  localparam int unsigned Np64         = (NumPorts64 == 0) ? 1 : NumPorts64;
   localparam int unsigned NumBanks     = 4;
   localparam int unsigned WordsPerBank = 64;
   localparam int unsigned EgressDepth  = 8;
@@ -32,10 +40,10 @@ module tb_mem_ss;
   logic [NumPorts32-1:0]        req32, gnt32, we32, rvalid32, rready32, err32;
   logic [NumPorts32-1:0][31:0]  addr32, wdata32, rdata32;
   logic [NumPorts32-1:0][3:0]   be32;
-  logic [NumPorts64-1:0]        req64, gnt64, we64, rvalid64, rready64, err64;
-  logic [NumPorts64-1:0][31:0]  addr64;
-  logic [NumPorts64-1:0][63:0]  wdata64, rdata64;
-  logic [NumPorts64-1:0][7:0]   be64;
+  logic [Np64-1:0]              req64, gnt64, we64, rvalid64, rready64, err64;
+  logic [Np64-1:0][31:0]        addr64;
+  logic [Np64-1:0][63:0]        wdata64, rdata64;
+  logic [Np64-1:0][7:0]         be64;
 
   soc_mem_ss #(
     .NumPorts32(NumPorts32), .NumPorts64(NumPorts64), .NumBanks(NumBanks),
@@ -70,9 +78,9 @@ module tb_mem_ss;
   } exp_t;
 
   exp_t sb32 [NumPorts32][$];
-  exp_t sb64 [NumPorts64][$];
+  exp_t sb64 [Np64][$];
   int   done32 [NumPorts32];
-  int   done64 [NumPorts64];
+  int   done64 [Np64];
   int   errors;
 
   // Region assignment (disjoint 64-bit words):
@@ -168,6 +176,15 @@ module tb_mem_ss;
     end
   end
 
+  if (NumPorts64 == 0) begin : gen_no_d64
+    assign req64    = '0;
+    assign we64     = '0;
+    assign addr64   = '0;
+    assign wdata64  = '0;
+    assign be64     = '0;
+    assign rready64 = '0;
+  end
+
   // ---- 64-bit port driver/monitor ----
   for (genvar g = 0; g < NumPorts64; g++) begin : gen_d64
     initial begin
@@ -256,13 +273,13 @@ module tb_mem_ss;
           @(posedge clk);
           outstanding = 0;
           for (i = 0; i < NumPorts32; i++) outstanding += sb32[i].size();
-          for (i = 0; i < NumPorts64; i++) outstanding += sb64[i].size();
+          for (i = 0; i < Np64; i++) outstanding += sb64[i].size();
           if (outstanding == 0) begin
             // give drivers a few cycles to confirm fully drained
             repeat (20) @(posedge clk);
             outstanding = 0;
             for (i = 0; i < NumPorts32; i++) outstanding += sb32[i].size();
-            for (i = 0; i < NumPorts64; i++) outstanding += sb64[i].size();
+            for (i = 0; i < Np64; i++) outstanding += sb64[i].size();
             if (outstanding == 0) disable watch;
           end
         end
@@ -283,7 +300,7 @@ module tb_mem_ss;
       int total_done;
       total_done = 0;
       for (i = 0; i < NumPorts32; i++) total_done += done32[i];
-      for (i = 0; i < NumPorts64; i++) total_done += done64[i];
+      for (i = 0; i < Np64; i++) total_done += done64[i];
       if (total_done != total_exp) begin
         $error("completed %0d of %0d budgeted accesses (grant starvation?)",
                total_done, total_exp);
