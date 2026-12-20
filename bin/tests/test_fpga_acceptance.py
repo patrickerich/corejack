@@ -37,6 +37,10 @@ echo "$target ${SW_APP:-}" >> calls
 case "$target" in
   target-config) echo CORE_TYPE=7 ;;
   fpga-bit)
+    if [[ "$FPGA_WORK_ROOT" != "$PWD" ]]; then
+      echo "Refusing to write mock FPGA artifacts outside the test directory" >&2
+      exit 1
+    fi
     bit="$FPGA_WORK_ROOT/corejack_corejack_platform_1.0.bit"
     touch "$bit"
     printf '%s\\n' "BOARD=$BOARD" "CORE=$CORE" CORE_TYPE=7 UART_LOADER=1 BITSTREAM="$bit" \\
@@ -56,13 +60,20 @@ esac
 def run_acceptance(bench: Path, *args: str) -> subprocess.CompletedProcess[str]:
     make = shutil.which("make")
     assert make
+    # The board descriptor overrides environment variables in the real Makefile.
     return subprocess.run(
-        [make, "BOARD=arty_a7_100t", "CORE=cvw", "UART_DEV=/dev/null", *args],
+        [
+            make,
+            "BOARD=arty_a7_100t",
+            "CORE=cvw",
+            "UART_DEV=/dev/null",
+            f"FPGA_WORK_ROOT={bench}",
+            *args,
+        ],
         cwd=bench,
         env={
             "PATH": f"{bench / 'bin'}:{os.environ['PATH']}",
             "PYTHON": sys.executable,
-            "FPGA_WORK_ROOT": str(bench),
         },
         text=True,
         capture_output=True,
