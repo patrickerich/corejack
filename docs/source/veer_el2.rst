@@ -147,7 +147,9 @@ VeeR. Behind the transport, ``soc_top`` leaves ``dm_top`` out for VeeR
    uses for the other cores, so it reaches all of memory and every
    peripheral, and it works while the core is in reset. Both ways OpenOCD has
    of reaching memory here, abstract commands and system-bus access, go out
-   through this port.
+   through this port. The fabric buffers one complete command at a time.
+   An accepted write can still take effect after debug deactivation or
+   core reset. The next command waits for the previous response to retire.
 -  **Reset.** On ``ndmreset`` VeeR's debug module resets the core by itself.
    The adapter reports the reset the core actually sees, and ``soc_top`` uses
    that to isolate the core's AXI link exactly as it does for a CVA6 reset
@@ -175,7 +177,8 @@ Three things differ from the other cores and are worth knowing:
 
 ``make veer-debug-sim`` runs this path in simulation through the JTAG pins:
 halt, register access, memory access both ways, a program loaded and run by
-the debugger, and ``ndmreset``.
+the debugger, ``ndmreset``, deactivation during a stalled write and sparse
+peripheral writes before MRAC setup.
 
 Zephyr
 ------

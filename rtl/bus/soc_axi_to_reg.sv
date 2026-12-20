@@ -2,6 +2,7 @@
 //
 module soc_axi_to_reg #(
   parameter logic [31:0] BaseAddr = 32'h0,
+  parameter logic [31:0] WordReadOffset = '1,
   // AXI slave-port types. Default to the platform initiator-side types; the
   // platform overrides these with the wider master-side types behind the xbar.
   parameter type axi_req_t     = soc_bus_pkg::soc_axi_req_t,
@@ -42,12 +43,14 @@ module soc_axi_to_reg #(
   logic op_write_q;
   logic split_q;
   logic err_q;
-  // Classified as illegal when the beat was captured (multi-beat burst or an
-  // oversized beat). Distinct from err_q, which also accumulates errors the
-  // register file reports mid-transaction: only the capture-time verdict
-  // suppresses the access, so a split beat whose first half errors still
-  // performs its second half exactly as before.
+  // Reject bursts, oversized beats and invalid side-effect reads at capture.
+  // Keep this separate from err_q so a target error on the first word of
+  // a legal split beat still allows the second access.
   logic illegal_q;
+  logic illegal_read;
+  assign illegal_read = (s_axi_req_i.ar.len != '0) || (s_axi_req_i.ar.size > 3'd3) ||
+      invalid_word_read(s_axi_req_i.ar.addr[31:0] - BaseAddr, s_axi_req_i.ar.size,
+                        WordReadOffset, 32'hffff_ffff);
   // Round-robin tie-break between a pending read and a pending write so
   // neither starves. A write only competes once both AW and W are valid
   // (this adapter captures them together and has no collect state).
@@ -61,12 +64,12 @@ module soc_axi_to_reg #(
   assign wr_req   = s_axi_req_i.aw_valid && s_axi_req_i.w_valid;
   assign arb_read = rd_req && (!wr_req || rr_prefer_read_q);
 
-  // An access step retires either on the register file's handshake or, for a
-  // transaction suppressed as illegal, immediately - no request was issued, so
-  // waiting on m_reg_rsp_i.ready would depend on how the target drives ready
-  // with valid low.
+  // Illegal beats and unstroked words issue no request. Retire them without
+  // sampling the register file's ready or error signals.
   logic step_done;
-  assign step_done = illegal_q || m_reg_rsp_i.ready;
+  logic step_error;
+  assign step_done  = !m_reg_req_o.valid || m_reg_rsp_i.ready;
+  assign step_error = m_reg_req_o.valid && m_reg_rsp_i.error;
 
   function automatic logic [31:0] active_addr(input logic second);
     logic [31:0] addr;
@@ -122,11 +125,9 @@ module soc_axi_to_reg #(
 
       StateFirst,
       StateSecond: begin
-        // A transaction already classified as illegal (multi-beat burst or an
-        // oversized beat) must not reach the register file. Register reads can
-        // have side effects - the PLIC claim register retires an interrupt on
-        // read - so the SLVERR response has to be side-effect free.
-        m_reg_req_o.valid = !illegal_q;
+        // Keep rejected reads from claiming a pending PLIC interrupt.
+        // A sparse AXI beat may leave this entire word untouched.
+        m_reg_req_o.valid = !illegal_q && (!op_write_q || (m_reg_req_o.wstrb != '0));
       end
 
       StateWriteResp: begin
@@ -180,8 +181,8 @@ module soc_axi_to_reg #(
             op_write_q <= 1'b0;
             split_q    <= (s_axi_req_i.ar.size == axi_pkg::size_t'(3)) &&
                           !s_axi_req_i.ar.addr[2];
-            err_q      <= (s_axi_req_i.ar.len != '0) || (s_axi_req_i.ar.size > axi_pkg::size_t'(3));
-            illegal_q  <= (s_axi_req_i.ar.len != '0) || (s_axi_req_i.ar.size > axi_pkg::size_t'(3));
+            err_q      <= illegal_read;
+            illegal_q  <= illegal_read;
             r_q.data   <= '0;
             rr_prefer_read_q <= 1'b0;  // just served a read; favor a write next
             state_q    <= StateFirst;
@@ -190,7 +191,7 @@ module soc_axi_to_reg #(
 
         StateFirst: begin
           if (step_done) begin
-            err_q <= err_q | m_reg_rsp_i.error;
+            err_q <= err_q | step_error;
             if (!op_write_q) begin
               if (split_q) begin
                 r_q.data[31:0] <= m_reg_rsp_i.rdata;
@@ -205,12 +206,12 @@ module soc_axi_to_reg #(
               state_q <= StateSecond;
             end else if (op_write_q) begin
               b_q.id   <= aw_q.id;
-              b_q.resp <= (err_q | m_reg_rsp_i.error) ? axi_pkg::RESP_SLVERR : axi_pkg::RESP_OKAY;
+              b_q.resp <= (err_q | step_error) ? axi_pkg::RESP_SLVERR : axi_pkg::RESP_OKAY;
               b_q.user <= '0;
               state_q  <= StateWriteResp;
             end else begin
               r_q.id   <= ar_q.id;
-              r_q.resp <= (err_q | m_reg_rsp_i.error) ? axi_pkg::RESP_SLVERR : axi_pkg::RESP_OKAY;
+              r_q.resp <= (err_q | step_error) ? axi_pkg::RESP_SLVERR : axi_pkg::RESP_OKAY;
               r_q.last <= 1'b1;
               r_q.user <= '0;
               state_q  <= StateReadResp;
@@ -220,19 +221,19 @@ module soc_axi_to_reg #(
 
         StateSecond: begin
           if (step_done) begin
-            err_q <= err_q | m_reg_rsp_i.error;
+            err_q <= err_q | step_error;
             if (!op_write_q) begin
               r_q.data[63:32] <= m_reg_rsp_i.rdata;
             end
 
             if (op_write_q) begin
               b_q.id   <= aw_q.id;
-              b_q.resp <= (err_q | m_reg_rsp_i.error) ? axi_pkg::RESP_SLVERR : axi_pkg::RESP_OKAY;
+              b_q.resp <= (err_q | step_error) ? axi_pkg::RESP_SLVERR : axi_pkg::RESP_OKAY;
               b_q.user <= '0;
               state_q  <= StateWriteResp;
             end else begin
               r_q.id   <= ar_q.id;
-              r_q.resp <= (err_q | m_reg_rsp_i.error) ? axi_pkg::RESP_SLVERR : axi_pkg::RESP_OKAY;
+              r_q.resp <= (err_q | step_error) ? axi_pkg::RESP_SLVERR : axi_pkg::RESP_OKAY;
               r_q.last <= 1'b1;
               r_q.user <= '0;
               state_q  <= StateReadResp;

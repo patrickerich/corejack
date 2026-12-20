@@ -2,6 +2,8 @@
 //
 module soc_axi_to_apb #(
   parameter logic [31:0] BaseAddr = 32'h0,
+  parameter logic [31:0] WordReadOffset = '1,
+  parameter logic [31:0] WordReadMask = '1,
   // AXI slave-port types. Default to the platform initiator-side types; the
   // platform overrides these with the wider master-side types behind the xbar.
   parameter type axi_req_t     = soc_bus_pkg::soc_axi_req_t,
@@ -77,6 +79,9 @@ module soc_axi_to_apb #(
     return active_high_lane(second) ? w_q.strb[7:4] : w_q.strb[3:0];
   endfunction
 
+  logic skip_write;
+  assign skip_write = op_write_q && (active_strb(second_q) == '0);
+
   always_comb begin
     s_axi_rsp_o = '0;
     m_apb_req_o = '{
@@ -104,10 +109,10 @@ module soc_axi_to_apb #(
         end
       end
 
-      // An invalid beat (burst, or size > 3) performs no APB transfer at all
-      // and is answered with SLVERR from StateSetup.
+      // Reject invalid beats before any APB transfer, including reads that
+      // would trigger a side effect at the wrong width. Skip unstroked words.
       StateSetup: begin
-        m_apb_req_o.psel = !err_q;
+        m_apb_req_o.psel = !err_q && !skip_write;
       end
 
       StateAccess: begin
@@ -162,8 +167,9 @@ module soc_axi_to_apb #(
             op_write_q <= 1'b0;
             split_q    <= (s_axi_req_i.ar.size == axi_pkg::size_t'(3)) &&
                           !s_axi_req_i.ar.addr[2];
-            err_q      <= (s_axi_req_i.ar.len != '0) ||
-                          (s_axi_req_i.ar.size > axi_pkg::size_t'(3));
+            err_q      <= (s_axi_req_i.ar.len != '0) || (s_axi_req_i.ar.size > 3'd3) ||
+                soc_bus_pkg::invalid_word_read(s_axi_req_i.ar.addr[31:0] - BaseAddr,
+                                               s_axi_req_i.ar.size, WordReadOffset, WordReadMask);
             r_q.data   <= '0;
             rr_prefer_read_q <= 1'b0;  // just served a read; favor a write next
             state_q    <= StateSetup;
@@ -171,10 +177,13 @@ module soc_axi_to_apb #(
         end
 
         StateSetup: begin
-          if (err_q) begin
+          if (skip_write && !err_q && split_q && !second_q) begin
+            // Only the upper word may have active byte lanes.
+            second_q <= 1'b1;
+          end else if (err_q || skip_write) begin
             if (op_write_q) begin
               b_q.id   <= aw_q.id;
-              b_q.resp <= axi_pkg::RESP_SLVERR;
+              b_q.resp <= err_q ? axi_pkg::RESP_SLVERR : axi_pkg::RESP_OKAY;
               b_q.user <= '0;
               state_q  <= StateWriteResp;
             end else begin

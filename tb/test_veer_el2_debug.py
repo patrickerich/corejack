@@ -20,6 +20,7 @@ for a halt request.
 """
 
 from cocotb.clock import Clock
+from cocotb.handle import HierarchyObject
 from cocotb.triggers import ReadOnly, RisingEdge, Timer
 import cocotb
 
@@ -403,3 +404,70 @@ async def ndmreset_resets_the_core_alone(dut):
 
     # The core's own bus works again after the reset.
     await dmi.run_program()
+
+
+@cocotb.test()
+async def deactivate_during_stalled_write(dut: HierarchyObject) -> None:
+    """A write accepted before deactivation must finish before the next request."""
+    dmi = await _start(dut)
+    await dmi.write(DM_DMCONTROL, DMCONTROL_DMACTIVE)
+    await dmi.halt()
+
+    # Preflight a long, invalid strided transfer to hold the DMA CSR port
+    # busy without touching RAM. The core reads NEXT_ID, then spins.
+    dma = 0x0100_0000
+    await dmi.write_mem_sysbus(dma, 1 << 10)
+    await dmi.write_mem_sysbus(dma + 0xE0, 8)
+    await dmi.write_mem_sysbus(dma + 0xF8, 12000)
+    program = (
+        0x7C05_5073,  # csrwi mrac, 10
+        0x0100_00B7,  # lui x1, 0x1000
+        0x0440_A103,  # lw x2, 0x44(x1)
+        0x0000_006F,  # j .
+    )
+    for i, word in enumerate(program):
+        await dmi.write_mem_sysbus(PROGRAM_ADDR + 4 * i, word)
+    await dmi.write_reg(REG_DPC, PROGRAM_ADDR)
+    await dmi.resume()
+
+    dst = dma + 0xD0
+    await dmi.write(DM_SBCS, SBCS_SBACCESS32)
+    await dmi.write(DM_SBADDRESS0, dst)
+    await dmi.write(DM_SBDATA0, RESULT_ADDR)
+    assert await dmi.read(DM_SBCS) & SBCS_SBBUSY
+    await dmi.write(DM_DMCONTROL, 0)
+    await dmi.write(DM_DMCONTROL, DMCONTROL_DMACTIVE)
+
+    # Queue another request before the stalled write drains. Its response
+    # must come from the new read, not the abandoned write.
+    assert await dmi.read_mem_sysbus(dst) == RESULT_ADDR
+    await dmi.write_mem_sysbus(RESULT_ADDR, RESULT_VALUE)
+    assert await dmi.read_mem_sysbus(RESULT_ADDR) == RESULT_VALUE
+
+
+@cocotb.test()
+async def sparse_peripheral_writes(dut: HierarchyObject) -> None:
+    """Before MRAC setup, VeeR sends word stores as sparse 64-bit AXI writes."""
+    dmi = await _start(dut)
+    await dmi.write(DM_DMCONTROL, DMCONTROL_DMACTIVE)
+    await dmi.halt()
+    program = (
+        0x0200_40B7,  # lui x1, 0x2004 (mtimecmp)
+        0x0010_0113,  # li x2, 1
+        0x0020_A223,  # sw x2, 4(x1)
+        0x0FF0_000F,  # fence
+        0x0020_A023,  # sw x2, 0(x1)
+        0x0100_00B7,  # lui x1, 0x1000 (DMA)
+        0x0C20_A823,  # sw x2, 0xd0(x1)
+        0x0FF0_000F,  # fence
+        0x0000_006F,  # j .
+    )
+    for i, word in enumerate(program):
+        await dmi.write_mem_sysbus(PROGRAM_ADDR + 4 * i, word)
+    await dmi.write_reg(REG_DPC, PROGRAM_ADDR)
+    await dmi.resume()
+    await dmi.halt()
+    # A spurious SLVERR on the untouched half redirects execution to the NMI vector.
+    assert await dmi.read_reg(REG_DPC) == PROGRAM_ADDR + 4 * (len(program) - 1)
+    for addr in (0x0200_4000, 0x0200_4004, 0x0100_00D0):
+        assert await dmi.read_mem_sysbus(addr) == 1

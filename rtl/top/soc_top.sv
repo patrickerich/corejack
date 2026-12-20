@@ -651,6 +651,45 @@ module soc_top #(
 
         assign cva6_core_rst_n = core_rst_ni;
       end else begin : gen_veer_el2
+        // Deactivating the debug module can cancel an SBA request. A core
+        // reset can also cancel an abstract memory command on the same port.
+        // Accept a complete command into fabric-reset flops before presenting
+        // it to the crossbar. VeeR presents AW and W together and always
+        // accepts responses. Block the next command until the old response
+        // retires, even if its owner has reset and left the response state.
+        soc_axi_req_t  dbg_req;
+        soc_axi_resp_t dbg_rsp;
+        soc_axi_req_t  dbg_req_q;
+        logic          dbg_busy_q;
+
+        assign core_axi_req[2] = dbg_req_q;
+        always_comb begin
+          dbg_rsp = core_axi_rsp[2];
+          dbg_rsp.aw_ready = !dbg_busy_q && dbg_req.w_valid;
+          dbg_rsp.w_ready  = !dbg_busy_q && dbg_req.aw_valid;
+          dbg_rsp.ar_ready = !dbg_busy_q && !dbg_req.aw_valid && !dbg_req.w_valid;
+        end
+
+        always_ff @(posedge clk_i or negedge rst_ni) begin
+          if (!rst_ni) begin
+            dbg_req_q  <= '0;
+            dbg_busy_q <= 1'b0;
+          end else if (!dbg_busy_q) begin
+            if ((dbg_req.aw_valid && dbg_rsp.aw_ready) ||
+                (dbg_req.ar_valid && dbg_rsp.ar_ready)) begin
+              dbg_req_q  <= dbg_req;
+              dbg_busy_q <= 1'b1;
+            end
+          end else begin
+            if (core_axi_rsp[2].aw_ready) dbg_req_q.aw_valid <= 1'b0;
+            if (core_axi_rsp[2].w_ready)  dbg_req_q.w_valid  <= 1'b0;
+            if (core_axi_rsp[2].ar_ready) dbg_req_q.ar_valid <= 1'b0;
+            if (core_axi_rsp[2].b_valid || core_axi_rsp[2].r_valid) begin
+              dbg_busy_q <= 1'b0;
+            end
+          end
+        end
+
         // VeeR EL2 does not take the debug request. Its debug module is its
         // own and sits inside the adapter, in place of dm_top: it answers the
         // DMI, resets the core on ndmreset and drives the crossbar's debug
@@ -667,8 +706,8 @@ module soc_top #(
           .irq_external_i         (plic_irq),
           .axi_req_o              (cva6_axi_req),
           .axi_rsp_i              (cva6_axi_rsp),
-          .dbg_axi_req_o          (core_axi_req[2]),
-          .dbg_axi_rsp_i          (core_axi_rsp[2]),
+          .dbg_axi_req_o          (dbg_req),
+          .dbg_axi_rsp_i          (dbg_rsp),
           .dmi_rst_ni             (dmi_rst_n),
           .dmi_req_i              (dmi_req),
           .dmi_req_valid_i        (dmi_req_valid),
@@ -855,8 +894,9 @@ module soc_top #(
     logic        instr_mem_err;
     logic [31:0] instr_mem_rdata;
 
+    // Compare offsets so a RAM window ending at 4 GiB has no wrapped end.
     assign instr_is_ram    = (instr_addr >= RamBaseAddr) &&
-                             (instr_addr < (RamBaseAddr + RamSize));
+                             ((instr_addr - RamBaseAddr) < RamSize);
     assign instr_rt_accept = instr_req & ~instr_rt_busy_q;
     assign instr_to_ram    = instr_rt_accept & instr_is_ram;
     assign instr_to_axi    = instr_rt_accept & ~instr_is_ram;
@@ -942,7 +982,7 @@ module soc_top #(
     logic [31:0] data_mem_rdata;
 
     assign data_is_ram    = (data_addr >= RamBaseAddr) &&
-                            (data_addr < (RamBaseAddr + RamSize));
+                            ((data_addr - RamBaseAddr) < RamSize);
     assign data_rt_accept = data_req & ~data_rt_busy_q;
     assign data_to_ram    = data_rt_accept & data_is_ram;
     assign data_to_axi    = data_rt_accept & ~data_is_ram;
@@ -1246,6 +1286,9 @@ module soc_top #(
     // iDMA's register interface happens inside the socket adapter.
     soc_axi_to_apb #(
       .BaseAddr      (DmaBaseAddr),
+      // NEXT_ID_0 launches a copy. The frontend decodes nine address bits.
+      .WordReadOffset (32'h44),
+      .WordReadMask   (32'h1ff),
       .axi_req_t     (soc_axi_mst_req_t),
       .axi_resp_t    (soc_axi_mst_resp_t),
       .axi_aw_chan_t (soc_axi_mst_aw_chan_t),
@@ -1264,6 +1307,7 @@ module soc_top #(
 
     soc_axi_to_reg #(
       .BaseAddr      (PlicBaseAddr),
+      .WordReadOffset (32'h0020_0004),  // claim
       .axi_req_t     (soc_axi_mst_req_t),
       .axi_resp_t    (soc_axi_mst_resp_t),
       .axi_aw_chan_t (soc_axi_mst_aw_chan_t),

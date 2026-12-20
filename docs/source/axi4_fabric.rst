@@ -114,6 +114,19 @@ windows are non-overlapping.
 .. image:: media/corejack_soc_memory_map.svg
    :alt: Memory Map
 
+Peripheral access widths
+------------------------
+
+Use an aligned 32-bit read for the PLIC claim register and iDMA
+``NEXT_ID_0``. An AXI byte, halfword or doubleword read touching either
+register returns ``SLVERR`` without claiming an interrupt or launching a
+transfer. The bridge checks the width on the bus. A core that widens a load
+to a word before presenting it to the fabric can still trigger the read.
+
+On writes, the register and APB bridges skip each 32-bit word whose byte
+strobes are all zero. The selected words still follow the target's normal
+write rules.
+
 CLINT time counter
 ------------------
 

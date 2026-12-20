@@ -83,10 +83,10 @@ Expected result:
 
 -  A major bus alert overrides these indicators on both boards with
    ``led[3:0] = 1110``. On the Arty, LD4 is off and LD5 through LD7 are on.
-   CV32E40P, SERV and PicoRV32 latch this alert on an instruction or data
-   error response until core reset. These cores cannot take a bus fault
-   exception. Execution may continue with invalid data, so treat the run
-   as failed even if the firmware still prints output.
+   CV32E40P, SERV, PicoRV32, CVW and CVA6 latch this alert on an instruction
+   or data error response until core reset. The alert is diagnostic. Execution
+   may continue with invalid data, so treat the run as failed even if the
+   firmware still prints output.
 
 -  No UART output is required immediately after programming.
 

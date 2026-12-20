@@ -351,6 +351,7 @@ targets:
         # See sw-sim: required for async-reset flops behind gated core clocks.
         - --x-initial-edge
         - -DCOREJACK_CORE_CVA6
+        - -DCOREJACK_TEST_BUS_ALERT
         - -DDEBUG_TEST_HOOKS
         - asserts_off ? (-DASSERTS_OFF)
     filesets_append:
@@ -394,7 +395,7 @@ targets:
 
   # Core-only reset on the split OBI path. Ibex queues multiple fetches and
   # uses FPGA SRAM latency. SERV and PicoRV32 reset synchronously. These two
-  # and CV32E40P also exercise the hardware alert for unsupported bus errors.
+  # and CV32E40P exercise bus alerts, as does CVW on its unified port.
   core-reset-sim:
     <<: *default
     flow: sim
@@ -410,6 +411,7 @@ targets:
         # As in sw-sim, so the platform starts the way it does there.
         - --x-initial-edge
         - core_ibex ? (-DCOREJACK_SIM_XILINX_SRAM)
+        - core_cvw ? (-DCOREJACK_CORE_CVW)
         - core_cv32e40p ? (-DCOREJACK_CORE_CV32E40P)
         - core_serv ? (-DCOREJACK_CORE_SERV)
         - core_picorv32 ? (-DCOREJACK_CORE_PICORV32)
@@ -419,6 +421,7 @@ targets:
         - asserts_off ? (-DASSERTS_OFF)
     filesets_append:
       - core_ibex ? (core_ibex_rtl)
+      - core_cvw ? (core_cvw_rtl)
       - core_cv32e40p ? (core_cv32e40p_rtl)
       - core_serv ? (core_serv_rtl)
       - core_picorv32 ? (core_picorv32_rtl)

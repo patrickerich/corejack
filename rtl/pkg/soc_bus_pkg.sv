@@ -34,6 +34,22 @@ package soc_bus_pkg;
   typedef logic [AxiDataWidth/8-1:0] axi_strb_t;
   typedef logic [0:0] axi_user_t;
 
+  // Reject a read that would touch a side-effect register as part of a
+  // different access. The mask follows the peripheral's address decode.
+  // An all-ones word_offset cannot match a word-aligned address.
+  function automatic logic invalid_word_read(
+    input logic [31:0] offset,
+    input axi_pkg::size_t size,
+    input logic [31:0] word_offset,
+    input logic [31:0] mask
+  );
+    logic [31:0] first_word;
+    first_word = offset & 32'hffff_fffc;
+    return (((first_word & mask) == word_offset) ||
+            ((size == 3'd3) && (((first_word | 32'd4) & mask) == word_offset))) &&
+           ((size != 3'd2) || (offset[1:0] != 2'b00));
+  endfunction
+
   // axi_xbar address rule at the fabric's address width. axi_pkg only offers
   // 32- and 64-bit rules, and common_cells' addr_decode_dync asserts that the
   // rule width matches the address it decodes.

@@ -56,7 +56,7 @@ SIM_MAKE_OPTIONS ?= --make_options=-j$(SIM_BUILD_JOBS)
 SIM_ASSERT_FUSESOC_FLAGS := $(if $(filter 0,$(SIM_ASSERTS)),--flag asserts_off,)
 
 # Queued fetches with FPGA SRAM latency, then the cores without bus-error inputs.
-CORE_RESET_SIM_CORES := ibex serv picorv32 cv32e40p
+CORE_RESET_SIM_CORES := ibex serv picorv32 cv32e40p cvw
 
 SV_TB_BENCHES := tb_mem_ss tb_axi_to_mem
 SV_TB_SLICE   := $(if $(filter 1,$(SV_TB_XILINX_SRAM)),xilinx,model)
@@ -134,7 +134,7 @@ veer-debug-sim: deps-base deps-veer_el2 ## run VeeR EL2 debug regression through
 	$(call sim_check_results,$$results)
 
 # One build and one waveform dump per core, so SIM_WAVE_FILE is not used here.
-core-reset-sim: deps-base deps-serv deps-picorv32 deps-cv32e40p ## check core reset and OBI bus alerts
+core-reset-sim: deps-base deps-serv deps-picorv32 deps-cv32e40p deps-cvw ## test reset and alerts
 	@for core in $(CORE_RESET_SIM_CORES); do \
 		echo "core-reset-sim: CORE=$$core"; \
 		wave_file="$(SIM_WAVE_DIR)/core-reset-sim-$$core.$(SIM_WAVE_FORMAT)"; \
