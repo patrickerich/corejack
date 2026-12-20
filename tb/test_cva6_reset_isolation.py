@@ -49,6 +49,7 @@ Three groups of tests, covering different parts of the problem:
 
 import cocotb
 from cocotb.clock import Clock
+from cocotb.handle import HierarchyObject
 from cocotb.triggers import ReadOnly, RisingEdge
 
 RAM_BASE = 0x8000_0000
@@ -436,3 +437,50 @@ async def ndmreset_with_axi_traffic_in_flight_drains_the_fabric(dut):
         "did not restart cleanly"
     )
     dut._log.info("post-release: %d CVA6 AR handshakes", restarted)
+
+
+@cocotb.test()
+@cocotb.parametrize(access=["load", "store", "fetch"])
+async def bus_error_latches_until_reset(dut: HierarchyObject, access: str) -> None:
+    """Check both AXI response channels with code running on CVA6."""
+    await _reset(dut)
+    p = dut.i_soc_top.gen_platform
+    alert = dut.i_soc_top.alert_major_bus_o
+    dut.dbg_force_ndmreset.value = 1
+    dut.dbg_force_sba_req.value = 1
+    dut.dbg_sba_we.value = 1
+    dut.dbg_sba_be.value = 0xFF
+    # auipc x1, 0x1000 points 16 MiB past boot, still in CVA6's executable
+    # region but outside physical RAM. Then lw, sw or jalr at 0(x1), and spin.
+    instruction = {"load": 0x0000_A103, "store": 0x0000_A023, "fetch": 0x0000_8067}[access]
+    for i, word in enumerate(((instruction << 32) | 0x0100_0097, 0x0000_006F)):
+        await RisingEdge(dut.clk_i)
+        dut.dbg_sba_addr.value = RAM_BASE + 0x80 + 8 * i
+        dut.dbg_sba_wdata.value = word
+        dut.dbg_sba_req.value = 1
+        await ReadOnly()
+        assert p.sba_gnt.value
+        await RisingEdge(dut.clk_i)
+        dut.dbg_sba_req.value = 0
+        for _ in range(DRAIN_LIMIT):
+            await RisingEdge(dut.clk_i)
+            if p.sba_r_valid.value:
+                assert not p.sba_r_err.value
+                break
+        else:
+            raise AssertionError("SBA boot write timed out")
+    dut.dbg_force_sba_req.value = 0
+    dut.dbg_force_ndmreset.value = 0
+    assert not alert.value
+    for _ in range(DEBUG_ENTRY_LIMIT):
+        await RisingEdge(dut.clk_i)
+        if alert.value:
+            break
+    else:
+        raise AssertionError(f"no alert for unmapped {access}")
+    for _ in range(8):
+        await RisingEdge(dut.clk_i)
+        assert alert.value
+    dut.dbg_force_ndmreset.value = 1
+    await RisingEdge(dut.clk_i)
+    assert not alert.value

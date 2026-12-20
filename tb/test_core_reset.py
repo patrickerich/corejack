@@ -173,17 +173,22 @@ async def _wait_restart(sock: _Socket) -> None:
     raise AssertionError(f"the core did not restart within {RESTART_LIMIT} cycles")
 
 
-@cocotb.test(skip=os.getenv("COREJACK_CORE") not in {"cv32e40p", "serv", "picorv32"})
-@cocotb.parametrize(port=["data", "instr"])
-async def unsupported_bus_errors_latch_until_reset(dut: HierarchyObject, port: str) -> None:
-    """Fetch and load from an unmapped address on cores without error inputs."""
+@cocotb.test(skip=os.getenv("COREJACK_CORE") not in {"cv32e40p", "serv", "picorv32", "cvw"})
+@cocotb.parametrize(access=["load", "store", "fetch"])
+async def unsupported_bus_errors_latch_until_reset(dut: HierarchyObject, access: str) -> None:
+    """Fetch, load or store at an unmapped address on cores that ignore bus errors."""
     alert = dut.i_soc_top.alert_major_bus_o
-    # lui x1, 0x40000, then lw x2, 0(x1) or jalr x0, 0(x1), then spin.
-    instruction = 0x0000_A103 if port == "data" else 0x0000_8067
+    # lui x1, 0x40000, then lw x2, sw x0 or jalr x0 at 0(x1), then spin.
+    instruction = {"load": 0x0000_A103, "store": 0x0000_A023, "fetch": 0x0000_8067}[access]
     await _reset_and_load(dut, (0x4000_00B7, instruction, 0x0000_006F))
     sock = _Socket(dut)
     await sock.cycle(ndmreset=0)
-    await _wait_restart(sock)
+    # CVW routes instruction fetches and data through the same OBI port.
+    port = "data"
+    if os.getenv("COREJACK_CORE") != "cvw":
+        await _wait_restart(sock)
+        if access == "fetch":
+            port = "instr"
     valid = getattr(sock.p, f"core_{port}_rvalid")
     error = getattr(sock.p, f"core_{port}_err")
     for _ in range(ACCESS_LIMIT):
@@ -215,7 +220,7 @@ async def picorv32_reset_stack(dut: HierarchyObject) -> None:
     assert int(sock.p.core_data_addr.value) == expected_sp - 4
 
 
-@cocotb.test()
+@cocotb.test(skip=os.getenv("COREJACK_CORE") == "cvw")
 async def core_in_reset_repeats_no_access(dut):
     await _reset_and_load(dut)
     sock = _Socket(dut)
@@ -244,7 +249,7 @@ async def core_in_reset_repeats_no_access(dut):
         assert count, f"no reset found a {kind} in flight"
 
 
-@cocotb.test()
+@cocotb.test(skip=os.getenv("COREJACK_CORE") == "cvw")
 async def short_reset_drains_both_ports(dut: HierarchyObject) -> None:
     await _reset_and_load(dut)
     sock = _Socket(dut)

@@ -310,12 +310,12 @@ module corejack_core_region #(
       .data_wdata_o   (data_wdata_o),
       .data_rdata_i   (data_rdata_i),
       .data_err_i     (data_err_i),
+      .alert_major_bus_o (alert_major_bus_o),
       .core_sleep_o   (core_sleep_o)
     );
 
     assign alert_minor_o          = 1'b0;
     assign alert_major_internal_o = 1'b0;
-    assign alert_major_bus_o      = 1'b0;
     assign debug_unavailable_o    = 1'b1;
   end else begin : gen_unsupported
     assign instr_req_o            = 1'b0;

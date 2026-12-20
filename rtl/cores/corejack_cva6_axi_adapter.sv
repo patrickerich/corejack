@@ -45,11 +45,32 @@ module corejack_cva6_axi_adapter #(
 
   assign alert_minor_o          = 1'b0;
   assign alert_major_internal_o = 1'b0;
-  assign alert_major_bus_o      = 1'b0;
+  // Observe only responses consumed by the hart. The reset bridge drains
+  // abandoned transactions on its fabric side without reporting them here.
+  logic bus_error;
+  assign bus_error = (axi_rsp_i.r_valid && axi_req_o.r_ready && axi_rsp_i.r.resp[1]) ||
+                     (axi_rsp_i.b_valid && axi_req_o.b_ready && axi_rsp_i.b.resp[1]);
+
+  always_ff @(posedge clk_i or negedge rst_ni) begin
+    if (!rst_ni) begin
+      alert_major_bus_o <= 1'b0;
+    end else if (bus_error) begin
+      alert_major_bus_o <= 1'b1;
+    end
+  end
+
   assign debug_unavailable_o    = 1'b0;
   assign core_sleep_o           = 1'b0;
 
 `ifndef SYNTHESIS
+`ifndef COREJACK_TEST_BUS_ALERT
+  always_ff @(posedge clk_i) begin
+    if (rst_ni && bus_error) begin
+      $fatal(1, "CVA6 bus error is not supported");
+    end
+  end
+`endif
+
   initial begin
     if (DmBaseAddr != cva6_config_pkg::cva6_cfg.DmBaseAddress) begin
       $fatal(1, "CVA6 debug base address does not match cva6_corejack_config_pkg");

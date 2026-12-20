@@ -66,7 +66,7 @@ module soc_dut #(
   logic dbg_sba_we;
   logic [7:0] dbg_sba_be;
   logic [31:0] dbg_sba_addr;
-  logic [31:0] dbg_sba_wdata;
+  logic [63:0] dbg_sba_wdata;
   logic dbg_cva6_debug_mode;
   logic dbg_cva6_set_debug_pc;
   logic dbg_cva6_halt_frontend;
@@ -351,7 +351,7 @@ module soc_dut #(
       force i_soc_top.gen_platform.sba_we    = dbg_sba_we;
       force i_soc_top.gen_platform.sba_be    = dbg_sba_be;
       force i_soc_top.gen_platform.sba_addr  = 64'(dbg_sba_addr);
-      force i_soc_top.gen_platform.sba_wdata = 64'(dbg_sba_wdata);
+      force i_soc_top.gen_platform.sba_wdata = dbg_sba_wdata;
     end else begin
       release i_soc_top.gen_platform.sba_req;
       release i_soc_top.gen_platform.sba_we;

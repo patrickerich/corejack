@@ -149,7 +149,7 @@ async def _sba_access(dut, addr, *, we=False, wdata=0, be=0xF):
     dut.dbg_sba_addr.value = addr
     dut.dbg_sba_we.value = int(we)
     dut.dbg_sba_be.value = be << shift
-    dut.dbg_sba_wdata.value = wdata
+    dut.dbg_sba_wdata.value = wdata << (8 * shift)
     dut.dbg_sba_req.value = 1
     # The idle bridge grants combinationally. Waiting for the next edge to
     # start sampling misses that grant and launches NEXT_ID a second time.
@@ -222,9 +222,10 @@ async def idma_csr_writes_honour_byte_strobes(dut):
 
     # Bit 0 lives in byte 0: a write that does not strobe byte 0 must not
     # clear the flag, whatever the data says. Three byte enables are not a
-    # legal access size, so the bridge sends this as a 64-bit write; its upper
-    # half misses the register and returns an error, which is not checked.
-    await _sba_access(dut, DMA_REG_IRQ_STATUS, we=True, wdata=0x0001_0001, be=0xE)
+    # legal access size, so the bridge sends this as a 64-bit write. The
+    # upper word with no strobes must not access the adjacent unmapped register.
+    err, _ = await _sba_access(dut, DMA_REG_IRQ_STATUS, we=True, wdata=0x0001_0001, be=0xE)
+    assert not err
     assert await _sba_read(dut, DMA_REG_IRQ_STATUS) == 1, "flag cleared without strobe on byte 0"
 
     err, _ = await _sba_access(dut, DMA_REG_IRQ_STATUS, we=True, wdata=0x1, be=0x1)
@@ -321,3 +322,69 @@ async def idma_rejects_invalid_ranges_before_copying(dut: HierarchyObject) -> No
     assert await _sba_read(dut, DMA_REG_IRQ_STATUS) == DMA_ERROR
     await write(DMA_REG_IRQ_STATUS, DMA_ERROR)
     assert await _sba_read(dut, DMA_REG_IRQ_STATUS) == 0
+
+
+@cocotb.test()
+async def sba_word_lanes(dut: HierarchyObject) -> None:
+    """The two words in one 64-bit RAM beat must keep independent data."""
+    await _reset(dut)
+    dut.dbg_force_ndmreset.value = 1
+    dut.dbg_force_sba_req.value = 1
+    for offset, word in ((0, 0x12345678), (4, 0xABCDEF01)):
+        err, _ = await _sba_access(dut, RAM_BASE + offset, we=True, wdata=word)
+        assert not err
+    assert await _sba_read(dut, RAM_BASE) == 0x12345678
+    assert await _sba_read(dut, RAM_BASE + 4) == 0xABCDEF01
+
+
+@cocotb.test()
+async def side_effect_reads_require_a_word(dut: HierarchyObject) -> None:
+    """A byte/halfword read must neither launch a DMA nor claim its interrupt."""
+    await _reset(dut)
+    dut.dbg_force_ndmreset.value = 1
+    dut.dbg_force_sba_req.value = 1
+    for addr, value in (
+        (0x0C00_0008, 1),  # source 2 priority
+        (0x0C00_2000, 4),  # source 2 enable
+        (DMA_REG_SRC_ADDR, RAM_BASE),
+        (DMA_REG_DST_ADDR, RAM_BASE + 0x100),
+        (DMA_REG_LENGTH, 8),
+        (DMA_REG_CONF, 0),
+    ):
+        err, _ = await _sba_access(dut, addr, we=True, wdata=value)
+        assert not err
+
+    async def reject_narrow(addr: int) -> None:
+        for be in (1, 2, 4, 8, 3, 12):
+            err, _ = await _sba_access(dut, addr, be=be)
+            assert err, f"read at {addr:#x} with be={be:#x} succeeded"
+        # A doubleword read of the preceding register also spans this word.
+        err, _ = await _sba_access(dut, addr - 4, be=0xFF)
+        assert err
+
+    done = await _sba_read(dut, DMA_REG_DONE_ID_0)
+    await reject_narrow(DMA_REG_NEXT_ID_0)
+    await reject_narrow(DMA_REG_NEXT_ID_0 + 0x200)  # same nine-bit frontend decode
+    assert await _sba_read(dut, DMA_REG_DONE_ID_0) == done
+    assert await _sba_read(dut, DMA_REG_IRQ_STATUS) == 0
+    assert await _sba_read(dut, DMA_REG_NEXT_ID_0) == done + 1
+    for _ in range(50):
+        if await _sba_read(dut, 0x0C00_1000) == 4:
+            break
+    else:
+        raise AssertionError("DMA interrupt did not pend")
+    await reject_narrow(0x0C20_0004)
+    assert await _sba_read(dut, 0x0C20_0004) == 2
+
+
+@cocotb.test()
+async def empty_write_skips_both_words(dut: HierarchyObject) -> None:
+    """All-zero SBA strobes produce a full-width AXI beat with no active lanes."""
+    await _reset(dut)
+    dut.dbg_force_ndmreset.value = 1
+    dut.dbg_force_sba_req.value = 1
+    for addr in (0x0200_0000, DMA_REG_DST_ADDR):
+        before = await _sba_read(dut, addr)
+        err, _ = await _sba_access(dut, addr, we=True, wdata=0xFFFFFFFF, be=0)
+        assert not err
+        assert await _sba_read(dut, addr) == before

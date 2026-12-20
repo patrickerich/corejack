@@ -27,6 +27,7 @@ module corejack_cvw_ahb_adapter #(
   input  logic [31:0] data_rdata_i,
   input  logic        data_err_i,
 
+  output logic        alert_major_bus_o,
   output logic        core_sleep_o
 );
   import cvw::*;
@@ -116,6 +117,15 @@ module corejack_cvw_ahb_adapter #(
 
   assign core_sleep_o = 1'b0;
 
+  // The EBU ignores HRESP. Both fetches and data use this response port.
+  always_ff @(posedge clk_i or negedge rst_ni) begin
+    if (!rst_ni) begin
+      alert_major_bus_o <= 1'b0;
+    end else if (data_rvalid_i && data_err_i) begin
+      alert_major_bus_o <= 1'b1;
+    end
+  end
+
   always_ff @(posedge clk_i or negedge rst_ni) begin
     if (!rst_ni) begin
       state_q <= StateIdle;
@@ -183,6 +193,11 @@ module corejack_cvw_ahb_adapter #(
       if (instr_gnt_i && instr_req_o) begin
         $fatal(1, "CVW instruction path should be unused");
       end
+`ifndef COREJACK_TEST_BUS_ALERT
+      if (data_rvalid_i && data_err_i) begin
+        $fatal(1, "CVW bus error is not supported");
+      end
+`endif
     end
   end
 `endif
