@@ -192,10 +192,11 @@ state/checksum:
 
    make sim-run-sw SW_APP=bench_smoke
 
-For the iDMA system DMA there is ``dma_smoke``, which drives aligned, unaligned,
-and 1 KiB memory-to-memory copies through ``sw/c/common/dma.h`` and verifies the
-destination buffers. It fits the default simulation budget on Ibex; CVW and SERV
-need more cycles (about 1.5M and 4.4M):
+The ``dma_smoke`` app checks that an out-of-RAM source sets the iDMA error
+flag and leaves the destination untouched. It clears the error and verifies
+aligned, unaligned, 1 KiB and queued copies, plus interrupt delivery on cores
+with external interrupts. The default simulation budget covers Ibex.
+For slower cores such as CVW and SERV, use ``SIM_TIMEOUT_CYCLES=8000000``.
 
 .. code:: bash
 
@@ -211,8 +212,11 @@ simulation budget on every core:
 
    make sim-run-sw SW_APP=plic_smoke
 
-``timer_uart_smoke`` takes one CLINT machine-timer interrupt. PicoRV32 is built
-without interrupts and skips it. SERV has no vectored ``mtvec`` mode and decodes
+``timer_uart_smoke`` takes one CLINT machine-timer interrupt. On CV32E40X
+and CVW it first checks that ``rdtime`` and ``rdtimeh`` track the memory-mapped
+counter, temporarily writing a nonzero high word and then restoring it.
+PicoRV32 skips the test because it is built without interrupts.
+SERV has no vectored ``mtvec`` mode and decodes
 ``wfi`` as ``ebreak``, so on SERV the app points ``mtvec`` straight at its
 handler and spins instead of sleeping:
 

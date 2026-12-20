@@ -92,6 +92,7 @@ sources:
     - deps/clint/src/clint_reg_pkg.sv
     - deps/clint/src/clint_reg_top.sv
     - deps/clint/src/clint.sv
+    - rtl/platform/soc_clint.sv
     - rtl/top/soc_top.sv
 
     - target: fpga

@@ -79,6 +79,13 @@ else()
   set(COREJACK_HAS_TIMER_IRQ 1)
 endif()
 
+# These RV32 adapters expose the CLINT counter through time and timeh.
+if(COREJACK_CORE STREQUAL "cv32e40x" OR COREJACK_CORE STREQUAL "cvw")
+  set(COREJACK_HAS_TIME_CSR 1)
+else()
+  set(COREJACK_HAS_TIME_CSR 0)
+endif()
+
 # SERV takes every trap at the mtvec base (no vectored mode). Apps that wait
 # for an interrupt point mtvec straight at the handler when this is 0.
 if(COREJACK_CORE STREQUAL "serv")
@@ -123,6 +130,7 @@ foreach(app_main ${app_main_files})
     COREJACK_HAS_JTAG_DEBUG=${COREJACK_HAS_JTAG_DEBUG}
     COREJACK_HAS_EXT_IRQ=${COREJACK_HAS_EXT_IRQ}
     COREJACK_HAS_TIMER_IRQ=${COREJACK_HAS_TIMER_IRQ}
+    COREJACK_HAS_TIME_CSR=${COREJACK_HAS_TIME_CSR}
     COREJACK_HAS_VECTORED_MTVEC=${COREJACK_HAS_VECTORED_MTVEC}
     COREJACK_HAS_WFI=${COREJACK_HAS_WFI}
   )

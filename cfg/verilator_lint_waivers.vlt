@@ -81,6 +81,9 @@ lint_off -rule UNUSEDSIGNAL -file "*/rtl/top/soc_top.sv" -match "*'clint_ipi'*"
 // common_cells cdc_2phase_clearable reset controllers use it that way upstream.
 lint_off -rule SYNCASYNCNET -file "*/rtl/top/soc_top.sv" -match "*'rst_ni'*"
 lint_off -rule SYNCASYNCNET -file "*/rtl/top/soc_top.sv" -match "*'jtag_trst_ni'*"
+// The registered OBI reset clears adapter state asynchronously. The SERV
+// and CVW adapters also sample it to guard clocked simulation assertions.
+lint_off -rule SYNCASYNCNET -file "*/rtl/top/soc_top.sv" -match "*'*.gen_platform.core_rst_ni'*"
 
 // Core region: the shared port list covers every core; cores without debug
 // support or with fewer interrupt inputs leave some unused.
@@ -88,6 +91,8 @@ lint_off -rule UNUSEDSIGNAL -file "*/rtl/cores/corejack_core_region.sv" -match "
 lint_off -rule UNUSEDSIGNAL -file "*/rtl/cores/corejack_core_region.sv" -match "*'irq_*"
 lint_off -rule UNUSEDPARAM -file "*/rtl/cores/corejack_core_region.sv" -match "*'HartId'*"
 lint_off -rule UNUSEDPARAM -file "*/rtl/cores/corejack_core_region.sv" -match "*'Dm*"
+// Only PicoRV32 takes a hardware reset stack pointer derived from the RAM end.
+lint_off -rule UNUSEDPARAM -file "*/rtl/cores/corejack_core_region.sv" -match "*'RamEnd'*"
 
 // Core adapters: core outputs CoreJack does not use (Ibex icache RAM config,
 // integrity, and scrambling), and AHB fields that are constant for CVW's
@@ -130,7 +135,7 @@ lint_off -rule UNUSEDSIGNAL -file "*/rtl/interfaces/accel_socket_if.sv" -match "
 lint_off -rule UNOPTFLAT -file "*/rtl/bus/soc_axi_to_mem.sv" -match "*'*.rd_admit'*"
 lint_off -rule UNOPTFLAT -file "*/rtl/bus/soc_axi_to_mem.sv" -match "*'*.wr_admit'*"
 
-// iDMA: only the 1-D frontend is used, so the N-D response is ignored.
+// iDMA: only the error flag is needed from the N-D response payload.
 lint_off -rule UNUSEDSIGNAL -file "*/rtl/platform/soc_idma.sv" -match "*'nd_rsp'*"
 
 // UART loader: the start bit is driven straight onto uart_tx_o when a frame is

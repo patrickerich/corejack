@@ -1,10 +1,12 @@
 import cocotb
 from cocotb.clock import Clock
+from cocotb.handle import HierarchyObject
 from cocotb.triggers import FallingEdge, RisingEdge
 
 
 BIT_CYCLES = 10
 ACK = 0x06
+NAK = 0x15
 
 
 async def wait_cycles(dut, cycles):
@@ -27,14 +29,15 @@ async def reset_dut(dut):
     assert int(dut.active_o.value) == 1
 
 
-async def uart_send_byte(dut, value):
+async def uart_send_byte(dut: HierarchyObject, value: int, *, stop: int = 1) -> None:
     dut.uart_rx_i.value = 0
     await wait_cycles(dut, BIT_CYCLES)
     for bit in range(8):
         dut.uart_rx_i.value = (value >> bit) & 1
         await wait_cycles(dut, BIT_CYCLES)
-    dut.uart_rx_i.value = 1
+    dut.uart_rx_i.value = stop
     await wait_cycles(dut, BIT_CYCLES)
+    dut.uart_rx_i.value = 1
 
 
 async def uart_recv_byte(dut):
@@ -109,5 +112,90 @@ async def start_bit_glitch_is_ignored(dut):
         await RisingEdge(dut.clk_i)
         assert int(dut.uart_tx_o.value) == 1, "loader answered a glitch on its RX line"
 
+    await uart_send_byte(dut, ord("?"))
+    assert await uart_recv_byte(dut) == ACK
+
+
+@cocotb.test(timeout_time=100, timeout_unit="us")
+async def framing_error_discards_packet_until_idle(dut: HierarchyObject) -> None:
+    cocotb.start_soon(Clock(dut.clk_i, 10, unit="ns").start())
+    await reset_dut(dut)
+
+    # Losing the low length byte turns the next two bytes into a zero
+    # length, leaving the last payload byte looking like a Go command.
+    packet = bytes.fromhex("57 00 00 00 80 02 00 00 47")
+    for index, value in enumerate(packet):
+        await uart_send_byte(dut, value, stop=int(index != 5))
+
+    await wait_cycles(dut, 12 * BIT_CYCLES)
+    assert int(dut.active_o.value) == 1
+    assert int(dut.done_o.value) == 0
+    assert int(dut.mem_req_o.value) == 0
+
+    # A gap shorter than the timeout must not make another Go actionable.
+    await uart_send_byte(dut, ord("G"))
+    assert await uart_recv_byte(dut) == NAK
+    assert int(dut.active_o.value) == 1
+    assert int(dut.done_o.value) == 0
+
+    # Retry the original packet with good framing. Both bytes are data.
+    for value in packet[:-2]:
+        await uart_send_byte(dut, value)
+    for offset, value in enumerate(packet[-2:]):
+        await uart_send_byte(dut, value)
+        await expect_mem_write(dut, addr=0x8000_0000 + offset, byte=value)
+    assert await uart_recv_byte(dut) == ACK
+    assert int(dut.active_o.value) == 1
+    await uart_send_byte(dut, ord("G"))
+    assert await uart_recv_byte(dut) == ACK
+    assert int(dut.done_o.value) == 1
+
+
+@cocotb.test(timeout_time=50, timeout_unit="us")
+async def framing_error_drains_pending_write(dut: HierarchyObject) -> None:
+    cocotb.start_soon(Clock(dut.clk_i, 10, unit="ns").start())
+    await reset_dut(dut)
+
+    # Stall the first payload byte at SRAM while the second has a bad stop bit.
+    for value in bytes.fromhex("57 03 00 00 80 02 00 a5"):
+        await uart_send_byte(dut, value)
+    await uart_send_byte(dut, 0x47, stop=0)
+    for _ in range(40 * BIT_CYCLES):
+        await RisingEdge(dut.clk_i)
+        assert int(dut.mem_req_o.value) == 1
+        assert int(dut.uart_tx_o.value) == 1
+    await expect_mem_write(dut, addr=0x8000_0003, byte=0xA5)
+
+    await uart_send_byte(dut, ord("G"))
+    assert await uart_recv_byte(dut) == NAK
+    assert int(dut.mem_req_o.value) == 0
+    assert int(dut.active_o.value) == 1
+    assert int(dut.done_o.value) == 0
+    await uart_send_byte(dut, ord("?"))
+    assert await uart_recv_byte(dut) == ACK
+
+
+@cocotb.test(timeout_time=50, timeout_unit="us")
+async def break_requires_a_quiet_line_before_retry(dut: HierarchyObject) -> None:
+    cocotb.start_soon(Clock(dut.clk_i, 10, unit="ns").start())
+    await reset_dut(dut)
+
+    # A sustained low level lasts longer than the watchdog but is never idle.
+    dut.uart_rx_i.value = 0
+    for _ in range(60 * BIT_CYCLES):
+        await RisingEdge(dut.clk_i)
+        assert int(dut.uart_tx_o.value) == 1
+    dut.uart_rx_i.value = 1
+    await wait_cycles(dut, 20 * BIT_CYCLES)
+    await uart_send_byte(dut, ord("G"))
+    for _ in range(28 * BIT_CYCLES):
+        await RisingEdge(dut.clk_i)
+        assert int(dut.uart_tx_o.value) == 1
+        assert int(dut.active_o.value) == 1
+    assert await uart_recv_byte(dut) == NAK
+
+    # The normal mid-write watchdog must still work after recovery.
+    await uart_send_byte(dut, ord("W"))
+    assert await uart_recv_byte(dut) == NAK
     await uart_send_byte(dut, ord("?"))
     assert await uart_recv_byte(dut) == ACK

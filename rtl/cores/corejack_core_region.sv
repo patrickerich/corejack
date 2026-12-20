@@ -3,6 +3,7 @@
 module corejack_core_region #(
   parameter int unsigned CoreType = platform_pkg::CoreIbex,
   parameter logic [31:0] BootAddr = 32'h8000_0000,
+  parameter logic [31:0] RamEnd,
   parameter logic [31:0] HartId = 32'h0,
   parameter logic [31:0] DmBaseAddr = 32'h0000_0000,
   parameter logic [31:0] DmHaltAddr = 32'h0000_0800,
@@ -10,6 +11,7 @@ module corejack_core_region #(
 ) (
   input  logic        clk_i,
   input  logic        rst_ni,
+  input  logic [63:0] mtime_i,
   input  logic        debug_req_i,
   input  logic        irq_software_i,
   input  logic        irq_timer_i,
@@ -40,6 +42,12 @@ module corejack_core_region #(
   output logic        debug_unavailable_o,
   output logic        core_sleep_o
 );
+  if ((CoreType != platform_pkg::CoreCv32e40x) &&
+      (CoreType != platform_pkg::CoreCvw)) begin : gen_no_time_csr
+    logic unused_mtime;
+    assign unused_mtime = ^mtime_i;
+  end
+
   if (CoreType == platform_pkg::CoreIbex) begin : gen_ibex
     corejack_ibex_socket_adapter #(
       .BootAddr        (BootAddr),
@@ -131,6 +139,7 @@ module corejack_core_region #(
     ) i_cv32e40x_adapter (
       .clk_i                  (clk_i),
       .rst_ni                 (rst_ni),
+      .mtime_i                (mtime_i),
       .debug_req_i            (debug_req_i),
       .irq_software_i         (irq_software_i),
       .irq_timer_i            (irq_timer_i),
@@ -238,16 +247,17 @@ module corejack_core_region #(
       .data_wdata_o   (data_wdata_o),
       .data_rdata_i   (data_rdata_i),
       .data_err_i     (data_err_i),
+      .alert_major_bus_o (alert_major_bus_o),
       .core_sleep_o   (core_sleep_o)
     );
 
     assign alert_minor_o          = 1'b0;
     assign alert_major_internal_o = 1'b0;
-    assign alert_major_bus_o      = 1'b0;
     assign debug_unavailable_o    = 1'b1;
   end else if (CoreType == platform_pkg::CorePicorv32) begin : gen_picorv32
     corejack_picorv32_socket_adapter #(
-      .BootAddr (BootAddr + 32'h80)
+      .BootAddr (BootAddr + 32'h80),
+      .RamEnd   (RamEnd)
     ) i_picorv32_adapter (
       .clk_i          (clk_i),
       .rst_ni         (rst_ni),
@@ -269,11 +279,11 @@ module corejack_core_region #(
       // A trapped PicoRV32 is halted forever (no debug module to recover it);
       // report it on the major-internal alert so it is observable.
       .trap_o         (alert_major_internal_o),
+      .alert_major_bus_o (alert_major_bus_o),
       .core_sleep_o   (core_sleep_o)
     );
 
     assign alert_minor_o          = 1'b0;
-    assign alert_major_bus_o      = 1'b0;
     assign debug_unavailable_o    = 1'b1;
   end else if (CoreType == platform_pkg::CoreCvw) begin : gen_cvw
     corejack_cvw_ahb_adapter #(
@@ -281,6 +291,7 @@ module corejack_core_region #(
     ) i_cvw_adapter (
       .clk_i          (clk_i),
       .rst_ni         (rst_ni),
+      .mtime_i        (mtime_i),
       .irq_software_i (irq_software_i),
       .irq_timer_i    (irq_timer_i),
       .irq_external_i (irq_external_i),

@@ -91,7 +91,10 @@ static void fill_buffers(uint8_t seed) {
 static int run_case(const char *name, uint32_t src_off, uint32_t dst_off,
                     uint32_t len, uint8_t seed) {
   fill_buffers(seed);
-  dma_memcpy((uintptr_t)&dst_buf[dst_off], (uintptr_t)&src_buf[src_off], len);
+  if (dma_memcpy((uintptr_t)&dst_buf[dst_off], (uintptr_t)&src_buf[src_off], len) != 0) {
+    printf("DMA FAIL [%s] transfer error\n", name);
+    return 1;
+  }
 
   for (uint32_t i = 0; i < DMA_BUF_BYTES; i++) {
     uint8_t expected;
@@ -137,7 +140,10 @@ static int run_case_queued(void) {
       return 1;
     }
   }
-  dma_wait(ids[QUEUE_COPIES - 1u]);
+  if (dma_wait(ids[QUEUE_COPIES - 1u]) != 0) {
+    printf("DMA FAIL [queued] transfer error\n");
+    return 1;
+  }
   for (uint32_t c = 0; c < QUEUE_COPIES; c++) {
     uint32_t dst_chunk = QUEUE_COPIES - 1u - c;
     for (uint32_t i = 0; i < QUEUE_CHUNK; i++) {
@@ -152,6 +158,41 @@ static int run_case_queued(void) {
   }
   printf("DMA case queued: OK (%u back-to-back copies, ids %u..%u)\n",
          QUEUE_COPIES, ids[0], ids[QUEUE_COPIES - 1u]);
+  return 0;
+}
+
+/* Verify a rejected source leaves the destination intact and raises no
+ * completion. Returns zero on success. Run before the first valid launch. */
+static int run_case_rejected(void) {
+  /* The linker places the initial stack pointer one byte past RAM on FPGA.
+   * soc_dut uses the platform default RAM size regardless of linker size. */
+  extern const char _stack_start[];
+  uintptr_t invalid = str_eq(COREJACK_TARGET, "fpga") ? (uintptr_t)_stack_start : UINT32_MAX;
+  volatile uint8_t *dst = dst_buf;
+  dst[0] = 0x5au;
+  dma_error_clear();
+  dma_irq_ack();
+#if UINTPTR_MAX > UINT32_MAX
+  /* The low word alone would be a valid RAM address. */
+  uintptr_t high_src = (uintptr_t)src_buf | (UINT64_C(1) << 32);
+  if (dma_memcpy_start((uintptr_t)dst, high_src, 4u) != DMA_INVALID_ID ||
+      dma_error_pending() != 0u) {
+    printf("DMA FAIL [rejected] high address reached hardware\n");
+    return 1;
+  }
+#endif
+  uint32_t id = dma_memcpy_start((uintptr_t)dst, invalid, 4u);
+  if (id != DMA_INVALID_ID || dma_wait(id) == 0 || !dma_error_pending() ||
+      dma_irq_pending() || dst[0] != 0x5au) {
+    printf("DMA FAIL [rejected] invalid source\n");
+    return 1;
+  }
+  dma_error_clear();
+  if (dma_error_pending()) {
+    printf("DMA FAIL [rejected] error flag still set\n");
+    return 1;
+  }
+  printf("DMA case rejected OK\n");
   return 0;
 }
 
@@ -186,8 +227,8 @@ static int run_case_irq(void) {
            PLIC_SRC_DMA0);
     return 1;
   }
-  if (dma_irq_pending() != 0u) {
-    printf("DMA FAIL [irq]: completion flag still pending after ack\n");
+  if (dma_irq_pending() != 0u || dma_error_pending() != 0u) {
+    printf("DMA FAIL [irq]: DMA error or pending completion after ack\n");
     return 1;
   }
   for (uint32_t i = 0; i < 256u; i++) {
@@ -216,6 +257,7 @@ int main(void) {
   }
   printf("DMA base: 0x%08x\n", DMA0_BASE);
 
+  failures += run_case_rejected();
   failures += run_case("aligned", 0u, 0u, 256u, 0x11u);
   failures += run_case("unaligned", 3u, 5u, 61u, 0x22u);
   failures += run_case("large", 0u, 0u, DMA_BUF_BYTES, 0x33u);

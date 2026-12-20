@@ -186,6 +186,11 @@ static void reject_case(void)
 	setup(&c, b, dst0, CHUNK, 0, 0, false, false);
 	b[1].dest_address = 0x90000000; /* past every board's RAM */
 	CHECK(dma_config(dma, 0, &c) == -EINVAL, "reject: dest past RAM");
+#ifdef CONFIG_DMA_64BIT
+	setup(&c, b, dst0, CHUNK, 0, 0, false, false);
+	b[0].source_address = UINT64_MAX - 1U;
+	CHECK(dma_config(dma, 0, &c) == -EINVAL, "reject: source wraps at 64 bits");
+#endif
 	setup(&c, b, dst0, CHUNK, 0, 0, false, false);
 	c.cyclic = 1;
 	CHECK(dma_config(dma, 0, &c) == -ENOTSUP, "reject: cyclic");

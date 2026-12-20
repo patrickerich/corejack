@@ -36,7 +36,7 @@ LOG_MODULE_REGISTER(dma_corejack_idma, CONFIG_DMA_LOG_LEVEL);
  * deps/idma/target/rtl/idma_reg32_3d_reg_pkg.sv), and CoreJack's completion
  * flag (corejack_idma_socket_adapter). */
 #define IDMA_CONF       0x000 /* 0: a plain 1D copy, AXI to AXI */
-#define IDMA_NEXT_ID    0x044 /* read: launch the copy, returns its id */
+#define IDMA_NEXT_ID    0x044 /* read: launch the copy, returns its id or zero on rejection */
 #define IDMA_DONE_ID    0x084 /* id of the last retired copy */
 #define IDMA_DST_ADDR   0x0d0
 #define IDMA_SRC_ADDR   0x0d8
@@ -113,7 +113,9 @@ static inline bool idma_retired(uint32_t done_id, uint32_t id)
 
 static bool idma_in_ram(uint64_t addr, uint32_t len)
 {
-	return addr >= IDMA_RAM_START && addr + len <= IDMA_RAM_END && addr + len <= BIT64(32);
+	/* Bound the start before adding len so a 64-bit address cannot wrap. */
+	return addr >= IDMA_RAM_START && addr <= UINT32_MAX && addr + len <= IDMA_RAM_END &&
+	       addr + len <= BIT64(32);
 }
 
 static int idma_check_block(const struct dma_block_config *block)
@@ -263,6 +265,15 @@ static int idma_start(const struct device *dev, uint32_t channel)
 		idma_write(dev, IDMA_LENGTH, chan->blocks[i].len);
 		idma_write(dev, IDMA_CONF, 0U);
 		id = idma_read(dev, IDMA_NEXT_ID);
+		if (id == 0U) {
+			/* A rejected block has no completion. Drain earlier blocks
+			 * before returning their buffers to the caller. */
+			while (i != 0U && !idma_retired(idma_read(dev, IDMA_DONE_ID),
+						       chan->last_id)) {
+			}
+			k_spin_unlock(&data->lock, key);
+			return -EIO;
+		}
 		if (i == 0U) {
 			chan->first_id = id;
 		}

@@ -178,6 +178,8 @@ module soc_top #(
 
     logic ndmreset;
     logic ndmreset_ack;
+    logic core_rst_sync_n;
+    logic core_init_sync_n;
     logic core_rst_ni;
     logic core_init_ni;
     logic core_init_ni_q;
@@ -220,6 +222,7 @@ module soc_top #(
     logic          core_instr_err;
 
     logic          instr_req;
+    logic          instr_rt_busy_q;
     logic          instr_gnt;
     logic          instr_rvalid;
     logic          instr_rready;
@@ -238,6 +241,7 @@ module soc_top #(
     logic          core_data_err;
 
     logic          data_req;
+    logic          data_rt_busy_q;
     logic          data_gnt;
     logic          data_rvalid;
     logic          data_rready;
@@ -297,6 +301,7 @@ module soc_top #(
     logic          plic_irq;
     logic          uart_irq;
     logic [1:0]    clint_timer_irq;
+    logic [63:0]   clint_mtime;
     logic [1:0]    clint_ipi;
     logic          clint_rtc_q;
 
@@ -316,19 +321,16 @@ module soc_top #(
     // Core-only reset: ndmreset / the UART loader reset the core while the
     // debug module, fabric, and memory stay live (required for SBA during
     // ndmreset). The bus-side blocks that hold core-initiated transaction
-    // state (OBI buffers, routers, obi-to-axi bridges) deliberately stay on
-    // rst_ni: their response inputs are always-ready (s_rready tied high), so
-    // in-flight responses drain during the multi-cycle window between reset
-    // assertion and rstgen's synchronized release, leaving no stale state.
+    // state stay on rst_ni so they can finish requests while the hart resets.
     rstgen i_rstgen_core (
       .clk_i       (clk_i),
       .rst_ni      (rst_ni & ~ndmreset & ~uart_loader_active),
       .test_mode_i (1'b0),
-      .rst_no      (core_rst_ni),
-      .init_no     (core_init_ni)
+      .rst_no      (core_rst_sync_n),
+      .init_no     (core_init_sync_n)
     );
 
-    // ndmreset acknowledge: rstgen releases core_init_ni several cycles after
+    // ndmreset acknowledge: core_init_ni rises several cycles after
     // ndmreset deasserts, so a sticky pending flag (not a delayed ndmreset
     // sample) must qualify the core_init_ni rising edge - the debug module
     // sets dmstatus.{all,any}havereset only on this pulse.
@@ -371,6 +373,13 @@ module soc_top #(
                                    (CoreType == platform_pkg::CoreVeerEl2);
 
     if (NativeAxiCore) begin : gen_cva6_core_path
+      // The native AXI adapters take the timer interrupt only.
+      logic unused_mtime;
+      assign unused_mtime = ^clint_mtime;
+
+      assign core_rst_ni  = core_rst_sync_n;
+      assign core_init_ni = core_init_sync_n;
+
       assign core_axi_req[1] = '0;
       assign instr_axi_rsp   = '0;
       assign data_axi_rsp    = '0;
@@ -678,6 +687,26 @@ module soc_top #(
         assign core_debug_unavailable = 1'b0;
       end
     end else begin : gen_rv32_core_path
+      // Each accepted access is in the request FIFO (req), the single-entry
+      // router (busy), or the response FIFO (core_*_rvalid). The FIFOs are
+      // registered and the core-side response ready is tied high, so all
+      // three stages drain even with the core in reset.
+      logic obi_busy;
+      assign obi_busy = instr_req || instr_rt_busy_q || core_instr_rvalid ||
+                        data_req  || data_rt_busy_q  || core_data_rvalid;
+
+      // Assert asynchronously. After rstgen releases, wait for both ports
+      // to empty before restarting the hart and acknowledging ndmreset.
+      // Once released, normal traffic must never reassert reset.
+      always_ff @(posedge clk_i or negedge core_rst_sync_n) begin
+        if (!core_rst_sync_n) begin
+          core_rst_ni <= 1'b0;
+        end else if (!obi_busy) begin
+          core_rst_ni <= 1'b1;
+        end
+      end
+      assign core_init_ni = core_init_sync_n && core_rst_ni;
+
       assign core_axi_req[0] = instr_axi_req;
       assign core_axi_req[1] = data_axi_req;
       assign instr_axi_rsp   = core_axi_rsp[0];
@@ -702,6 +731,7 @@ module soc_top #(
       corejack_core_region #(
         .CoreType        (CoreType),
         .BootAddr        (RamBaseAddr),
+        .RamEnd          (RamBaseAddr + RamSize),
         .HartId          (32'h0),
         .DmBaseAddr      (DebugBaseAddr),
         .DmHaltAddr      (DmHaltAddr),
@@ -709,6 +739,7 @@ module soc_top #(
       ) i_core_region (
         .clk_i                  (clk_i),
         .rst_ni                 (core_rst_ni),
+        .mtime_i                (clint_mtime),
         .debug_req_i            (debug_req_o),
         .irq_software_i         (clint_ipi[0]),
         .irq_timer_i            (clint_timer_irq[0]),
@@ -810,7 +841,6 @@ module soc_top #(
     // instruction OBI idle (instr_req = 0), so both paths stay quiescent.
     // ------------------------------------------------------------------------
     logic        instr_is_ram;
-    logic        instr_rt_busy_q;
     logic        instr_rt_sel_ram_q;
     logic        instr_rt_accept;
     logic        instr_to_ram;
@@ -897,7 +927,6 @@ module soc_top #(
     // (data_req = 0), so both paths stay quiescent for it.
     // ------------------------------------------------------------------------
     logic        data_is_ram;
-    logic        data_rt_busy_q;
     logic        data_rt_sel_ram_q;
     logic        data_rt_accept;
     logic        data_to_ram;
@@ -993,15 +1022,18 @@ module soc_top #(
     assign i_dma_socket.csr_req  = dma_apb_req;
     assign dma_apb_rsp           = i_dma_socket.csr_rsp;
 
-    corejack_idma_socket_adapter i_idma_socket_adapter (
+    corejack_idma_socket_adapter #(
+      .RamBaseAddr (RamBaseAddr),
+      .RamSize     (RamSize)
+    ) i_idma_socket_adapter (
       .sock (i_dma_socket.accel)
     );
 
     // Dedicated iDMA RAM path: its single-beat AXI memory manager drives its
     // own soc_mem_ss read/write init ports (3/4), bypassing the xbar so iDMA
     // RAM traffic does not contend with the CPU on the xbar's single RAM master
-    // port. iDMA data is RAM-to-RAM; an out-of-RAM target errors cleanly via
-    // soc_mem_ss's range check. (DMA to a non-RAM peripheral would need a
+    // port. soc_idma checks both RAM ranges before issuing any traffic.
+    // (DMA to a non-RAM peripheral would need a
     // request route back onto the xbar; not provided - the iDMA is a memory
     // mover here.)
     soc_axi_to_mem #(
@@ -1437,16 +1469,13 @@ module soc_top #(
       end
     end
 
-    clint #(
-      .reg_req_t (soc_reg_req_t),
-      .reg_rsp_t (soc_reg_rsp_t)
-    ) i_clint (
+    soc_clint i_clint (
       .clk_i       (clk_i),
       .rst_ni      (rst_ni),
-      .testmode_i  (1'b0),
       .reg_req_i   (clint_reg_req),
       .reg_rsp_o   (clint_reg_rsp),
       .rtc_i       (clint_rtc_q),
+      .mtime_o     (clint_mtime),
       .timer_irq_o (clint_timer_irq),
       .ipi_o       (clint_ipi)
     );

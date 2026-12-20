@@ -19,10 +19,11 @@ module uart_sram_loader_dut (
   input  logic        mem_err_i
 );
   soc_uart_sram_loader #(
-    .ClockHz   (1_000_000),
-    .Baud      (100_000),
-    .AddrWidth (32),
-    .DataWidth (64)
+    .ClockHz           (1_000_000),
+    .Baud              (100_000),
+    .AddrWidth         (32),
+    .DataWidth         (64),
+    .IdleTimeoutCycles (300)  // Three frames at ten clocks per bit.
   ) i_loader (
     .clk_i,
     .rst_ni,

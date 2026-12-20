@@ -1,4 +1,4 @@
-"""Core-only reset on the cores that reset synchronously.
+"""Core-only reset with queued OBI requests and synchronous-reset cores.
 
 An ndmreset resets the core while the bus side keeps running. SERV and
 PicoRV32 reset synchronously, so they hold a bus request until the clock edge
@@ -15,10 +15,12 @@ in reset. Each kind of access counts the resets that found it in flight, and
 the test fails if that was none.
 """
 
+import os
 from collections import deque
 
 import cocotb
 from cocotb.clock import Clock
+from cocotb.handle import HierarchyObject
 from cocotb.triggers import ReadOnly, RisingEdge
 
 RAM_BASE = 0x8000_0000
@@ -30,8 +32,7 @@ PROGRAM = (0x8000_1137, 0x0001_2023, 0x0001_2083, 0xFF9F_F06F)
 # Cycles after an access is accepted at which ndmreset asserts. Zero is the
 # cycle right after the handshake, when the access is always still in flight.
 RESET_DELAYS = range(4)
-# Cycles ndmreset is held. Longer than any response takes, so a restarted core
-# never sees a response to an access from before the reset.
+# Long reset for the duplicate-access check. Short resets are tested separately.
 NDMRESET_CYCLES = 20
 # Cycles to wait for one access of a kind. SERV takes about 40 per instruction.
 ACCESS_LIMIT = 2000
@@ -50,8 +51,8 @@ async def _wait_for_signal(clk, signal, cycles):
     raise AssertionError(f"Timed out waiting for {signal._path}")
 
 
-async def _reset_and_load(dut):
-    """Reset the platform and load PROGRAM, leaving the core in ndmreset."""
+async def _reset_and_load(dut: HierarchyObject, program: tuple[int, ...] = PROGRAM) -> None:
+    """Reset the platform and load the program, leaving the core in ndmreset."""
     cocotb.start_soon(Clock(dut.clk_i, 20, unit="ns").start())
     p = dut.i_soc_top.gen_platform
     dut.rst_ni.value = 0
@@ -85,7 +86,7 @@ async def _reset_and_load(dut):
     dut.dbg_force_core_req.value = 1
     dut.dbg_data_we.value = 1
     dut.dbg_data_be.value = 0xF
-    for index, word in enumerate(PROGRAM):
+    for index, word in enumerate(program):
         dut.dbg_data_addr.value = BOOT_ADDR + 4 * index
         dut.dbg_data_wdata.value = word
         dut.dbg_data_req.value = 1
@@ -116,6 +117,7 @@ class _Socket:
         self.fetches = deque()
         self.data = deque()
         self.accepted_in_reset = []
+        self.reset_acks = 0
 
     def in_flight(self, kind: str) -> bool:
         return kind in self.fetches or kind in self.data
@@ -128,18 +130,23 @@ class _Socket:
         await ReadOnly()
         p = self.p
         self.cycles += 1
-        if int(p.instr_rvalid.value) and self.fetches:
+        if int(p.ndmreset_ack.value):
+            assert int(p.core_rst_ni.value), "reset acknowledged before release"
+            self.reset_acks += 1
+        # Observe the core side. A request accepted before reset may still
+        # leave the request FIFO while the core is held in reset.
+        if int(p.core_instr_rvalid.value) and self.fetches:
             self.fetches.popleft()
-        if int(p.data_rvalid.value) and self.data:
+        if int(p.core_data_rvalid.value) and self.data:
             self.data.popleft()
 
         self.accepted = set()
-        if int(p.instr_req.value) and int(p.instr_gnt.value):
+        if int(p.core_instr_req.value) and int(p.core_instr_gnt.value):
             self.accepted.add("fetch")
-            self.fetch_addr = int(p.instr_addr.value)
+            self.fetch_addr = int(p.core_instr_addr.value)
             self.fetches.append("fetch")
-        if int(p.data_req.value) and int(p.data_gnt.value):
-            kind = "store" if int(p.data_we.value) else "load"
+        if int(p.core_data_req.value) and int(p.core_data_gnt.value):
+            kind = "store" if int(p.core_data_we.value) else "load"
             self.accepted.add(kind)
             self.data.append(kind)
         if self.accepted and not int(p.core_rst_ni.value):
@@ -164,6 +171,48 @@ async def _wait_restart(sock: _Socket) -> None:
             )
             return
     raise AssertionError(f"the core did not restart within {RESTART_LIMIT} cycles")
+
+
+@cocotb.test(skip=os.getenv("COREJACK_CORE") not in {"cv32e40p", "serv", "picorv32"})
+@cocotb.parametrize(port=["data", "instr"])
+async def unsupported_bus_errors_latch_until_reset(dut: HierarchyObject, port: str) -> None:
+    """Fetch and load from an unmapped address on cores without error inputs."""
+    alert = dut.i_soc_top.alert_major_bus_o
+    # lui x1, 0x40000, then lw x2, 0(x1) or jalr x0, 0(x1), then spin.
+    instruction = 0x0000_A103 if port == "data" else 0x0000_8067
+    await _reset_and_load(dut, (0x4000_00B7, instruction, 0x0000_006F))
+    sock = _Socket(dut)
+    await sock.cycle(ndmreset=0)
+    await _wait_restart(sock)
+    valid = getattr(sock.p, f"core_{port}_rvalid")
+    error = getattr(sock.p, f"core_{port}_err")
+    for _ in range(ACCESS_LIMIT):
+        await sock.cycle()
+        assert not int(alert.value), "alert before failed response"
+        if int(valid.value) and int(error.value):
+            break
+    else:
+        raise AssertionError(f"no {port} error response")
+    for _ in range(8):
+        await sock.cycle()
+        assert int(alert.value), f"{port} bus error was not latched"
+    await sock.cycle(ndmreset=1)
+    await sock.cycle()
+    assert not int(alert.value), "core reset did not clear the alert"
+
+
+@cocotb.test(skip=os.getenv("COREJACK_CORE") != "picorv32")
+async def picorv32_reset_stack(dut: HierarchyObject) -> None:
+    """Use the hardware stack pointer before startup code can overwrite it."""
+    # sw sp, -4(sp) followed by an infinite loop.
+    await _reset_and_load(dut, (0xFE21_2E23, 0x0000_006F))
+    sock = _Socket(dut)
+    await sock.cycle(ndmreset=0)
+    await _run_until(sock, "store")
+    expected_sp = RAM_BASE + int(os.environ["COREJACK_RAM_BYTES"], 0) - 16
+    sp = int(sock.p.core_data_wdata.value)
+    assert sp == expected_sp, f"reset sp=0x{sp:08x}, expected 0x{expected_sp:08x}"
+    assert int(sock.p.core_data_addr.value) == expected_sp - 4
 
 
 @cocotb.test()
@@ -193,3 +242,32 @@ async def core_in_reset_repeats_no_access(dut):
     )
     for kind, count in found_in_flight.items():
         assert count, f"no reset found a {kind} in flight"
+
+
+@cocotb.test()
+async def short_reset_drains_both_ports(dut: HierarchyObject) -> None:
+    await _reset_and_load(dut)
+    sock = _Socket(dut)
+    await sock.cycle(ndmreset=0)
+    await _wait_restart(sock)
+
+    # Ibex can have both boot words outstanding at the second fetch.
+    # The second word must never be returned as the new boot instruction.
+    for kind, duration in (("fetch", 5), ("store", 1), ("load", 1)):
+        await _run_until(sock, kind)
+        previous_acks = sock.reset_acks
+        await sock.cycle(ndmreset=1)
+        for _ in range(duration - 1):
+            await sock.cycle()
+        await sock.cycle(ndmreset=0)
+        await _wait_restart(sock)
+        for _ in range(RESTART_LIMIT):
+            await sock.cycle()
+            if int(sock.p.core_instr_rvalid.value):
+                break
+        else:
+            raise AssertionError(f"no boot response after {kind} reset")
+        assert sock.reset_acks == previous_acks + 1
+        word = int(sock.p.core_instr_rdata.value)
+        assert word == PROGRAM[0], f"first instruction after {kind} reset was 0x{word:08x}"
+    assert not sock.accepted_in_reset, sock.accepted_in_reset

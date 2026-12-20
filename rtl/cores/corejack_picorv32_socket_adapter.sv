@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 module corejack_picorv32_socket_adapter #(
-  parameter logic [31:0] BootAddr = 32'h8000_0080
+  parameter logic [31:0] BootAddr = 32'h8000_0080,
+  parameter logic [31:0] RamEnd
 ) (
   input  logic        clk_i,
   input  logic        rst_ni,
@@ -27,6 +28,7 @@ module corejack_picorv32_socket_adapter #(
   // (with the default CATCH_* settings) a misaligned access; surface it so
   // the platform can distinguish a trapped core from a running one.
   output logic        trap_o,
+  output logic        alert_major_bus_o,
   output logic        core_sleep_o
 );
   logic        mem_valid;
@@ -72,7 +74,13 @@ module corejack_picorv32_socket_adapter #(
       outstanding_q       <= 1'b0;
       outstanding_instr_q <= 1'b0;
       outstanding_write_q <= 1'b0;
+      alert_major_bus_o   <= 1'b0;
     end else begin
+      // PicoRV32 has no bus-error input. Keep the fault visible until core reset.
+      if ((instr_rvalid_i && instr_err_i) || (data_rvalid_i && data_err_i)) begin
+        alert_major_bus_o <= 1'b1;
+      end
+
       if (mem_accept) begin
         outstanding_q       <= 1'b1;
         outstanding_instr_q <= instr_req_o;
@@ -99,6 +107,7 @@ module corejack_picorv32_socket_adapter #(
   assign core_sleep_o = 1'b0;
 
 `ifndef SYNTHESIS
+`ifndef COREJACK_TEST_BUS_ALERT
   always_ff @(posedge clk_i) begin
     if (rst_ni) begin
       if (instr_err_i && instr_rvalid_i) begin
@@ -110,6 +119,7 @@ module corejack_picorv32_socket_adapter #(
       end
     end
   end
+`endif
 `endif
 
   picorv32 #(
@@ -134,7 +144,8 @@ module corejack_picorv32_socket_adapter #(
     .LATCHED_IRQ          (32'h0000_0000),
     .PROGADDR_RESET       (BootAddr),
     .PROGADDR_IRQ         (32'h0000_0000),
-    .STACKADDR            (32'h800f_fff0)
+    // Keep the reset stack pointer one 16-byte slot below the exclusive RAM end.
+    .STACKADDR            (RamEnd - 32'd16)
   ) i_picorv32 (
     .clk         (clk_i),
     .resetn      (rst_ni),

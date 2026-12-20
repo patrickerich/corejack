@@ -44,7 +44,6 @@ module corejack_cv32e40p_socket_adapter #(
   logic        debug_havereset_unused;
   logic        debug_running_unused;
   logic        debug_halted_unused;
-  logic        unused_bus_err;
   logic        unused_irq_nm;
 
   always_comb begin
@@ -57,14 +56,19 @@ module corejack_cv32e40p_socket_adapter #(
 
   assign alert_minor_o          = 1'b0;
   assign alert_major_internal_o = 1'b0;
-  assign alert_major_bus_o      = 1'b0;
-  assign unused_bus_err         = instr_err_i ^ data_err_i;
   assign unused_irq_nm          = irq_nm_i;
 
+  // The core has no bus-error inputs. Keep the fault visible until core reset.
+  always_ff @(posedge clk_i or negedge rst_ni) begin
+    if (!rst_ni) begin
+      alert_major_bus_o <= 1'b0;
+    end else if ((instr_rvalid_i && instr_err_i) || (data_rvalid_i && data_err_i)) begin
+      alert_major_bus_o <= 1'b1;
+    end
+  end
+
 `ifndef SYNTHESIS
-  // cv32e40p_top has no bus-error inputs, so error responses are necessarily
-  // dropped; fail loudly in simulation (same policy as the SERV and PicoRV32
-  // adapters) instead of letting the core continue on error/garbage data.
+`ifndef COREJACK_TEST_BUS_ALERT
   always_ff @(posedge clk_i) begin
     if (rst_ni) begin
       if (instr_err_i && instr_rvalid_i) begin
@@ -76,6 +80,7 @@ module corejack_cv32e40p_socket_adapter #(
       end
     end
   end
+`endif
 `endif
 
   cv32e40p_top #(

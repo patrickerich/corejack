@@ -36,7 +36,7 @@ the fabric targets:
    access)
 -  UART through ``soc_axi_to_apb``
 -  debug module register/ROM window through ``soc_axi_to_dm``
--  CLINT through ``soc_axi_to_reg``
+-  CLINT (``rtl/platform/soc_clint.sv``) through ``soc_axi_to_reg``
 -  the iDMA configuration window through a second ``soc_axi_to_apb`` into the
    accelerator socket's APB CSR leg (``corejack_idma_socket_adapter`` converts
    to the ``idma_reg32_3d`` register interface internally)
@@ -114,6 +114,43 @@ windows are non-overlapping.
 .. image:: media/corejack_soc_memory_map.svg
    :alt: Memory Map
 
+CLINT time counter
+------------------
+
+``soc_clint`` uses the PULP CLINT register bank and RTC edge detector.
+The 64-bit ``mtime`` register at ``0x0200bff8`` advances once every two
+SoC clocks. The same value drives the timer comparisons and the
+``time`` and ``timeh`` CSRs on CV32E40X and CVW. Writes to either half of
+``mtime`` are visible through both interfaces. On RV32, read the high word,
+the low word and the high word again, retrying if the high words differ.
+
+iDMA launch and error handling
+------------------------------
+
+Reading ``NEXT_ID_0`` launches a copy only if it has at least one row,
+its length is nonzero and every source and destination byte lies in RAM.
+A range can end exactly at the exclusive upper bound. For a strided copy,
+the controller checks every row before sending the first request to memory.
+This adds one cycle per row to the launch read for multi-row copies.
+
+On rejection, ``NEXT_ID_0`` returns zero. The rejected copy consumes no ID,
+issues no memory traffic and generates no completion or interrupt.
+Check the ID before waiting for ``DONE_ID_0`` or an interrupt.
+
+The status register at DMA offset ``0xF00`` has two sticky flags. Write a one
+to the corresponding bit to clear each flag independently.
+
+-  Bit 0 records a completion and drives PLIC source 2.
+-  Bit 1 records a rejected launch or an error response from the memory
+   path. This flag covers the whole queue. An unexpected bus error during
+   an accepted copy can leave partial writes and the ID can still retire.
+
+In ``sw/c/common/dma.h``, ``dma_memcpy_start()`` returns ``DMA_INVALID_ID``
+on rejection. On RV64 it also rejects addresses above 32 bits locally,
+before touching the hardware. ``dma_wait()`` and ``dma_memcpy()`` return
+``-1`` for an invalid ID or a pending hardware error. Inspect the flag with
+``dma_error_pending()`` and clear it with ``dma_error_clear()`` before retrying.
+
 Platform Interrupts
 -------------------
 
@@ -123,6 +160,11 @@ per-source priority and enable, a context threshold, and the claim/complete
 handshake. Its register layout follows the de-facto standard PLIC memory map
 (SiFive E/U series, QEMU ``virt``), so stock Zephyr/Linux PLIC drivers program
 it unmodified; ``make plic-sim`` runs its focused cocotb regression.
+
+Use 32-bit writes to PLIC registers. A partial write to a register returns
+AXI ``SLVERR`` and leaves that register unchanged, including the completion
+state of a claimed interrupt. A write with all byte strobes clear succeeds
+without changing state.
 
 The PLIC exists for uniformity: fast IRQ inputs are a vendor-specific feature
 of the Ibex/CV32E40\* family, but the machine external interrupt (``mip.MEIP``)
