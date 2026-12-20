@@ -22,6 +22,7 @@ VIVADO_WARNING_ALLOWLIST ?= cfg/vivado_warning_allowlist.txt
 VIVADO_CDC_ALLOWLIST ?= cfg/vivado_cdc_allowlist.txt
 VIVADO_WARNING_LOGS ?= $(FPGA_WORK_ROOT)/$(FPGA_PROJECT).runs/synth_1/runme.log $(FPGA_WORK_ROOT)/$(FPGA_PROJECT).runs/impl_1/runme.log
 FPGA_ACCEPT_CORES ?=
+FPGA_ACCEPT_APPS ?= $(SW_APP)
 # External JTAG adapter for OpenOCD. The board descriptor provides the
 # default (debug.jtag_adapter); set JTAG_ADAPTER=<name> on the command line
 # to use a different probe, where rtl/platform/fpga/scripts/openocd-<name>.cfg
@@ -76,10 +77,15 @@ fpga-pgm: validate-target ## program the selected bitstream through generated Vi
 	@HOME="$(VIVADO_HOME)" $(MAKE) -C "$(FPGA_WORK_ROOT)" pgm
 
 fpga-debug-accept: ## run FPGA acceptance for CORE/BOARD
-	@bin/fpga_debug_acceptance.sh --board "$(BOARD)" --cores "$(CORE)" --firmware "$(FW)" --app "$(SW_APP)" --zephyr-app "$(ZEPHYR_APP)" --gdb-timeout "$(GDB_TIMEOUT)" --uart "$(UART_DEV)" --uart-timeout "$(UART_CAPTURE_TIMEOUT)"
+	@bin/fpga_debug_acceptance.sh --board "$(BOARD)" --cores "$(CORE)" \
+		--firmware "$(FW)" --app "$(FPGA_ACCEPT_APPS)" --zephyr-app "$(ZEPHYR_APP)" \
+		--gdb-timeout "$(GDB_TIMEOUT)" --uart "$(UART_DEV)" --uart-timeout "$(UART_CAPTURE_TIMEOUT)"
 
 fpga-accept: ## run FPGA acceptance for board-compatible cores
-	@bin/fpga_debug_acceptance.sh --board "$(BOARD)" --cores "$(FPGA_ACCEPT_CORES)" --firmware "$(FW)" --app "$(SW_APP)" --zephyr-app "$(ZEPHYR_APP)" --gdb-timeout "$(GDB_TIMEOUT)" --uart "$(UART_DEV)" --uart-timeout "$(UART_CAPTURE_TIMEOUT)"
+	@bin/fpga_debug_acceptance.sh --board "$(BOARD)" --cores "$(FPGA_ACCEPT_CORES)" \
+		--firmware "$(FW)" --app "$(FPGA_ACCEPT_APPS)" --zephyr-app "$(ZEPHYR_APP)" \
+		--gdb-timeout "$(GDB_TIMEOUT)" --uart "$(UART_DEV)" --uart-timeout "$(UART_CAPTURE_TIMEOUT)"
+## set FPGA_ACCEPT_APPS="hello_world dma_smoke plic_smoke" for a bare-metal sweep per bitstream
 ## set FW=baremetal|zephyr to select the firmware stack
 ## set UART_DEV=/dev/ttyUSBx to capture/check expected UART output
 ## set UART_LOADER=1 to enable the side-path UART SRAM loader in FPGA builds

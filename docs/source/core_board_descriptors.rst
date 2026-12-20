@@ -305,8 +305,10 @@ and is resolved by ``bin/validate_target.py --uart-banner``:
 ``bin/fpga_debug_acceptance.sh`` calls that resolver rather than carrying its own
 copy, so the acceptance expectation cannot drift from the descriptor. Variants
 are ``sim``, ``debug``, and ``loader``; placeholders are ``{core}``, ``{board}``, and
-``{target}``. Keep the file in step with ``sw/c/hello_world/main.c`` and
-``sw/zephyr/src/main.c``, which are where the strings actually originate.
+``{target}``. For multi-application acceptance, ``--uart-app <name>`` inserts
+the corresponding ``baremetal.apps`` marker before the final success line.
+Keep the markers and banners in step with ``sw/c/<app>/main.c`` and
+``sw/zephyr/src/main.c``.
 
 Two board fields are optional:
 

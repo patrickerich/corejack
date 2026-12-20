@@ -143,7 +143,9 @@ def yaml_path_list(text: str, path: tuple[str, ...]) -> list[str]:
     return values
 
 
-def resolve_uart_banner(firmware: str, variant: str, core: str, board: str) -> list[str]:
+def resolve_uart_banner(
+    firmware: str, variant: str, core: str, board: str, app: str | None = None
+) -> list[str]:
     """Resolve the expected UART lines for a firmware/path variant."""
     if firmware not in UART_FIRMWARES:
         fail(f"unknown firmware '{firmware}', expected one of: {', '.join(UART_FIRMWARES)}")
@@ -156,6 +158,12 @@ def resolve_uart_banner(firmware: str, variant: str, core: str, board: str) -> l
     banner = yaml_path_list(text, (firmware, "banner"))
     if not banner:
         fail(f"{firmware}.banner must list at least one expected line")
+
+    if app is not None:
+        marker = yaml_path_scalar(text, (firmware, "apps", app))
+        if not marker:
+            fail(f"no UART marker for '{app}' in {firmware}.apps")
+        banner.append(marker)
 
     alive = yaml_path_scalar(text, (firmware, "alive", variant))
     if alive is None:
@@ -1043,6 +1051,10 @@ def main() -> int:
         help="Software load path for --uart-banner. Defaults to debug.",
     )
     parser.add_argument(
+        "--uart-app",
+        help="With --uart-banner, also require this application's UART marker",
+    )
+    parser.add_argument(
         "--alive-only",
         action="store_true",
         help="With --uart-banner, print only the trailing 'alive' line",
@@ -1063,7 +1075,9 @@ def main() -> int:
             fail("--core is required with --uart-banner")
         if not args.board:
             fail("--board is required with --uart-banner")
-        lines = resolve_uart_banner(args.firmware, args.variant, args.core, args.board)
+        lines = resolve_uart_banner(
+            args.firmware, args.variant, args.core, args.board, args.uart_app
+        )
         for line in lines[-1:] if args.alive_only else lines:
             print(line)
         return 0

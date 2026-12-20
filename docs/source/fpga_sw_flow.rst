@@ -283,10 +283,49 @@ selected board descriptor:
 core list. The flow builds each core in its own FPGA work root and programs the
 board. Debug-capable cores use the OpenOCD/GDB firmware load path and optional
 GDB step smoke. Supported cores without debug support use the UART SRAM loader,
-which requires ``UART_DEV``. The flow prints a final per-core summary with the
-work root, bitstream path, UART log path, and result.
+which requires ``UART_DEV``. The summary lists the work root, bitstream, UART
+log and result for each core and application.
 
-Expected UART output:
+Multiple applications per bitstream
+-----------------------------------
+
+To run the three bare-metal smoke applications on selected Arty cores,
+set ``UART_DEV`` to the board's serial device and run the following command.
+
+.. code:: bash
+
+   make fpga-accept BOARD=arty_a7_100t UART_DEV="$UART_DEV" \
+     FPGA_ACCEPT_CORES="ibex cvw cva6" \
+     FPGA_ACCEPT_APPS="hello_world dma_smoke plic_smoke"
+
+Omit ``FPGA_ACCEPT_CORES`` for the board's full supported set. For one
+core, ``make fpga-debug-accept CORE=ibex`` accepts the same application list.
+Without ``FPGA_ACCEPT_APPS``, both targets use ``SW_APP``, which defaults to
+``hello_world``. Zephyr continues to use ``ZEPHYR_APP`` alone.
+
+For each core, the helper simulates the selected apps in order and builds
+one bitstream. It checks the manifest and programs that bitstream before
+each app to reset peripherals and return the UART loader to command mode.
+Each debug-capable core also runs the GDB step check for every app.
+Multiple apps get a default budget of 8 million simulation cycles each.
+Set ``SIM_TIMEOUT_CYCLES`` to override it.
+
+Multiple apps require ``UART_DEV`` on both load paths. Acceptance checks the
+common banner, an app-specific marker from ``cfg/validation/uart_banners.yaml``
+and the final success line. The first failure stops the sweep. UART, OpenOCD
+and GDB step logs under ``logs/fpga_acceptance/`` include the app name during
+a sweep. Single-app runs keep the original filenames.
+
+To repeat just the hardware checks with an existing matching bitstream,
+use the helper directly. Its ``--app`` option also accepts comma-separated names.
+
+.. code:: bash
+
+   bin/fpga_debug_acceptance.sh --board arty_a7_100t --cores ibex --uart "$UART_DEV" \
+     --app hello_world,dma_smoke,plic_smoke --skip-sim --skip-bit
+
+Expected hello_world UART output
+--------------------------------
 
 .. code:: text
 
