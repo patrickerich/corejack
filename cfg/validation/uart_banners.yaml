@@ -1,7 +1,7 @@
 # Expected smoke-test UART output — single source of truth.
 #
 # These strings mirror what the firmware actually prints:
-#   sw/c/hello_world/main.c   (baremetal)
+#   sw/c/{hello_world,dma_smoke,plic_smoke}/main.c   (baremetal)
 #   sw/zephyr/src/main.c      (zephyr)
 # Keep this file and those sources in step; nothing else may hardcode the text.
 #
@@ -10,7 +10,7 @@
 # firmware and the selected path, not of the board, so it lives here once rather
 # than being duplicated into every cfg/boards/*.yaml.
 #
-# Resolution: expected lines = banner + alive[<variant>]
+# Resolution: banner + optional app marker + alive[<variant>]
 #
 # Variants:
 #   sim     target=sim,  running under Verilator
@@ -26,7 +26,12 @@ baremetal:
     - "Target: {target}"
     - "Core: {core}"
     - "Board: {board}"
-  # sw/c/hello_world/main.c picks exactly one of these three.
+  # Distinguish apps sharing the banner and final success line. Polling
+  # also runs on cores that lack a machine external interrupt input.
+  apps:
+    hello_world: "UART base:"
+    dma_smoke: "DMA memcpy path is alive."
+    plic_smoke: "PLIC case poll: OK"
   alive:
     sim: "UART and sim_ctrl path are alive."
     debug: "UART and JTAG debug path are alive."

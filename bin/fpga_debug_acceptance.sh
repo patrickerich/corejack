@@ -16,11 +16,11 @@ Options:
                        (default: board compatible_cores from descriptor)
   --firmware <name>    Firmware stack to test: baremetal or zephyr
                        (default: baremetal)
-  --app <name>         Software app to build and run (default: hello_world)
+  --app <list>         Bare-metal app(s), space- or comma-separated (default: hello_world)
+                       Multiple apps share a build and require --uart for hardware runs
   --zephyr-app <name>  Zephyr app build label (default: corejack_hello)
   --gdb-timeout <sec>  Timeout used by make fpga-run-sw (default: 10)
-  --uart <device>      Optional UART device to capture during debug runs;
-                       required for UART-loader cores
+  --uart <device>      UART capture device, required for loader cores and multi-app runs
   --uart-timeout <sec> UART capture timeout (default: 15)
   --skip-sim           Skip sim-run-sw
   --skip-bit           Skip fpga-bit. Programming still requires a matching
@@ -41,7 +41,7 @@ cd "$repo_root"
 board="axku5"
 cores=""
 firmware="baremetal"
-app="hello_world"
+app_list="hello_world"
 zephyr_app="corejack_hello"
 gdb_timeout="10"
 uart_dev="${UART_DEV:-}"
@@ -68,7 +68,7 @@ while [ $# -gt 0 ]; do
       shift 2
       ;;
     --app)
-      app="${2:?missing value for --app}"
+      app_list="${2:?missing value for --app}"
       shift 2
       ;;
     --firmware)
@@ -138,6 +138,11 @@ case "$firmware" in
     ;;
 esac
 
+read -r -a apps <<< "${app_list//,/ }"
+if (( ${#apps[@]} == 0 )); then
+  echo "Error: --app requires at least one application" >&2
+  exit 2
+fi
 log_dir="$repo_root/logs/fpga_acceptance"
 mkdir -p "$log_dir"
 
@@ -150,7 +155,8 @@ if [ -z "$cores" ]; then
     fi
   done
 fi
-if [ -z "$cores" ]; then
+read -r -a core_list <<< "$cores"
+if (( ${#core_list[@]} == 0 )); then
   echo "Error: no supported FPGA cores found for BOARD=$board" >&2
   exit 1
 fi
@@ -161,6 +167,7 @@ uart_pid=""
 uart_log=""
 summary_cores=()
 summary_firmware=()
+summary_apps=()
 summary_work_roots=()
 summary_bitstreams=()
 summary_uart_logs=()
@@ -177,6 +184,10 @@ uart_banner_lines() {
   local core="$1"
   local variant="$2"
   shift 2
+
+  if (( ${#apps[@]} > 1 )); then
+    set -- --uart-app "$app" "$@"
+  fi
 
   "${PYTHON:-python3.13}" bin/validate_target.py \
     --core "$core" \
@@ -397,7 +408,7 @@ start_uart_capture() {
     exit 1
   fi
 
-  uart_log="$log_dir/uart_${firmware}_${board}_${core}.log"
+  uart_log="$log_dir/uart_${firmware}_${board}_${core}${app_suffix}.log"
   : > "$uart_log"
   stty -F "$uart_dev" 115200 raw -echo -ixon -ixoff -crtscts
   timeout "$uart_timeout" cat "$uart_dev" > "$uart_log" &
@@ -407,30 +418,28 @@ start_uart_capture() {
 
 check_uart_capture() {
   local core="$1"
+  local variant="$2"
 
   if [ -z "$uart_log" ]; then
     return 0
   fi
 
-  stop_uart_capture
-
   # Expected text comes from cfg/validation/uart_banners.yaml via
   # validate_target.py, so it cannot drift from what the firmware prints.
-  local expected=()
-  mapfile -t expected < <(uart_banner_lines "$core" debug)
-  if [ "${#expected[@]}" -eq 0 ]; then
+  local expected line
+  expected="$(uart_banner_lines "$core" "$variant")"
+  if [[ -z $expected ]]; then
     echo "Error: could not resolve expected UART banner for CORE=$core." >&2
     exit 1
   fi
-
-  for line in "${expected[@]}"; do
-    if ! grep -Fq "$line" "$uart_log"; then
-      echo "Error: UART capture missing expected text for CORE=$core: $line" >&2
+  while IFS= read -r line; do
+    if ! grep -Fq -- "$line" "$uart_log"; then
+      echo "Error: UART capture missing expected text for CORE=$core APP=$app: $line" >&2
       echo "UART log: $uart_log" >&2
       sed -n '1,120p' "$uart_log" >&2 || true
       exit 1
     fi
-  done
+  done <<< "$expected"
 
   echo "UART capture matched expected $firmware banner: $uart_log"
 }
@@ -454,6 +463,7 @@ record_summary() {
 
   summary_cores+=("$core")
   summary_firmware+=("$firmware")
+  summary_apps+=("$app")
   summary_work_roots+=("$work_root")
   summary_bitstreams+=("$bitstream")
   summary_uart_logs+=("$uart_path")
@@ -469,12 +479,13 @@ print_summary() {
 
   echo
   echo "FPGA acceptance summary:"
-  printf '  %-10s %-10s %-6s %s\n' "CORE" "FIRMWARE" "RESULT" "ARTIFACTS"
+  printf '  %-10s %-10s %-16s %-6s %s\n' "CORE" "FIRMWARE" "APP" "RESULT" "ARTIFACTS"
   for i in "${!summary_cores[@]}"; do
-    printf '  %-10s %-10s %-6s work_root=%s\n' \
-      "${summary_cores[$i]}" "${summary_firmware[$i]}" "${summary_results[$i]}" "${summary_work_roots[$i]}"
-    printf '  %-10s %-10s %-6s bitstream=%s\n' "" "" "" "${summary_bitstreams[$i]}"
-    printf '  %-10s %-10s %-6s uart_log=%s\n' "" "" "" "${summary_uart_logs[$i]}"
+    printf '  %-10s %-10s %-16s %-6s work_root=%s\n' \
+      "${summary_cores[$i]}" "${summary_firmware[$i]}" "${summary_apps[$i]}" \
+      "${summary_results[$i]}" "${summary_work_roots[$i]}"
+    printf '  %-10s %-10s %-16s %-6s bitstream=%s\n' "" "" "" "" "${summary_bitstreams[$i]}"
+    printf '  %-10s %-10s %-16s %-6s uart_log=%s\n' "" "" "" "" "${summary_uart_logs[$i]}"
   done
 }
 
@@ -483,7 +494,7 @@ run_step_smoke() {
   local elf
   local entry_symbol
   local gdb_cmd="${GDB:-}"
-  local gdb_log="$log_dir/gdb_step_${board}_${core}.log"
+  local gdb_log="$log_dir/gdb_step_${board}_${core}${app_suffix}.log"
 
   case "$firmware" in
     baremetal)
@@ -538,7 +549,7 @@ run_step_smoke() {
 
 start_openocd() {
   local core="$1"
-  openocd_log="$log_dir/openocd_${board}_${core}.log"
+  openocd_log="$log_dir/openocd_${board}_${core}${app_suffix}.log"
   : > "$openocd_log"
 
   make openocd CORE="$core" BOARD="$board" \
@@ -585,7 +596,7 @@ run_uart_loader_acceptance() {
     exit 1
   fi
 
-  uart_log="$log_dir/uart_loader_${firmware}_${board}_${core}.log"
+  uart_log="$log_dir/uart_loader_${firmware}_${board}_${core}${app_suffix}.log"
   expect="$(uart_loader_expect_text "$core")"
 
   if [ "$firmware" = "baremetal" ]; then
@@ -613,41 +624,23 @@ run_uart_loader_acceptance() {
   fi
 }
 
-for core in $cores; do
-  debug_supported=0
-  uart_loader=0
-  if core_debug_supported "$core"; then
-    debug_supported=1
-  else
-    uart_loader=1
+run_application() {
+  local core="$1"
+  local app="$2"
+  local app_suffix=""
+  local needs_openocd=0
+  uart_log=""
+  if (( ${#apps[@]} > 1 )); then
+    app_suffix="_$app"
   fi
 
-  echo "==> FPGA acceptance: CORE=$core BOARD=$board FIRMWARE=$firmware DEBUG=$debug_supported UART_LOADER=$uart_loader"
-
-  make validate-target CORE="$core" BOARD="$board"
-
-  if [ "$skip_sim" -eq 0 ]; then
-    if [ "$firmware" = "baremetal" ]; then
-      make sim-run-sw CORE="$core" BOARD="$board" SW_APP="$app" SIM_TIMEOUT_CYCLES="${SIM_TIMEOUT_CYCLES:-1000000}"
-    else
-      echo "Skipping sim-run-sw for firmware=zephyr; this acceptance flow checks FPGA/OpenOCD/GDB."
-    fi
-  fi
-
-  if [ "$skip_bit" -eq 0 ]; then
-    make fpga-bit CORE="$core" BOARD="$board" UART_LOADER="$uart_loader"
-    write_fpga_manifest "$core" "$uart_loader"
-    report_timing_key "$core"
-  elif [ "$skip_pgm" -eq 0 ]; then
-    check_fpga_manifest "$core" "$uart_loader"
-  fi
-
+  echo "==> FPGA run: CORE=$core BOARD=$board APP=$app"
+  # Reset peripherals and put the UART loader back in command mode for each image.
   if [ "$skip_pgm" -eq 0 ]; then
     check_fpga_manifest "$core" "$uart_loader"
     make fpga-pgm CORE="$core" BOARD="$board"
   fi
 
-  needs_openocd=0
   if [ "$debug_supported" -eq 1 ] && { [ "$skip_run" -eq 0 ] || [ "$skip_step" -eq 0 ]; }; then
     needs_openocd=1
   fi
@@ -670,22 +663,85 @@ for core in $cores; do
       else
         make fpga-run-zephyr CORE="$core" BOARD="$board" ZEPHYR_APP="$zephyr_app" GDB_TIMEOUT="$gdb_timeout"
       fi
-      check_uart_capture "$core"
+      stop_uart_capture
+      check_uart_capture "$core" debug
     fi
 
     if [ "$skip_step" -eq 0 ]; then
       run_step_smoke "$core"
     fi
 
-    if [ "$keep_openocd" -eq 0 ]; then
+    if [[ $keep_openocd == 1 && $core == "${core_list[-1]}" && $app == "${apps[-1]}" ]]; then
+      openocd_pid=""  # Leave only the last server running on exit.
+    else
       stop_openocd
     fi
   elif [ "$skip_run" -eq 0 ]; then
     run_uart_loader_acceptance "$core"
+    if (( ${#apps[@]} > 1 )); then
+      check_uart_capture "$core" loader
+    fi
   fi
 
   record_summary "$core" "PASS"
-  echo "==> PASS: CORE=$core BOARD=$board"
+  echo "==> PASS: CORE=$core BOARD=$board APP=$app"
+}
+
+# Verify the whole selection before starting a simulation or a Vivado build.
+sim_timeout="${SIM_TIMEOUT_CYCLES:-1000000}"
+if (( ${#apps[@]} > 1 )); then
+  if [[ $firmware != baremetal ]]; then
+    echo "Error: multiple applications require baremetal firmware" >&2
+    exit 2
+  fi
+  if [[ $skip_run == 0 && -z $uart_dev ]]; then
+    echo "Error: multiple applications require --uart to verify each run" >&2
+    exit 2
+  fi
+  # DMA on slower cores exceeds the single-app hello_world cycle budget.
+  sim_timeout="${SIM_TIMEOUT_CYCLES:-8000000}"
+  seen=()
+  for app in "${apps[@]}"; do
+    if [[ " ${seen[*]} " == *" $app "* ]]; then
+      echo "Error: duplicate application '$app' would overwrite its logs" >&2
+      exit 2
+    fi
+    uart_banner_lines "${core_list[0]}" debug >/dev/null
+    seen+=("$app")
+  done
+elif [[ $firmware == zephyr ]]; then
+  apps=("$zephyr_app")
+fi
+
+for core in "${core_list[@]}"; do
+  debug_supported=0
+  uart_loader=0
+  if core_debug_supported "$core"; then
+    debug_supported=1
+  else
+    uart_loader=1
+  fi
+
+  echo "==> FPGA acceptance: CORE=$core BOARD=$board FIRMWARE=$firmware" \
+    "DEBUG=$debug_supported UART_LOADER=$uart_loader"
+  make validate-target CORE="$core" BOARD="$board"
+
+  if [[ $skip_sim == 0 && $firmware == baremetal ]]; then
+    for app in "${apps[@]}"; do
+      echo "==> Simulation: CORE=$core BOARD=$board APP=$app"
+      make sim-run-sw CORE="$core" BOARD="$board" SW_APP="$app" SIM_TIMEOUT_CYCLES="$sim_timeout"
+    done
+  fi
+
+  if [ "$skip_bit" -eq 0 ]; then
+    make fpga-bit CORE="$core" BOARD="$board" UART_LOADER="$uart_loader"
+    write_fpga_manifest "$core" "$uart_loader"
+    report_timing_key "$core"
+  fi
+
+  for app in "${apps[@]}"; do
+    run_application "$core" "$app"
+  done
 done
 
 print_summary
