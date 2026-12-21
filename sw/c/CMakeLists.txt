@@ -102,9 +102,15 @@ else()
   set(COREJACK_HAS_WFI 1)
 endif()
 
+if(COREMARK_DIR)
+  # Use identical firmware for both targets. Completion is signalled over UART.
+  set(SIM_CTRL_ENABLE 0)
+  set(app_main_files coremark/core_portme.c)
+else()
+  file(GLOB app_main_files CONFIGURE_DEPENDS RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}" "*/main.c")
+endif()
 add_subdirectory(common)
 
-file(GLOB app_main_files CONFIGURE_DEPENDS RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}" "*/main.c")
 foreach(app_main ${app_main_files})
   get_filename_component(app_dir "${app_main}" DIRECTORY)
   if(app_dir STREQUAL "common")
@@ -135,3 +141,32 @@ foreach(app_main ${app_main_files})
     COREJACK_HAS_WFI=${COREJACK_HAS_WFI}
   )
 endforeach()
+
+if(COREMARK_DIR)
+  set(COREMARK_ITERATIONS "1" CACHE STRING "Iterations (0 for auto-calibration)")
+  set(COREMARK_RUN "performance" CACHE STRING "CoreMark seed set")
+  if(NOT COREMARK_ITERATIONS MATCHES "^(0|[1-9][0-9]*)$" OR COREMARK_ITERATIONS GREATER 2147483647)
+    message(FATAL_ERROR "COREMARK_ITERATIONS must be an integer from 0 to 2147483647")
+  endif()
+  if(COREMARK_RUN STREQUAL "performance")
+    set(seed 0)
+  elseif(COREMARK_RUN STREQUAL "validation")
+    set(seed 0x3415)
+  else()
+    message(FATAL_ERROR "COREMARK_RUN must be performance or validation")
+  endif()
+
+  target_sources(coremark PRIVATE
+    "${COREMARK_DIR}/core_main.c" "${COREMARK_DIR}/core_util.c"
+    "${COREMARK_DIR}/core_list_join.c" "${COREMARK_DIR}/core_matrix.c"
+    "${COREMARK_DIR}/core_state.c"
+  )
+  target_include_directories(coremark PRIVATE "${COREMARK_DIR}" coremark)
+  target_compile_options(coremark PRIVATE -std=c11)
+  string(REPLACE ";" " " flags "${COREJACK_RISCV_FLAGS}")
+  target_compile_definitions(coremark PRIVATE
+    COREMARK_SEED=${seed} COREMARK_ITERATIONS=${COREMARK_ITERATIONS}
+    COMPILER_VERSION="GCC ${CMAKE_C_COMPILER_VERSION}"
+    COMPILER_FLAGS="${CMAKE_C_FLAGS} ${CMAKE_C_FLAGS_RELEASE} -std=c11 ${flags}"
+  )
+endif()

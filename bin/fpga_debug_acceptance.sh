@@ -20,7 +20,7 @@ Options:
                        Multiple apps share a build and require --uart for hardware runs
   --zephyr-app <name>  Zephyr app build label (default: corejack_hello)
   --gdb-timeout <sec>  Timeout used by make fpga-run-sw (default: 10)
-  --uart <device>      Required for loader cores, bench_smoke and multi-app hardware runs
+  --uart <device>      Required for loader cores, benchmarks and multi-app hardware runs
   --uart-timeout <sec> UART capture timeout (default: 15)
   --skip-sim           Skip sim-run-sw
   --skip-bit           Skip fpga-bit. Programming still requires a matching
@@ -145,8 +145,17 @@ if (( ${#apps[@]} == 0 )); then
 fi
 log_dir="$repo_root/logs/fpga_acceptance"
 mkdir -p "$log_dir"
-bench_csv="$log_dir/bench_smoke_${board}.csv"
-bench_logs=()
+bench_smoke_logs=()
+coremark_logs=()
+
+is_benchmark() {
+  [[ $firmware == baremetal && ( $app == bench_smoke || $app == coremark ) ]]
+}
+
+record_benchmark() {
+  local -n logs="${app}_logs"
+  logs+=("$@")
+}
 
 if [ -z "$cores" ]; then
   compatible_cores="$("${PYTHON:-python3.13}" bin/validate_target.py --board "$board" --compatible-cores)"
@@ -187,7 +196,7 @@ uart_banner_lines() {
   local variant="$2"
   shift 2
 
-  if (( ${#apps[@]} > 1 )) || [[ $firmware == baremetal && $app == bench_smoke ]]; then
+  if (( ${#apps[@]} > 1 )) || is_benchmark; then
     set -- --uart-app "$app" "$@"
   fi
 
@@ -685,18 +694,17 @@ run_application() {
     fi
   fi
 
-  if [[ $firmware == baremetal && $app == bench_smoke && $skip_run == 0 ]]; then
+  if is_benchmark && [[ $skip_run == 0 ]]; then
     # Validate the measurements before announcing PASS or programming the next core.
     "${PYTHON:-python3.13}" bin/bench_metrics.py --board "$board" \
-      --fpga "$core" "$uart_log" --out "$log_dir/fpga_${board}_${core}_bench_smoke.csv"
-    bench_logs+=(--fpga "$core" "$uart_log")
+      --app "$app" --fpga "$core" "$uart_log" --out "$log_dir/fpga_${board}_${core}_${app}.csv"
+    record_benchmark --fpga "$core" "$uart_log"
   fi
   record_summary "$core" "PASS"
   echo "==> PASS: CORE=$core BOARD=$board APP=$app"
 }
 
 # Verify the whole selection before starting a simulation or a Vivado build.
-sim_timeout="${SIM_TIMEOUT_CYCLES:-1000000}"
 if (( ${#apps[@]} > 1 )); then
   if [[ $firmware != baremetal ]]; then
     echo "Error: multiple applications require baremetal firmware" >&2
@@ -706,8 +714,6 @@ if (( ${#apps[@]} > 1 )); then
     echo "Error: multiple applications require --uart to verify each run" >&2
     exit 2
   fi
-  # DMA on slower cores exceeds the single-app hello_world cycle budget.
-  sim_timeout="${SIM_TIMEOUT_CYCLES:-8000000}"
   seen=()
   for app in "${apps[@]}"; do
     if [[ " ${seen[*]} " == *" $app "* ]]; then
@@ -721,16 +727,17 @@ elif [[ $firmware == zephyr ]]; then
   apps=("$zephyr_app")
 fi
 
-if [[ $firmware == baremetal && " ${apps[*]} " == *" bench_smoke "* ]]; then
-  if [[ $skip_run == 0 && -z $uart_dev ]]; then
-    echo "Error: bench_smoke requires --uart to collect measurements" >&2
-    exit 2
+for app in "${apps[@]}"; do
+  if is_benchmark; then
+    if [[ $skip_run == 0 && -z $uart_dev ]]; then
+      echo "Error: $app requires --uart to collect measurements" >&2
+      exit 2
+    fi
+    if [[ $skip_sim == 0 || $skip_run == 0 ]]; then
+      rm -f "$log_dir/${app}_${board}.csv"
+    fi
   fi
-  sim_timeout="${SIM_TIMEOUT_CYCLES:-8000000}"
-  if [[ $skip_sim == 0 || $skip_run == 0 ]]; then
-    rm -f "$bench_csv"
-  fi
-fi
+done
 
 for core in "${core_list[@]}"; do
   debug_supported=0
@@ -748,11 +755,18 @@ for core in "${core_list[@]}"; do
   if [[ $skip_sim == 0 && $firmware == baremetal ]]; then
     for app in "${apps[@]}"; do
       echo "==> Simulation: CORE=$core BOARD=$board APP=$app"
-      sim_log="$log_dir/sim_${board}_${core}_bench_smoke"
+      sim_log="$log_dir/sim_${board}_${core}_${app}"
+      # Keep the longer CoreMark budget local to that app in a mixed sweep.
+      sim_timeout=1000000
+      if [[ $app == coremark ]]; then
+        sim_timeout=60000000
+      elif (( ${#apps[@]} > 1 )) || is_benchmark; then
+        sim_timeout=8000000
+      fi
       make sim-run-sw CORE="$core" BOARD="$board" SW_APP="$app" \
-        SIM_TIMEOUT_CYCLES="$sim_timeout" SIM_BENCH_LOG="$sim_log"
-      if [[ $app == bench_smoke ]]; then
-        bench_logs+=(--sim "$core" "$sim_log.log")
+        SIM_TIMEOUT_CYCLES="${SIM_TIMEOUT_CYCLES:-$sim_timeout}" SIM_BENCH_LOG="$sim_log"
+      if is_benchmark; then
+        record_benchmark --sim "$core" "$sim_log.log"
       fi
     done
   fi
@@ -768,8 +782,12 @@ for core in "${core_list[@]}"; do
   done
 done
 
-if (( ${#bench_logs[@]} )); then
-  "${PYTHON:-python3.13}" bin/bench_metrics.py --board "$board" --out "$bench_csv" "${bench_logs[@]}"
-fi
+for app in bench_smoke coremark; do
+  declare -n logs="${app}_logs"
+  if (( ${#logs[@]} )); then
+    "${PYTHON:-python3.13}" bin/bench_metrics.py --board "$board" --app "$app" \
+      --out "$log_dir/${app}_${board}.csv" "${logs[@]}"
+  fi
+done
 print_summary
 echo "FPGA acceptance completed."

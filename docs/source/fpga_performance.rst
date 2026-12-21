@@ -5,7 +5,8 @@ FPGA Performance Comparison
 at 25 MHz. It delivered the highest throughput and the most iterations per
 second per 1,000 LUTs on both boards. **SERV** used the fewest LUTs and took
 267.56 ms. These results describe an integer loop that repeatedly reads and
-writes one word in SRAM. Other workloads can rank the cores differently.
+writes one word in SRAM. See :doc:`fpga_coremark` for a workload that
+exercises list processing, matrix operations and a state machine.
 
 All **17 supported FPGA configurations** passed on 21 December 2026.
 The eight cores shared by the Digilent Arty A7-100T and ALINX AXKU5 recorded

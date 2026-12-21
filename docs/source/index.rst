@@ -66,7 +66,9 @@ FPGA And Debug
 -  :doc:`FPGA resource utilization and timing <fpga_metrics>` - compare routed
    SoC resource counts and setup slack across cores on both boards.
 -  :doc:`FPGA performance comparison <fpga_performance>` - compare measured
-   throughput, firmware size and performance per 1,000 LUTs across cores.
+   throughput, firmware size and performance per 1,000 LUTs for ``bench_smoke``.
+-  :doc:`CoreMark performance and resource efficiency <fpga_coremark>` -
+   compare iterations per second and throughput per 1,000 SoC LUTs on both boards.
 -  :doc:`FPGA debug stepping <fpga_debug_stepping>` - OpenOCD/GDB stepping flow
    for debug-capable cores.
 -  :doc:`FPGA hardware smoke <fpga_hardware_smoke>` - hardware validation flow
@@ -132,6 +134,7 @@ Core-Specific Notes
    fpga_sw_flow
    fpga_metrics
    fpga_performance
+   fpga_coremark
    fpga_debug_stepping
    fpga_hardware_smoke
    riscv_dbg_integration
