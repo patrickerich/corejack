@@ -155,6 +155,10 @@ def resolve_uart_banner(
         fail(f"missing UART banner descriptor: {UART_BANNER_FILE.relative_to(REPO_ROOT)}")
 
     text = UART_BANNER_FILE.read_text(encoding="utf-8")
+    if app is not None:
+        standalone = yaml_path_list(text, (firmware, "standalone", app))
+        if standalone:
+            return standalone
     banner = yaml_path_list(text, (firmware, "banner"))
     if not banner:
         fail(f"{firmware}.banner must list at least one expected line")

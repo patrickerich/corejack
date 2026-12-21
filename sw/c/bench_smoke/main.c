@@ -9,6 +9,15 @@
 #define BENCH_SMOKE_EXPECT_STATE 0xf5efd121u
 #define BENCH_SMOKE_EXPECT_ACCUM 0x24ff9bbdu
 
+#define CLINT_MTIME_LO 0x0200bff8u
+#define CYCLES_PER_MTIME_TICK 2u
+
+/* Read the shared timer on every core, including those without mcycle.
+ * Takes no arguments and returns the low 32 bits of CLINT mtime. */
+static inline uint32_t read_mtime_lo(void) {
+  return *(volatile const uint32_t *)(uintptr_t)CLINT_MTIME_LO;
+}
+
 static uint32_t rotl32(uint32_t value, unsigned int shift) {
   return (value << shift) | (value >> (32u - shift));
 }
@@ -35,19 +44,25 @@ int main(void) {
   printf("bench_smoke start\n");
   printf("iters: %u\n", BENCH_SMOKE_ITERS);
 
+  const uint32_t start = read_mtime_lo();
   for (uint32_t i = 0; i < BENCH_SMOKE_ITERS; ++i) {
     state ^= state << 13;
     state ^= state >> 17;
     state ^= state << 5;
     accum = rotl32(accum, 7) ^ (state + (i * 0x9e3779b9u));
   }
+  /* Unsigned subtraction tolerates rollover. This short run fits in 32-bit cycles. */
+  const uint32_t ticks = read_mtime_lo() - start;
 
   printf("state: 0x%08x\n", state);
   printf("accum: 0x%08x\n", accum);
 
   fail_u32("state", state, BENCH_SMOKE_EXPECT_STATE, 0x20u);
   fail_u32("accum", accum, BENCH_SMOKE_EXPECT_ACCUM, 0x21u);
+  fail_u32("timer advanced", ticks != 0u ? 1u : 0u, 1u, 0x22u);
 
+  printf("cycles: %u\n", ticks * CYCLES_PER_MTIME_TICK);
+  printf("clock_hz: %u\n", COREJACK_CORE_CLK_HZ);
   printf("bench_smoke pass\n");
   sim_ctrl_pass();
 

@@ -173,7 +173,7 @@ external interrupt input also check interrupt masking and delivery. See
 ``make sim-sweep`` runs ``sim-run-sw`` for every app that ``make list-apps``
 prints on every core in ``AXI_SMOKE_CORES``, by default one run at a time, each
 with a budget of ``SIM_SWEEP_TIMEOUT_CYCLES`` (default ``8000000``; the slowest
-run, ``bench_smoke`` on SERV, needs about 7.0M). It keeps going past
+run, ``bench_smoke`` on SERV, needs about 7.3M including UART output). It keeps going past
 a failure, prints one ``PASS``, ``FAIL`` or ``SKIP`` line per run, writes each
 run's output to ``build/sim/sweep/<core>-<app>.log``, and fails at the end if any
 run failed, listing the failed pairs (also kept in ``build/sim/sweep/failed.txt``).
@@ -408,8 +408,9 @@ Other Knobs
    SystemVerilog ``assert`` statements, including CoreJack's own, always run:
    Verilator executes them without ``--assert``.
 
--  ``SIM_TIMEOUT_CYCLES`` (default ``1000000``) bounds a software simulation; it is
-   passed through to the testbench as the ``COREJACK_TIMEOUT_CYCLES`` cocotb
+-  ``SIM_TIMEOUT_CYCLES`` defaults to ``8000000`` for :ref:`bench_smoke <bench-smoke-csv>`
+   and ``1000000`` for other single-app simulations. Make passes it to the
+   testbench as the ``COREJACK_TIMEOUT_CYCLES`` cocotb
    environment variable. The slower cores (CVW, SERV) need more for
    ``dma_smoke`` (the FPGA acceptance script accepts the same variable).
 -  ``SIM_UART_BAUD`` (default ``SOC_CLK_HZ / 32``, 781250 at 25 MHz) replaces the
