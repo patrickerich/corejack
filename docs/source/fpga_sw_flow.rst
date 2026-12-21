@@ -226,13 +226,22 @@ The simulation target rebuilds the selected app, passes the app build directory
 as ``+MEM_PATH=sw/build/sim/<core>/<toolchain>/<app>``, watches UART output, and uses
 ``sim_ctrl_pass()`` / ``sim_ctrl_fail(code)`` as the completion signal.
 
-The repository also includes ``bench_smoke``, a deterministic benchmark-style
-software smoke that exercises a repeatable integer workload and checks the final
-state/checksum:
+``bench_smoke`` runs 4,096 iterations of an integer loop with a volatile state
+in RAM. It checks the final state and accumulator and fails if the timer did
+not advance. Run it on the default core or across all supported cores with
+the sweep's eight-million-cycle budget.
 
 .. code:: bash
 
    make sim-run-sw SW_APP=bench_smoke
+   make sim-sweep BOARD=axku5 SIM_SWEEP_APPS=bench_smoke
+
+The firmware reads the low word of CLINT ``mtime`` immediately before and
+after the loop. Each tick spans two SoC cycles, including on SERV and
+PicoRV32, which lack ``mcycle``. The cycle count includes timer access
+overhead and excludes UART printing and result checks.
+
+See :ref:`bench-smoke-csv` for the CSV output and FPGA commands.
 
 The ``dma_smoke`` app checks that an out-of-RAM source sets the iDMA error
 flag and leaves the destination untouched. It clears the error and verifies
@@ -353,8 +362,8 @@ Multiple apps get a default budget of 8 million simulation cycles each.
 Set ``SIM_TIMEOUT_CYCLES`` to override it.
 
 Multiple apps require ``UART_DEV`` on both load paths. Acceptance checks the
-common banner, an app-specific marker from ``cfg/validation/uart_banners.yaml``
-and the final success line. The first failure stops the sweep. UART, OpenOCD
+banner, app-specific markers and final success line from
+``cfg/validation/uart_banners.yaml``. The first failure stops the sweep. UART, OpenOCD
 and GDB step logs under ``logs/fpga_acceptance/`` include the app name during
 a sweep. Single-app runs keep the original filenames.
 
@@ -365,6 +374,56 @@ use the helper directly. Its ``--app`` option also accepts comma-separated names
 
    bin/fpga_debug_acceptance.sh --board arty_a7_100t --cores ibex --uart "$UART_DEV" \
      --app hello_world,dma_smoke,plic_smoke --skip-sim --skip-bit
+
+.. _bench-smoke-csv:
+
+Collect benchmark results
+-------------------------
+
+Select ``bench_smoke`` alone or alongside other bare-metal apps. The
+benchmark defaults to eight million simulation cycles and requires UART
+capture on either FPGA load path. A single simulation writes its log and
+CSV beside the JUnit file under ``build/sim/results/``. A successful
+``sim-sweep`` also writes ``build/sim/sweep/bench_smoke.csv`` after all
+workers finish. Only selected, unskipped benchmark runs contribute rows.
+
+.. code:: bash
+
+   make sim-sweep BOARD=axku5 SIM_SWEEP_APPS=bench_smoke SIM_SWEEP_JOBS=4
+   make fpga-accept BOARD=arty_a7_100t FPGA_ACCEPT_CORES="ibex serv" \
+     FPGA_ACCEPT_APPS="hello_world bench_smoke" UART_DEV="$UART_DEV"
+
+FPGA acceptance writes ``logs/fpga_acceptance/bench_smoke_<board>.csv``
+with separate ``sim`` and ``fpga`` rows for each core. The helper's
+``--skip-sim`` and ``--skip-run`` omit the corresponding measurements.
+For example, reuse matching bitstreams and collect hardware results only.
+
+.. code:: bash
+
+   bin/fpga_debug_acceptance.sh --board arty_a7_100t --uart "$UART_DEV" \
+     --app bench_smoke --skip-bit --skip-sim
+
+Each row includes the clock, iteration and cycle counts, checksum values,
+source log, cycles per iteration, elapsed milliseconds and iterations per
+second (``iters * clock_hz / cycles``). The calculation uses the board clock
+(normally 25 MHz). The testbench itself uses a 20 ns clock period.
+``bin_bytes`` counts the target's loadable image, including alignment padding
+and excluding the stack and BSS. Simulation and FPGA builds can differ in
+code placement and cycle count even for the same source.
+
+When a matching bitstream manifest and routed utilization report are
+available, the collector includes the :doc:`whole-SoC LUT count <fpga_metrics>`
+and iterations per second per 1,000 LUTs. These cells stay empty for absent,
+stale or backfilled builds.
+
+To regenerate a simulation CSV from existing sweep logs, reuse the same
+board and core selection. The collector checks the firmware build's target,
+core and board and rejects a binary newer than its log. Save the CSV before
+rebuilding the same core for a different board.
+
+.. code:: bash
+
+   make sim-bench-csv BOARD=axku5 SIM_BENCH_CSV=build/sim/baseline.csv
 
 Expected hello_world UART output
 --------------------------------

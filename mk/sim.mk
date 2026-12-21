@@ -3,7 +3,7 @@
 # Simulation: the cocotb/Verilator smoke, software sims, benches, and axi-smoke.
 # Included by the root Makefile; see it for the shared settings.
 
-SIM_TIMEOUT_CYCLES ?= 1000000
+SIM_TIMEOUT_CYCLES ?= $(if $(filter bench_smoke,$(SW_APP)),8000000,1000000)
 MEM_BW_TIMEOUT_CYCLES ?= 4000000
 # Software built with TARGET=sim programs the UART at SOC_CLK_HZ/32, which
 # uart_init rounds to divisor 2: the fastest the vendored UART runs, because its
@@ -36,7 +36,7 @@ SIM_ASSERTS    ?= 1
 TB             ?=
 SV_TB_XILINX_SRAM ?= 0
 # sim-sweep: which cores and apps it runs, the per-run budget (the slowest run,
-# bench_smoke on SERV, needs ~7.0M cycles), where the per-run logs go, the
+# bench_smoke on SERV, needs ~7.3M cycles), where the per-run logs go, the
 # core/app pairs it skips, and how many cores it runs at once. mem_bw_smoke
 # reads the mcycle CSR, which SERV and PicoRV32 lack.
 SIM_SWEEP_CORES          ?= $(AXI_SMOKE_CORES)
@@ -45,6 +45,11 @@ SIM_SWEEP_TIMEOUT_CYCLES ?= 8000000
 SIM_SWEEP_LOG_DIR        ?= $(CURDIR)/build/sim/sweep
 SIM_SWEEP_SKIP           ?= serv/mem_bw_smoke picorv32/mem_bw_smoke
 SIM_SWEEP_JOBS           ?= 1
+# Never glob the log directory. A skipped core can have logs from an older sweep.
+SIM_BENCH_SKIP = $(patsubst %/bench_smoke,%,$(filter %/bench_smoke,$(SIM_SWEEP_SKIP)))
+SIM_BENCH_CORES = $(filter-out $(SIM_BENCH_SKIP),$(SIM_SWEEP_CORES))
+SIM_BENCH_LOG ?= $(SIM_RESULTS_DIR)/$(SIM_FUSESOC_TARGET)-$(CORE)-bench_smoke
+SIM_BENCH_CSV ?= $(SIM_SWEEP_LOG_DIR)/bench_smoke.csv
 
 # Edalize builds the verilated model with a plain `make -f Vtop.mk`, i.e. serial.
 # Measured: a full axi-smoke took the same 148s per core on 4 CPUs as on 16,
@@ -91,12 +96,19 @@ sim-run-sw: deps-core sw-build ## build TARGET=sim SW_APP and run cocotb softwar
 	fi; \
 	results="$(SIM_RESULTS_DIR)/$(SIM_FUSESOC_TARGET)-$(CORE)-$(SW_APP).xml"; \
 	mkdir -p "$(SIM_RESULTS_DIR)"; rm -f "$$results"; \
+	set -o pipefail; \
+	if [ "$(SW_APP)" = bench_smoke ]; then rm -f "$(SIM_BENCH_LOG).csv"; fi; \
 	PATH="$(CURDIR)/.venv/bin:$$PATH" VIRTUAL_ENV="$(CURDIR)/.venv" \
 		COREJACK_TIMEOUT_CYCLES='$(SIM_TIMEOUT_CYCLES)' \
 		CCACHE_DISABLE=1 \
 		COCOTB_RESULTS_FILE="$$results" \
-		fusesoc --cores-root . run --target "$(SIM_FUSESOC_TARGET)" --tool verilator --work-root "$(SIM_FUSESOC_WORK_ROOT)" $(FUSESOC_FLAG_ARGS) $(SIM_TRACE_FUSESOC_FLAGS) $(SIM_ASSERT_FUSESOC_FLAGS) corejack:corejack:platform $(SIM_MAKE_OPTIONS) --run_options="$$run_options" && \
+		fusesoc --cores-root . run --target "$(SIM_FUSESOC_TARGET)" --tool verilator --work-root "$(SIM_FUSESOC_WORK_ROOT)" $(FUSESOC_FLAG_ARGS) $(SIM_TRACE_FUSESOC_FLAGS) $(SIM_ASSERT_FUSESOC_FLAGS) corejack:corejack:platform $(SIM_MAKE_OPTIONS) --run_options="$$run_options" \
+		$(if $(filter bench_smoke,$(SW_APP)),2>&1 | tee "$(SIM_BENCH_LOG).log") && \
 	$(call sim_check_results,$$results)
+ifeq ($(SW_APP),bench_smoke)
+	@$(PY) bin/bench_metrics.py --board "$(BOARD)" --out "$(SIM_BENCH_LOG).csv" \
+		--sim "$(CORE)" "$(SIM_BENCH_LOG).log"
+endif
 ## tests must use sim_ctrl_pass()/sim_ctrl_fail() and print via UART
 ## set SIM_WAVES=1 SIM_WAVE_FORMAT=fst|vcd to dump optional waveforms
 ## set SIM_ASSERTS=0 to disable the common_cells IP assertions
@@ -286,6 +298,9 @@ axi-smoke: axi-addr-map-check axi-adapter-sim uart-loader-sim plic-sim mem-ss-be
 # run bender checkout at the same time. xargs fails only if a sim-sweep-core
 # stops early; failed runs are listed in failed.txt.
 sim-sweep: ## run every SW app on every core in SIM_SWEEP_CORES, logs in build/sim/sweep
+ifneq ($(filter bench_smoke,$(SIM_SWEEP_APPS)),)
+	@rm -f "$(SIM_BENCH_CSV)"
+endif
 	@if ! [ "$(SIM_SWEEP_JOBS)" -ge 1 ] 2>/dev/null; then \
 		echo "Error: SIM_SWEEP_JOBS='$(SIM_SWEEP_JOBS)' must be a whole number, 1 or more"; \
 		exit 1; \
@@ -312,7 +327,15 @@ sim-sweep: ## run every SW app on every core in SIM_SWEEP_CORES, logs in build/s
 		exit 1; \
 	fi; \
 	echo "sim-sweep: all runs passed (logs in $(SIM_SWEEP_LOG_DIR))"
+ifneq ($(and $(filter bench_smoke,$(SIM_SWEEP_APPS)),$(SIM_BENCH_CORES)),)
+	@$(MAKE) --no-print-directory sim-bench-csv
+endif
 ## set SIM_SWEEP_JOBS=<n> to run n cores at once
+
+.PHONY: sim-bench-csv
+sim-bench-csv: ## collect bench_smoke from existing sweep logs and matching firmware
+	@$(PY) bin/bench_metrics.py --board "$(BOARD)" --out "$(SIM_BENCH_CSV)" \
+		$(foreach c,$(SIM_BENCH_CORES),--sim "$(c)" "$(SIM_SWEEP_LOG_DIR)/$(c)-bench_smoke.log")
 
 # One core's part of sim-sweep: runs CORE's apps in order, prints a line per
 # run, and adds each failed pair to failed.txt.

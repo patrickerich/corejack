@@ -20,7 +20,7 @@ Options:
                        Multiple apps share a build and require --uart for hardware runs
   --zephyr-app <name>  Zephyr app build label (default: corejack_hello)
   --gdb-timeout <sec>  Timeout used by make fpga-run-sw (default: 10)
-  --uart <device>      UART capture device, required for loader cores and multi-app runs
+  --uart <device>      Required for loader cores, bench_smoke and multi-app hardware runs
   --uart-timeout <sec> UART capture timeout (default: 15)
   --skip-sim           Skip sim-run-sw
   --skip-bit           Skip fpga-bit. Programming still requires a matching
@@ -145,6 +145,8 @@ if (( ${#apps[@]} == 0 )); then
 fi
 log_dir="$repo_root/logs/fpga_acceptance"
 mkdir -p "$log_dir"
+bench_csv="$log_dir/bench_smoke_${board}.csv"
+bench_logs=()
 
 if [ -z "$cores" ]; then
   compatible_cores="$("${PYTHON:-python3.13}" bin/validate_target.py --board "$board" --compatible-cores)"
@@ -185,7 +187,7 @@ uart_banner_lines() {
   local variant="$2"
   shift 2
 
-  if (( ${#apps[@]} > 1 )); then
+  if (( ${#apps[@]} > 1 )) || [[ $firmware == baremetal && $app == bench_smoke ]]; then
     set -- --uart-app "$app" "$@"
   fi
 
@@ -683,6 +685,12 @@ run_application() {
     fi
   fi
 
+  if [[ $firmware == baremetal && $app == bench_smoke && $skip_run == 0 ]]; then
+    # Validate the measurements before announcing PASS or programming the next core.
+    "${PYTHON:-python3.13}" bin/bench_metrics.py --board "$board" \
+      --fpga "$core" "$uart_log" --out "$log_dir/fpga_${board}_${core}_bench_smoke.csv"
+    bench_logs+=(--fpga "$core" "$uart_log")
+  fi
   record_summary "$core" "PASS"
   echo "==> PASS: CORE=$core BOARD=$board APP=$app"
 }
@@ -713,6 +721,17 @@ elif [[ $firmware == zephyr ]]; then
   apps=("$zephyr_app")
 fi
 
+if [[ $firmware == baremetal && " ${apps[*]} " == *" bench_smoke "* ]]; then
+  if [[ $skip_run == 0 && -z $uart_dev ]]; then
+    echo "Error: bench_smoke requires --uart to collect measurements" >&2
+    exit 2
+  fi
+  sim_timeout="${SIM_TIMEOUT_CYCLES:-8000000}"
+  if [[ $skip_sim == 0 || $skip_run == 0 ]]; then
+    rm -f "$bench_csv"
+  fi
+fi
+
 for core in "${core_list[@]}"; do
   debug_supported=0
   uart_loader=0
@@ -729,7 +748,12 @@ for core in "${core_list[@]}"; do
   if [[ $skip_sim == 0 && $firmware == baremetal ]]; then
     for app in "${apps[@]}"; do
       echo "==> Simulation: CORE=$core BOARD=$board APP=$app"
-      make sim-run-sw CORE="$core" BOARD="$board" SW_APP="$app" SIM_TIMEOUT_CYCLES="$sim_timeout"
+      sim_log="$log_dir/sim_${board}_${core}_bench_smoke"
+      make sim-run-sw CORE="$core" BOARD="$board" SW_APP="$app" \
+        SIM_TIMEOUT_CYCLES="$sim_timeout" SIM_BENCH_LOG="$sim_log"
+      if [[ $app == bench_smoke ]]; then
+        bench_logs+=(--sim "$core" "$sim_log.log")
+      fi
     done
   fi
 
@@ -744,5 +768,8 @@ for core in "${core_list[@]}"; do
   done
 done
 
+if (( ${#bench_logs[@]} )); then
+  "${PYTHON:-python3.13}" bin/bench_metrics.py --board "$board" --out "$bench_csv" "${bench_logs[@]}"
+fi
 print_summary
 echo "FPGA acceptance completed."

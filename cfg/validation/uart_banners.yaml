@@ -1,7 +1,7 @@
 # Expected smoke-test UART output — single source of truth.
 #
 # These strings mirror what the firmware actually prints:
-#   sw/c/{hello_world,dma_smoke,plic_smoke}/main.c   (baremetal)
+#   sw/c/{hello_world,dma_smoke,plic_smoke,bench_smoke}/main.c   (baremetal)
 #   sw/zephyr/src/main.c      (zephyr)
 # Keep this file and those sources in step; nothing else may hardcode the text.
 #
@@ -21,6 +21,13 @@
 # sim variant and "fpga" otherwise.
 
 baremetal:
+  # Standalone apps print their own banner and final success line.
+  standalone:
+    bench_smoke:
+      - "bench_smoke start"
+      - "state: 0xf5efd121"
+      - "accum: 0x24ff9bbd"
+      - "bench_smoke pass"
   banner:
     - "=== CoreJack SoC Demo ==="
     - "Target: {target}"
