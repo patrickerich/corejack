@@ -214,9 +214,11 @@ load-bearing:
 |                                                | between runs                                   |
 +------------------------------------------------+------------------------------------------------+
 
-The published tarball still needs ``libmpc.so.3`` and ``libmpfr.so.6`` on the
-machine that runs it. Both arrive with any C compiler, so runner images have
-them, but CI installs them explicitly rather than relying on that.
+The published tarball needs ``libmpc.so.3`` and ``libmpfr.so.6`` on the
+machine that runs it. CI checks for ``libmpc3`` and ``libmpfr6`` before
+contacting any package repositories. If either is missing,
+:repofile:`.github/scripts/install-toolchain-libs.sh` installs the missing
+packages using only the Ubuntu sources configured in ``ubuntu.sources``.
 
 To bump the base image deliberately:
 
