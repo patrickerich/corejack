@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import sys
 from pathlib import Path
@@ -396,6 +397,14 @@ def validate(
 
     if quiet:
         return
+
+    if work_root := os.environ.get("FPGA_WORK_ROOT"):
+        # A Makefile assignment would overwrite the environment and hide the
+        # override from fpga-metrics. Leave Make's existing variable in place.
+        if make:
+            del config["FPGA_WORK_ROOT"]
+        else:
+            config["FPGA_WORK_ROOT"] = str(Path(work_root).resolve())
 
     if make:
         for key, value in config.items():

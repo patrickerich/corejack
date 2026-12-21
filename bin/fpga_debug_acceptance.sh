@@ -213,28 +213,11 @@ fpga_work_root() {
   local core="$1"
 
   if [ -n "${FPGA_WORK_ROOT:-}" ]; then
-    printf '%s\n' "$FPGA_WORK_ROOT"
+    # The manifest writer stores the absolute bitstream path.
+    realpath -m -- "$FPGA_WORK_ROOT"
   else
     target_config_value "$core" FPGA_WORK_ROOT
   fi
-}
-
-fpga_bitstream_path() {
-  local core="$1"
-  local work_root
-
-  work_root="$(fpga_work_root "$core")"
-  # FuseSoC names the bitstream after corejack.core's VLNV version.
-  printf '%s/corejack_corejack_platform_%s.bit\n' "$work_root" \
-    "$(sed -nE 's/^name: corejack:corejack:platform:([0-9.]+)$/\1/p' corejack.core)"
-}
-
-fpga_manifest_path() {
-  local core="$1"
-  local work_root
-
-  work_root="$(fpga_work_root "$core")"
-  printf '%s/.corejack_bitstream_manifest\n' "$work_root"
 }
 
 # Echo the key timing numbers into the acceptance log. The SoC clock's
@@ -244,13 +227,12 @@ fpga_manifest_path() {
 # fpga-bit; absent for a --skip-bit run against an older build.
 report_timing_key() {
   local core="$1"
-  local key_file
+  local key_file="${FPGA_REPORT_DIR:-$work_root/reports}/timing_key.txt"
   local core_wns=""
   local core_period=""
   local design_wns=""
   local met=""
 
-  key_file="$(fpga_work_root "$core")/reports/timing_key.txt"
   if [ ! -f "$key_file" ]; then
     echo "==> TIMING CORE=$core BOARD=$board : no timing_key.txt (pre-dates this report, or --skip-bit)"
     return 0
@@ -289,12 +271,8 @@ design_input_hash() {
 write_fpga_manifest() {
   local core="$1"
   local uart_loader="$2"
-  local manifest
-  local bitstream
   local core_type
 
-  manifest="$(fpga_manifest_path "$core")"
-  bitstream="$(fpga_bitstream_path "$core")"
   core_type="$(target_config_value "$core" CORE_TYPE)"
 
   if [ ! -f "$bitstream" ]; then
@@ -314,8 +292,6 @@ write_fpga_manifest() {
 check_fpga_manifest() {
   local core="$1"
   local expected_uart_loader="$2"
-  local manifest
-  local bitstream
   local expected_core_type
   local manifest_core=""
   local manifest_board=""
@@ -327,8 +303,6 @@ check_fpga_manifest() {
   local actual_bitstream_sha256=""
   local current_design_hash=""
 
-  manifest="$(fpga_manifest_path "$core")"
-  bitstream="$(fpga_bitstream_path "$core")"
   expected_core_type="$(target_config_value "$core" CORE_TYPE)"
 
   if [ ! -f "$manifest" ]; then
@@ -458,15 +432,11 @@ check_uart_capture() {
 record_summary() {
   local core="$1"
   local result="$2"
-  local bitstream
-  local work_root
+  local bitstream_path="$bitstream"
   local uart_path="-"
 
-  work_root="$(fpga_work_root "$core")"
   if [ "$skip_bit" -eq 1 ] && [ "$skip_pgm" -eq 1 ]; then
-    bitstream="-"
-  else
-    bitstream="$(fpga_bitstream_path "$core")"
+    bitstream_path="-"
   fi
   if [ -n "${uart_log:-}" ]; then
     uart_path="$uart_log"
@@ -476,7 +446,7 @@ record_summary() {
   summary_firmware+=("$firmware")
   summary_apps+=("$app")
   summary_work_roots+=("$work_root")
-  summary_bitstreams+=("$bitstream")
+  summary_bitstreams+=("$bitstream_path")
   summary_uart_logs+=("$uart_path")
   summary_results+=("$result")
 }
@@ -649,7 +619,7 @@ run_application() {
   # Reset peripherals and put the UART loader back in command mode for each image.
   if [ "$skip_pgm" -eq 0 ]; then
     check_fpga_manifest "$core" "$uart_loader"
-    make fpga-pgm CORE="$core" BOARD="$board"
+    make fpga-pgm CORE="$core" BOARD="$board" FPGA_WORK_ROOT="$work_root"
   fi
 
   if [ "$debug_supported" -eq 1 ] && { [ "$skip_run" -eq 0 ] || [ "$skip_step" -eq 0 ]; }; then
@@ -739,6 +709,8 @@ for app in "${apps[@]}"; do
   fi
 done
 
+# FuseSoC names the bitstream after corejack.core's VLNV version.
+version="$(sed -nE 's/^name: corejack:corejack:platform:([0-9.]+)$/\1/p' corejack.core)"
 for core in "${core_list[@]}"; do
   debug_supported=0
   uart_loader=0
@@ -751,6 +723,11 @@ for core in "${core_list[@]}"; do
   echo "==> FPGA acceptance: CORE=$core BOARD=$board FIRMWARE=$firmware" \
     "DEBUG=$debug_supported UART_LOADER=$uart_loader"
   make validate-target CORE="$core" BOARD="$board"
+
+  # Resolve once per core so Make programs the exact build checked below.
+  work_root="$(fpga_work_root "$core")"
+  bitstream="$work_root/corejack_corejack_platform_$version.bit"
+  manifest="$work_root/.corejack_bitstream_manifest"
 
   if [[ $skip_sim == 0 && $firmware == baremetal ]]; then
     for app in "${apps[@]}"; do
@@ -772,7 +749,8 @@ for core in "${core_list[@]}"; do
   fi
 
   if [ "$skip_bit" -eq 0 ]; then
-    make fpga-bit CORE="$core" BOARD="$board" UART_LOADER="$uart_loader"
+    make fpga-bit CORE="$core" BOARD="$board" UART_LOADER="$uart_loader" \
+      FPGA_WORK_ROOT="$work_root"
     write_fpga_manifest "$core" "$uart_loader"
     report_timing_key "$core"
   fi
