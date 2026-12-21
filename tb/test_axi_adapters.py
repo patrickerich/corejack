@@ -1,5 +1,6 @@
 import cocotb
 from cocotb.clock import Clock
+from cocotb.handle import HierarchyObject
 from cocotb.triggers import RisingEdge
 
 
@@ -23,6 +24,9 @@ async def reset_dut(dut):
     dut.apb_pready_i.value = 0
     dut.apb_prdata_i.value = 0
     dut.apb_pslverr_i.value = 0
+    dut.dma_pready_i.value = 0
+    dut.dma_prdata_i.value = 0
+    dut.dma_pslverr_i.value = 0
     dut.dm_rdata_i.value = 0
     dut.rst_ni.value = 0
     for _ in range(5):
@@ -469,6 +473,71 @@ async def _issue_both_same_cycle(dut, *, addr0, wdata0, addr1):
         if got0 and got1:
             return
     raise AssertionError("OBI requests were not both granted")
+
+
+@cocotb.test()
+async def shared_apb_wait_states_and_responses(dut: HierarchyObject) -> None:
+    """Stall a DMA write while the other initiator reads the same offset on UART."""
+    cocotb.start_soon(Clock(dut.clk_i, 10, unit="ns").start())
+    await reset_dut(dut)
+    dut.apb_pready_i.value = 1
+    dut.apb_prdata_i.value = 0x13579BDF
+    dut.dma_pslverr_i.value = 1
+    await issue_obi(dut, we=True, addr=0x0100_0004, wdata=0xA5A55A5A, be=0xA)
+    for _ in range(40):
+        await RisingEdge(dut.clk_i)
+        if dut.dma_psel_o.value:
+            assert not dut.dma_penable_o.value and not dut.apb_psel_o.value
+            break
+    else:
+        raise AssertionError("DMA setup did not arrive")
+
+    await issue_obi1(dut, we=False, addr=0x1000_0004)
+    for _ in range(8):
+        await RisingEdge(dut.clk_i)
+        assert dut.dma_psel_o.value and dut.dma_penable_o.value
+        assert dut.dma_pwrite_o.value and int(dut.dma_paddr_o.value) == 4
+        assert int(dut.dma_pwdata_o.value) == 0xA5A55A5A
+        assert int(dut.dma_pstrb_o.value) == 0xA
+        assert not dut.apb_psel_o.value and not dut.apb_penable_o.value
+        assert not dut.obi_rvalid_o.value and not dut.obi1_rvalid_o.value
+
+    dut.dma_pready_i.value = 1
+    write = cocotb.start_soon(wait_obi_rsp(dut))
+    read = cocotb.start_soon(wait_obi1_rsp(dut))
+    await wait_apb_access(dut, pwrite=False, paddr=4)
+    assert not dut.dma_psel_o.value and not dut.dma_penable_o.value
+    assert await write == (0, 1)
+    assert await read == (0x13579BDF, 0)
+
+
+@cocotb.test()
+async def shared_apb_read_width_and_windows(dut: HierarchyObject) -> None:
+    """Only the DMA window protects NEXT_ID_0 and its nine-bit aliases."""
+    cocotb.start_soon(Clock(dut.clk_i, 10, unit="ns").start())
+    await reset_dut(dut)
+    dut.apb_pready_i.value = 1
+    dut.apb_prdata_i.value = 0x5A
+    dut.dma_pready_i.value = 1
+    dut.dma_prdata_i.value = 0x1234
+    for offset in (0x44, 0x244, 0xE44):
+        await issue_obi(dut, we=False, addr=0x1000_0000 + offset, be=1)
+        await wait_apb_access(dut, pwrite=False, paddr=offset)
+        assert not dut.dma_psel_o.value
+        assert await wait_obi_rsp(dut) == (0x5A, 0)
+        await issue_obi(dut, we=False, addr=0x0100_0000 + offset)
+        assert await wait_obi_rsp(dut) == (0x1234, 0)
+
+    for addr in (0x0100_0044, 0x0100_0244, 0x0100_0E44, 0x0100_1000, 0x1000_1000):
+        await issue_obi(dut, we=False, addr=addr, be=1)
+        for _ in range(40):
+            await RisingEdge(dut.clk_i)
+            assert not dut.dma_psel_o.value and not dut.apb_psel_o.value
+            if dut.obi_rvalid_o.value:
+                assert dut.obi_err_o.value
+                break
+        else:
+            raise AssertionError(f"Missing error response at {addr:#x}")
 
 
 @cocotb.test()

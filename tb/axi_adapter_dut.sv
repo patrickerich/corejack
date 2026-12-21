@@ -49,6 +49,16 @@ module axi_adapter_dut
   input  logic [31:0] apb_prdata_i,
   input  logic        apb_pslverr_i,
 
+  output logic        dma_psel_o,
+  output logic        dma_penable_o,
+  output logic        dma_pwrite_o,
+  output logic [31:0] dma_paddr_o,
+  output logic [31:0] dma_pwdata_o,
+  output logic [3:0]  dma_pstrb_o,
+  input  logic        dma_pready_i,
+  input  logic [31:0] dma_prdata_i,
+  input  logic        dma_pslverr_i,
+
   output logic        dm_req_o,
   output logic        dm_we_o,
   output logic [63:0] dm_addr_o,
@@ -60,6 +70,8 @@ module axi_adapter_dut
   localparam logic [31:0] RamSize       = 32'h0010_0000;
   localparam logic [31:0] UartBaseAddr  = 32'h1000_0000;
   localparam logic [31:0] UartSize      = 32'h0000_1000;
+  localparam logic [31:0] DmaBaseAddr   = 32'h0100_0000;
+  localparam logic [31:0] DmaSize       = 32'h0000_1000;
   localparam logic [31:0] DebugBaseAddr = 32'h0000_0000;
   localparam logic [31:0] DebugSize     = 32'h0000_1000;
 
@@ -68,14 +80,17 @@ module axi_adapter_dut
   // (NoSlvPorts=3 -> +$clog2(3) ID bits -> the soc_axi_mst_* types).
   localparam int unsigned NumSlv = 3;
   localparam int unsigned NumMst = 3;
+  localparam int unsigned NumRules = 4;
 
   soc_axi_req_t  [NumSlv-1:0]  axi_slv_req;
   soc_axi_resp_t [NumSlv-1:0]  axi_slv_rsp;
   soc_axi_mst_req_t  [NumMst-1:0]  target_axi_req;
   soc_axi_mst_resp_t [NumMst-1:0]  target_axi_rsp;
-  soc_bus_pkg::xbar_rule_t [NumMst-1:0] addr_map;
+  soc_bus_pkg::xbar_rule_t [NumRules-1:0] addr_map;
   soc_apb_req_t        apb_req;
   soc_apb_resp_t       apb_rsp;
+  soc_apb_req_t        dma_req;
+  soc_apb_resp_t       dma_rsp;
 
   localparam axi_pkg::xbar_cfg_t DutXbarCfg = '{
     NoSlvPorts:         NumSlv,
@@ -90,7 +105,7 @@ module axi_adapter_dut
     UniqueIds:          1'b0,
     AxiAddrWidth:       soc_bus_pkg::AxiAddrWidth,
     AxiDataWidth:       soc_bus_pkg::AxiDataWidth,
-    NoAddrRules:        NumMst
+    NoAddrRules:        NumRules
   };
 
   // Slave port 2 is unused in this harness.
@@ -130,6 +145,8 @@ module axi_adapter_dut
               end_addr:   axi_addr_t'(RamBaseAddr) + axi_addr_t'(RamSize)},
     '{idx: 1, start_addr: axi_addr_t'(UartBaseAddr),
               end_addr:   axi_addr_t'(UartBaseAddr) + axi_addr_t'(UartSize)},
+    '{idx: 1, start_addr: axi_addr_t'(DmaBaseAddr),
+              end_addr:   axi_addr_t'(DmaBaseAddr) + axi_addr_t'(DmaSize)},
     '{idx: 2, start_addr: axi_addr_t'(DebugBaseAddr),
               end_addr:   axi_addr_t'(DebugBaseAddr) + axi_addr_t'(DebugSize)}
   };
@@ -146,6 +163,18 @@ module axi_adapter_dut
   assign apb_paddr_o   = apb_req.paddr;
   assign apb_pwdata_o  = apb_req.pwdata;
   assign apb_pstrb_o   = apb_req.pstrb;
+
+  assign dma_rsp = '{
+    pready:  dma_pready_i,
+    prdata:  dma_prdata_i,
+    pslverr: dma_pslverr_i
+  };
+  assign dma_psel_o    = dma_req.psel;
+  assign dma_penable_o = dma_req.penable;
+  assign dma_pwrite_o  = dma_req.pwrite;
+  assign dma_paddr_o   = dma_req.paddr;
+  assign dma_pwdata_o  = dma_req.pwdata;
+  assign dma_pstrb_o   = dma_req.pstrb;
 
   soc_obi_to_axi i_obi_to_axi (
     .clk_i,
@@ -266,21 +295,26 @@ module axi_adapter_dut
   assign mem_rready_o = mem_rd_rready | mem_wr_rready;
 
   soc_axi_to_apb #(
-    .BaseAddr      (UartBaseAddr),
-    .axi_req_t     (soc_axi_mst_req_t),
-    .axi_resp_t    (soc_axi_mst_resp_t),
-    .axi_aw_chan_t (soc_axi_mst_aw_chan_t),
-    .axi_w_chan_t  (soc_axi_mst_w_chan_t),
-    .axi_ar_chan_t (soc_axi_mst_ar_chan_t),
-    .axi_b_chan_t  (soc_axi_mst_b_chan_t),
-    .axi_r_chan_t  (soc_axi_mst_r_chan_t)
+    .NumPeripherals (2),
+    .BaseAddr       ({DmaBaseAddr, UartBaseAddr}),
+    .WindowSize     ({DmaSize, UartSize}),
+    .WordReadPort   (1),
+    .WordReadOffset (32'h44),
+    .WordReadMask   (32'h1ff),
+    .axi_req_t      (soc_axi_mst_req_t),
+    .axi_resp_t     (soc_axi_mst_resp_t),
+    .axi_aw_chan_t  (soc_axi_mst_aw_chan_t),
+    .axi_w_chan_t   (soc_axi_mst_w_chan_t),
+    .axi_ar_chan_t  (soc_axi_mst_ar_chan_t),
+    .axi_b_chan_t   (soc_axi_mst_b_chan_t),
+    .axi_r_chan_t   (soc_axi_mst_r_chan_t)
   ) i_axi_to_apb (
     .clk_i,
     .rst_ni,
     .s_axi_req_i (target_axi_req[1]),
     .s_axi_rsp_o (target_axi_rsp[1]),
-    .m_apb_req_o (apb_req),
-    .m_apb_rsp_i (apb_rsp)
+    .m_apb_req_o ({dma_req, apb_req}),
+    .m_apb_rsp_i ({dma_rsp, apb_rsp})
   );
 
   soc_axi_to_dm #(

@@ -179,9 +179,9 @@ Platform Architecture Direction
    round-robin arbitration); a **system bus** (PULP ``axi_xbar`` - per-target
    arbitration, multiple outstanding requests; **this is now in place**,
    having replaced the ``soc_axi_arbiter`` + ``soc_axi_demux`` pair); and a
-   **peripheral subsystem** (a single APB peripheral bus behind one ``soc_axi_to_apb``
-   bridge, carrying UART today and CLINT-wrap / DM-regs-wrap / accel CSR /
-   future SPI/I2C/GPIO/timers in the end state). Memory-heavy initiators
+   **peripheral subsystem** (one ``soc_axi_to_apb`` bridge shared by UART and
+   the iDMA registers today, with CLINT, debug registers, additional accelerator
+   registers, SPI, I2C, GPIO and timers planned). Memory-heavy initiators
    (the RV32 CPU instruction and data paths via their native ``soc_mem_ss``
    ports, CVA6 and the iDMA via dedicated 64-bit ports, plus future
    accelerators and caches) get **two ports**: a system AXI master for
@@ -307,10 +307,8 @@ in the *Multi-Initiator Architecture (planned)* tab of
 the layers of the interconnect itself.)
 
 -  **Single-port (xbar-only)**: the initiator has one AXI master port
-   that lands on ``axi_xbar`` (the system bus). Through the xbar's target
-   ports (``soc_axi_to_mem`` for RAM and the APB/DM/register bridges for
-   the peripherals today; one ``soc_axi_to_apb`` into the APB peripheral
-   subsystem in the end state) it reaches the **entire** memory map -
+   that lands on ``axi_xbar`` (the system bus). Through the xbar's RAM,
+   shared APB, debug and register bridges it reaches the **entire** memory map -
    RAM, UART, CLINT, PLIC, debug-module registers, accelerator CSR
    windows, and any future peripheral on the APB subsystem. Debug SBA is
    the current example. Future debug/trace controllers, security blocks,

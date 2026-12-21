@@ -135,7 +135,9 @@ module soc_top #(
     // (see i_dma_axi_to_mem); only its CSR leg uses the fabric (APB). CVA6's
     // RAM traffic likewise bypasses the xbar (see i_cva6_axi_to_mem).
     localparam int unsigned CoreAxiPorts = 3;
-    localparam int unsigned FabricAxiPorts = 6;
+    // UART and iDMA keep separate address windows on a shared APB target.
+    localparam int unsigned FabricAxiPorts = 5;
+    localparam int unsigned FabricAddrRules = 6;
     // System crossbar configuration. Replaces the former single-outstanding
     // soc_axi_arbiter + soc_axi_demux pair: per-target arbitration with up to
     // MaxTrans outstanding so independent initiators no longer serialize. Cores
@@ -158,7 +160,7 @@ module soc_top #(
       UniqueIds:          1'b0,
       AxiAddrWidth:       soc_bus_pkg::AxiAddrWidth,
       AxiDataWidth:       soc_bus_pkg::AxiDataWidth,
-      NoAddrRules:        FabricAxiPorts
+      NoAddrRules:        FabricAddrRules
     };
     localparam int unsigned MemDataWidth = 64;
     localparam int unsigned MemBytesPerWord = MemDataWidth / 8;
@@ -286,7 +288,7 @@ module soc_top #(
     // the initiator index to the AXI ID); the target adapters are typed to match.
     soc_axi_mst_req_t [FabricAxiPorts-1:0]        target_axi_req;
     soc_axi_mst_resp_t [FabricAxiPorts-1:0]       target_axi_rsp;
-    xbar_rule_t [FabricAxiPorts-1:0]              fabric_addr_map;
+    xbar_rule_t [FabricAddrRules-1:0]             fabric_addr_map;
 
     soc_apb_req_t  uart_apb_req;
     soc_apb_resp_t uart_apb_rsp;
@@ -361,9 +363,9 @@ module soc_top #(
                 end_addr:   {16'h0, DebugBaseAddr} + {16'h0, DebugSize}},
       '{idx: 3, start_addr: {16'h0, ClintBaseAddr},
                 end_addr:   {16'h0, ClintBaseAddr} + {16'h0, ClintSize}},
-      '{idx: 4, start_addr: {16'h0, DmaBaseAddr},
+      '{idx: 1, start_addr: {16'h0, DmaBaseAddr},
                 end_addr:   {16'h0, DmaBaseAddr} + {16'h0, DmaSize}},
-      '{idx: 5, start_addr: {16'h0, PlicBaseAddr},
+      '{idx: 4, start_addr: {16'h0, PlicBaseAddr},
                 end_addr:   {16'h0, PlicBaseAddr} + {16'h0, PlicSize}}
     };
 
@@ -1223,22 +1225,29 @@ module soc_top #(
       assign mem_axi_rready[2]  = 1'b1;
     end
 
+    // APB port 0 is UART. Only port 1 (iDMA) launches a copy on a read
+    // of NEXT_ID_0. The frontend decodes nine bits within the DMA window.
     soc_axi_to_apb #(
-      .BaseAddr      (UartBaseAddr),
-      .axi_req_t     (soc_axi_mst_req_t),
-      .axi_resp_t    (soc_axi_mst_resp_t),
-      .axi_aw_chan_t (soc_axi_mst_aw_chan_t),
-      .axi_w_chan_t  (soc_axi_mst_w_chan_t),
-      .axi_ar_chan_t (soc_axi_mst_ar_chan_t),
-      .axi_b_chan_t  (soc_axi_mst_b_chan_t),
-      .axi_r_chan_t  (soc_axi_mst_r_chan_t)
-    ) i_axi_to_uart_apb (
+      .NumPeripherals (2),
+      .BaseAddr       ({DmaBaseAddr, UartBaseAddr}),
+      .WindowSize     ({DmaSize, UartSize}),
+      .WordReadPort   (1),
+      .WordReadOffset (32'h44),
+      .WordReadMask   (32'h1ff),
+      .axi_req_t      (soc_axi_mst_req_t),
+      .axi_resp_t     (soc_axi_mst_resp_t),
+      .axi_aw_chan_t  (soc_axi_mst_aw_chan_t),
+      .axi_w_chan_t   (soc_axi_mst_w_chan_t),
+      .axi_ar_chan_t  (soc_axi_mst_ar_chan_t),
+      .axi_b_chan_t   (soc_axi_mst_b_chan_t),
+      .axi_r_chan_t   (soc_axi_mst_r_chan_t)
+    ) i_axi_to_apb (
       .clk_i,
       .rst_ni,
       .s_axi_req_i (target_axi_req[1]),
       .s_axi_rsp_o (target_axi_rsp[1]),
-      .m_apb_req_o (uart_apb_req),
-      .m_apb_rsp_i (uart_apb_rsp)
+      .m_apb_req_o ({dma_apb_req, uart_apb_req}),
+      .m_apb_rsp_i ({dma_apb_rsp, uart_apb_rsp})
     );
 
     soc_axi_to_dm #(
@@ -1281,30 +1290,6 @@ module soc_top #(
       .m_reg_rsp_i (clint_reg_rsp)
     );
 
-    // The DMA window is served over APB: the socket's CSR leg speaks the
-    // peripheral-subsystem protocol, and the engine-side conversion to the
-    // iDMA's register interface happens inside the socket adapter.
-    soc_axi_to_apb #(
-      .BaseAddr      (DmaBaseAddr),
-      // NEXT_ID_0 launches a copy. The frontend decodes nine address bits.
-      .WordReadOffset (32'h44),
-      .WordReadMask   (32'h1ff),
-      .axi_req_t     (soc_axi_mst_req_t),
-      .axi_resp_t    (soc_axi_mst_resp_t),
-      .axi_aw_chan_t (soc_axi_mst_aw_chan_t),
-      .axi_w_chan_t  (soc_axi_mst_w_chan_t),
-      .axi_ar_chan_t (soc_axi_mst_ar_chan_t),
-      .axi_b_chan_t  (soc_axi_mst_b_chan_t),
-      .axi_r_chan_t  (soc_axi_mst_r_chan_t)
-    ) i_axi_to_dma_apb (
-      .clk_i,
-      .rst_ni,
-      .s_axi_req_i (target_axi_req[4]),
-      .s_axi_rsp_o (target_axi_rsp[4]),
-      .m_apb_req_o (dma_apb_req),
-      .m_apb_rsp_i (dma_apb_rsp)
-    );
-
     soc_axi_to_reg #(
       .BaseAddr      (PlicBaseAddr),
       .WordReadOffset (32'h0020_0004),  // claim
@@ -1318,8 +1303,8 @@ module soc_top #(
     ) i_axi_to_plic_reg (
       .clk_i,
       .rst_ni,
-      .s_axi_req_i (target_axi_req[5]),
-      .s_axi_rsp_o (target_axi_rsp[5]),
+      .s_axi_req_i (target_axi_req[4]),
+      .s_axi_rsp_o (target_axi_rsp[4]),
       .m_reg_req_o (plic_reg_req),
       .m_reg_rsp_i (plic_reg_rsp)
     );
