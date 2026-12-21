@@ -380,6 +380,9 @@ use the helper directly. Its ``--app`` option also accepts comma-separated names
 Collect benchmark results
 -------------------------
 
+See the :doc:`FPGA performance comparison <fpga_performance>` for the
+hardware and simulation results and a downloadable CSV.
+
 Select ``bench_smoke`` alone or alongside other bare-metal apps. The
 benchmark defaults to eight million simulation cycles and requires UART
 capture on either FPGA load path. A single simulation writes its log and

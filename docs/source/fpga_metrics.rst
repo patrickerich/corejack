@@ -11,6 +11,8 @@ wrapper, memory, interconnect, peripherals and selected core. The ``cvw``,
 ``picorv32`` and ``serv`` builds include the :doc:`UART SRAM loader <uart_sram_loader>`.
 The other builds use JTAG for software loading. Compare rows on the same board
 to see how changing the core and its integration affects the design.
+The :doc:`FPGA performance comparison <fpga_performance>` pairs these LUT
+counts with measured throughput for each build.
 
 Device capacity
 ---------------
