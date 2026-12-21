@@ -66,12 +66,8 @@ jobs:
           make target-check BOARD=axku5
           make axi-addr-map-check
 
-      # Runners already ship these via build-essential, but the toolchain links
-      # against them, so name the dependency rather than rely on the image.
       - name: Install toolchain runtime libraries
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq libmpc3 libmpfr6
+        run: bash .github/scripts/install-toolchain-libs.sh
 
       # Keyed on the release tag: publishing toolchain-v3 means bumping the key
       # and the URL below together.
