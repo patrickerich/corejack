@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 390"
+     role="img" aria-labelledby="title description">
+  <!-- SPDX-License-Identifier: Apache-2.0 -->
+  <title id="title">AXKU5 benchmark throughput and routed SoC logic use</title>
+  <desc id="description">Nine cores at 25 MHz in order of decreasing throughput.
+    Ibex achieves the most iterations per second, SERV uses the fewest LUTs
+    and VeeR EL2 uses the most LUTs.</desc>
+  <style>
+    svg { background: #fff }
+    text { font: 16px sans-serif; fill: #18324a; font-variant-numeric: tabular-nums }
+    .heading { font-size: 18px; font-weight: bold }
+    .value { text-anchor: end }
+    .track { fill: #dee7ef }
+    .rate { fill: #087766 }
+    .luts { fill: #1d639e }
+    @media (prefers-color-scheme: dark) {
+      svg { background: #131416 }
+      text { fill: #e2e8f0 }
+      .track { fill: #354456 }
+      .rate { fill: #58ceba }
+      .luts { fill: #72baf5 }
+    }
+  </style>
+  <text class="heading" x="6" y="24">Core</text>
+  <text class="heading" x="112" y="24">Iterations/s</text>
+  <text class="heading" x="408" y="24">SoC LUTs</text>
+  <defs>
+    <!-- 190 units represent 250,000 iterations/s or 50,000 LUTs. -->
+    <g id="tracks" class="track">
+      <rect x="112" y="-7" width="190" height="14" rx="3"/>
+      <rect x="408" y="-7" width="190" height="14" rx="3"/>
+    </g>
+  </defs>
+  <g transform="translate(0 54)">
+    <text x="6" y="5">ibex</text>
+    <use href="#tracks"/>
+    <rect class="rate" x="112" y="-7" width="174.30" height="14" rx="3"/>
+    <text class="value" x="379" y="5">229,346</text>
+    <rect class="luts" x="408" y="-7" width="68.45" height="14" rx="3"/>
+    <text class="value" x="668" y="5">18,014</text>
+  </g>
+  <g transform="translate(0 93)">
+    <text x="6" y="5">cv32e40p</text>
+    <use href="#tracks"/>
+    <rect class="rate" x="112" y="-7" width="154.47" height="14" rx="3"/>
+    <text class="value" x="379" y="5">203,244</text>
+    <rect class="luts" x="408" y="-7" width="69.59" height="14" rx="3"/>
+    <text class="value" x="668" y="5">18,314</text>
+  </g>
+  <g transform="translate(0 132)">
+    <text x="6" y="5">cv32e40x</text>
+    <use href="#tracks"/>
+    <rect class="rate" x="112" y="-7" width="151.99" height="14" rx="3"/>
+    <text class="value" x="379" y="5">199,991</text>
+    <rect class="luts" x="408" y="-7" width="69.22" height="14" rx="3"/>
+    <text class="value" x="668" y="5">18,215</text>
+  </g>
+  <g transform="translate(0 171)">
+    <text x="6" y="5">cv32e40s</text>
+    <use href="#tracks"/>
+    <rect class="rate" x="112" y="-7" width="151.99" height="14" rx="3"/>
+    <text class="value" x="379" y="5">199,986</text>
+    <rect class="luts" x="408" y="-7" width="70.36" height="14" rx="3"/>
+    <text class="value" x="668" y="5">18,515</text>
+  </g>
+  <g transform="translate(0 210)">
+    <text x="6" y="5">veer_el2</text>
+    <use href="#tracks"/>
+    <rect class="rate" x="112" y="-7" width="117.27" height="14" rx="3"/>
+    <text class="value" x="379" y="5">154,306</text>
+    <rect class="luts" x="408" y="-7" width="166.40" height="14" rx="3"/>
+    <text class="value" x="668" y="5">43,790</text>
+  </g>
+  <g transform="translate(0 249)">
+    <text x="6" y="5">cva6</text>
+    <use href="#tracks"/>
+    <rect class="rate" x="112" y="-7" width="105.54" height="14" rx="3"/>
+    <text class="value" x="379" y="5">138,871</text>
+    <rect class="luts" x="408" y="-7" width="106.84" height="14" rx="3"/>
+    <text class="value" x="668" y="5">28,115</text>
+  </g>
+  <g transform="translate(0 288)">
+    <text x="6" y="5">picorv32</text>
+    <use href="#tracks"/>
+    <rect class="rate" x="112" y="-7" width="63.97" height="14" rx="3"/>
+    <text class="value" x="379" y="5">84,171</text>
+    <rect class="luts" x="408" y="-7" width="64.47" height="14" rx="3"/>
+    <text class="value" x="668" y="5">16,965</text>
+  </g>
+  <g transform="translate(0 327)">
+    <text x="6" y="5">cvw</text>
+    <use href="#tracks"/>
+    <rect class="rate" x="112" y="-7" width="46.11" height="14" rx="3"/>
+    <text class="value" x="379" y="5">60,676</text>
+    <rect class="luts" x="408" y="-7" width="71.97" height="14" rx="3"/>
+    <text class="value" x="668" y="5">18,940</text>
+  </g>
+  <g transform="translate(0 366)">
+    <text x="6" y="5">serv</text>
+    <use href="#tracks"/>
+    <rect class="rate" x="112" y="-7" width="11.63" height="14" rx="3"/>
+    <text class="value" x="379" y="5">15,308</text>
+    <rect class="luts" x="408" y="-7" width="58.80" height="14" rx="3"/>
+    <text class="value" x="668" y="5">15,475</text>
+  </g>
+</svg>
