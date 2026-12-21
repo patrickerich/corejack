@@ -358,7 +358,8 @@ For each core, the helper simulates the selected apps in order and builds
 one bitstream. It checks the manifest and programs that bitstream before
 each app to reset peripherals and return the UART loader to command mode.
 Each debug-capable core also runs the GDB step check for every app.
-Multiple apps get a default budget of 8 million simulation cycles each.
+Multiple apps get a default budget of 8 million simulation cycles each,
+except CoreMark, which gets 60 million.
 Set ``SIM_TIMEOUT_CYCLES`` to override it.
 
 Multiple apps require ``UART_DEV`` on both load paths. Acceptance checks the
@@ -427,6 +428,69 @@ rebuilding the same core for a different board.
 .. code:: bash
 
    make sim-bench-csv BOARD=axku5 SIM_BENCH_CSV=build/sim/baseline.csv
+
+.. _coremark:
+
+CoreMark
+--------
+
+See :doc:`fpga_coremark` for measured throughput, efficiency and the
+results of both seed sets across all supported FPGA configurations.
+
+Select ``SW_APP=coremark`` to run the upstream 2,000-byte workload on one
+core. The first build downloads the revision pinned in ``mk/sw.mk`` with
+``curl``, checks its SHA-256 digest and unpacks it under ``.tools/``. The
+port in ``sw/c/coremark/`` uses stack storage, volatile seeds, CLINT
+``mtime`` and the existing UART driver. The five benchmark sources and
+``coremark.h`` are unchanged.
+
+.. code:: bash
+
+   make sim-run-sw CORE=ibex BOARD=axku5 SW_APP=coremark
+   make sw-build TARGET=fpga CORE=ibex BOARD=axku5 SW_APP=coremark
+   cmp sw/build/{sim,fpga}/ibex/riscv-multilib/coremark/coremark.bin
+
+Both targets use the board baud rate and finish with the same UART marker.
+The simulator stops on that marker. The collector then checks the full
+report, including the seed, list, matrix and state CRCs, iteration count,
+elapsed ticks and upstream validation result. It writes the log and CSV to
+``build/sim/results/``. A missing or malformed report fails the command.
+
+The default ``COREMARK_ITERATIONS=1`` is a functional check. For a run
+shorter than ten seconds, upstream prints a minimum-duration error and
+``Errors detected``. The collector accepts only that specific error with
+matching CRCs, labels the row ``short`` and leaves both throughput fields
+empty. A short run cannot supply a CoreMark score.
+
+For longer runs, set a fixed iteration count or use
+``COREMARK_ITERATIONS=0`` for upstream calibration. Run both
+``COREMARK_RUN=performance`` (default) and ``COREMARK_RUN=validation``.
+The integer-only UART report truncates elapsed seconds. The collector
+uses the full tick count, at two SoC cycles per tick, to compute the
+rate. The port rejects intervals above 32 bits of ticks (about 344 s
+at 25 MHz). A ``validated`` row covers one seed set. Follow the
+`upstream run and reporting rules <https://github.com/eembc/coremark#run-rules>`__
+before publishing results.
+
+CoreMark is opt-in for sweeps. Set ``SIM_SWEEP_APPS=coremark`` to select it.
+The default budget of 60 million cycles covers one iteration on SERV,
+including UART output. Set ``SIM_SWEEP_TIMEOUT_CYCLES`` to override the
+budget for every app in the sweep. The aggregate CSV goes to
+``build/sim/sweep/coremark.csv``. Recollect it from matching logs and
+firmware with ``make sim-bench-csv SIM_BENCH_APP=coremark`` and the same
+board and core selection.
+
+FPGA acceptance requires UART capture. For calibrated runs, skip simulation
+and allow enough time for calibration and measurement on the selected core.
+This example reuses an existing matching bitstream. Save the logs and
+``logs/fpga_acceptance/coremark_<board>.csv`` before changing the seed set,
+as the next invocation reuses those paths.
+
+.. code:: bash
+
+   COREMARK_ITERATIONS=0 COREMARK_RUN=performance \
+     bin/fpga_debug_acceptance.sh --board axku5 --cores ibex --app coremark \
+       --uart "$UART_DEV" --skip-bit --skip-sim --gdb-timeout 60 --uart-timeout 75
 
 Expected hello_world UART output
 --------------------------------

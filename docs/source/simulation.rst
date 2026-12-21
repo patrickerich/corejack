@@ -142,7 +142,7 @@ Simulation Targets
      - yes
      - :doc:`axi4_fabric`
    * - ``make sim-sweep``
-     - every app on every core in ``AXI_SMOKE_CORES``, one ``sim-run-sw`` at a time, or ``SIM_SWEEP_JOBS`` cores at once; local only, not run in CI
+     - the selected apps on every core in ``AXI_SMOKE_CORES``, one ``sim-run-sw`` at a time, or ``SIM_SWEEP_JOBS`` cores at once; local only, not run in CI
      - ``soc_dut`` / ``test_soc_sw``
      - yes
      - :doc:`fpga_sw_flow`
@@ -170,10 +170,11 @@ SERV and PicoRV32 exercise PLIC polling and DMA transfers. Cores with an
 external interrupt input also check interrupt masking and delivery. See
 :doc:`fpga_sw_flow` for the individual software tests.
 
-``make sim-sweep`` runs ``sim-run-sw`` for every app that ``make list-apps``
-prints on every core in ``AXI_SMOKE_CORES``, by default one run at a time, each
-with a budget of ``SIM_SWEEP_TIMEOUT_CYCLES`` (default ``8000000``; the slowest
-run, ``bench_smoke`` on SERV, needs about 7.3M including UART output). It keeps going past
+``make sim-sweep`` runs ``sim-run-sw`` on every core in ``AXI_SMOKE_CORES``.
+It defaults to all apps from ``make list-apps`` except :ref:`coremark`, which
+requires an upstream download. By default it runs one pair at a time, each
+with a budget of 8 million cycles, or 60 million for CoreMark. Set
+``SIM_SWEEP_TIMEOUT_CYCLES`` to override both defaults. It keeps going past
 a failure, prints one ``PASS``, ``FAIL`` or ``SKIP`` line per run, writes each
 run's output to ``build/sim/sweep/<core>-<app>.log``, and fails at the end if any
 run failed, listing the failed pairs (also kept in ``build/sim/sweep/failed.txt``).
@@ -408,13 +409,15 @@ Other Knobs
    SystemVerilog ``assert`` statements, including CoreJack's own, always run:
    Verilator executes them without ``--assert``.
 
--  ``SIM_TIMEOUT_CYCLES`` defaults to ``8000000`` for :ref:`bench_smoke <bench-smoke-csv>`
-   and ``1000000`` for other single-app simulations. Make passes it to the
+-  ``SIM_TIMEOUT_CYCLES`` defaults to ``60000000`` for :ref:`coremark`,
+   ``8000000`` for :ref:`bench_smoke <bench-smoke-csv>` and ``1000000``
+   for other single-app simulations. Make passes it to the
    testbench as the ``COREJACK_TIMEOUT_CYCLES`` cocotb
    environment variable. The slower cores (CVW, SERV) need more for
    ``dma_smoke`` (the FPGA acceptance script accepts the same variable).
 -  ``SIM_UART_BAUD`` (default ``SOC_CLK_HZ / 32``, 781250 at 25 MHz) replaces the
-   board's UART baud in every ``TARGET=sim`` software build. ``uart_init`` rounds
+   board's UART baud in ``TARGET=sim`` builds except :ref:`coremark`, which keeps
+   the same image on both targets. ``uart_init`` rounds
    it to divisor 2, the fastest the vendored UART runs: its baud generator treats
    divisor 1 as unset and never sends. ``uart_putc`` waits for each character to
    go out, so a printed character costs ~320 cycles instead of ~2240 at 115200

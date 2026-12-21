@@ -37,12 +37,22 @@ target=$1
 shift
 export "$@"
 echo "$target ${SW_APP:-}" >> calls
-if [[ ${SW_APP:-} == bench_smoke && ($target == sim-run-sw || $target == fpga-uart-load-sw) ]]; then
+if [[ ${SW_APP:-} == bench_smoke || ${SW_APP:-} == coremark ]] &&
+   [[ $target == sim-run-sw || $target == fpga-uart-load-sw ]]; then
   if [[ $target == sim-run-sw ]]; then
-    test "$SIM_TIMEOUT_CYCLES" = 8000000
+    if [[ $SW_APP == coremark ]]; then
+      test "${SIM_TIMEOUT_CYCLES:-}" = "${EXPECTED_TIMEOUT:-60000000}"
+    else
+      test "$SIM_TIMEOUT_CYCLES" = 8000000
+    fi
     exec > "$SIM_BENCH_LOG.log"
-    sed 's/^/INFO cocotb.soc_dut SW: /' sim.txt
-    echo 'SW reported PASS with status 0x00000001'
+    if [[ $SW_APP == coremark ]]; then
+      sed '$d; s/^/INFO cocotb.soc_dut SW: /' sim.txt
+      echo 'INFO cocotb.soc_dut SW emitted expected UART text: coremark done'
+    else
+      sed 's/^/INFO cocotb.soc_dut SW: /' sim.txt
+      echo 'SW reported PASS with status 0x00000001'
+    fi
     echo 'TESTS=1 PASS=1 FAIL=0 SKIP=0'
   else
     echo 'Released core'
@@ -139,6 +149,7 @@ def test_single_app_keeps_original_log_path(bench: Path) -> None:
         (["FPGA_ACCEPT_APPS=hello_world dma_smoke", "FW=zephyr"], "require baremetal"),
         (["FPGA_ACCEPT_APPS=hello_world dma_smoke", "UART_DEV="], "require --uart"),
         (["SW_APP=bench_smoke", "UART_DEV="], "requires --uart"),
+        (["SW_APP=coremark", "UART_DEV="], "requires --uart"),
     ],
 )
 def test_bad_selection_fails_before_build(bench: Path, args: list[str], error: str) -> None:
@@ -247,3 +258,153 @@ def test_sweep_csv_uses_selected_logs_and_current_area(bench: Path) -> None:
     assert "does not match BOARD" in run_acceptance(bench, *args, "BOARD=axku5").stderr
     os.utime(log, (1, 1))
     assert "newer than" in run_acceptance(bench, *args).stderr
+
+
+COREMARK_SHORT = """coremark start
+clock_hz: 25000000
+2K performance run parameters for coremark.
+CoreMark Size    : 666
+Total ticks      : 123456
+Total time (secs): 0
+ERROR! Must execute for at least 10 secs for a valid result!
+Iterations       : 1
+Compiler version : GCC 16.1.0
+Compiler flags   : -O3
+Memory location  : Stack (SRAM)
+seedcrc          : 0xe9f5
+[0]crclist       : 0xe714
+[0]crcmatrix     : 0x1fd7
+[0]crcstate      : 0x8e3a
+[0]crcfinal      : 0xe714
+Errors detected
+coremark done
+"""
+
+
+def prepare_coremark(bench: Path, run: str, iterations: int, report: str) -> None:
+    for target in ("sim", "fpga"):
+        build = bench / "sw/build" / target / "cvw/riscv-multilib/coremark"
+        (build / "cmake").mkdir(parents=True)
+        (build / "coremark.bin").write_bytes(b"same firmware")
+        (build / "cmake/CMakeCache.txt").write_text(
+            "COREJACK_CORE:STRING=cvw\nCOREJACK_BOARD:STRING=arty_a7_100t\n"
+            f"COREJACK_TARGET:STRING={target}\nCOREMARK_RUN:STRING={run}\n"
+            f"COREMARK_ITERATIONS:STRING={iterations}\n"
+        )
+        (bench / f"{target}.txt").write_text(report, newline="\r\n")
+
+
+def test_coremark_short_run_has_no_score(bench: Path) -> None:
+    prepare_coremark(bench, "performance", 1, COREMARK_SHORT)
+    result = run_acceptance(bench, "fpga-debug-accept", "FPGA_ACCEPT_APPS=hello_world,coremark")
+    assert result.returncode == 0, result.stderr
+    with (bench / "logs/fpga_acceptance/coremark_arty_a7_100t.csv").open() as output:
+        sim, fpga = csv.DictReader(output)
+    assert (sim["target"], fpga["target"]) == ("sim", "fpga")
+    for row in (sim, fpga):
+        assert (row["status"], row["cycles"], row["crcfinal"]) == ("short", "246912", "0xe714")
+        assert row["iters_per_s"] == row["iters_per_s_per_1000_luts"] == ""
+
+
+def test_coremark_calibrated_validation_uses_ticks(bench: Path) -> None:
+    report = COREMARK_SHORT.replace("performance", "validation").replace("123456", "131250000")
+    report = report.replace("0xe9f5", "0x18f2").replace("0xe714", "0xe3c1")
+    report = report.replace("0x1fd7", "0x0747").replace("0x8e3a", "0x8d84")
+    report = report.replace(
+        "0\nERROR! Must execute for at least 10 secs for a valid result!",
+        "10\nIterations/Sec   : 21",
+    ).replace("Iterations       : 1", "Iterations       : 210")
+    report = report.replace(
+        "Errors detected", "Correct operation validated. See README.md for run and reporting rules."
+    )
+    prepare_coremark(bench, "validation", 0, report)
+    result = run_acceptance(bench, "fpga-debug-accept", "SW_APP=coremark")
+    assert result.returncode == 0, result.stderr
+    with (bench / "logs/fpga_acceptance/coremark_arty_a7_100t.csv").open() as output:
+        sim, fpga = csv.DictReader(output)
+    for row in (sim, fpga):
+        assert (row["status"], row["run"]) == ("validated", "validation")
+        assert row["iters_per_s"] == "20.000"
+
+
+@pytest.mark.parametrize(
+    ("before", "after"),
+    [
+        ("0x1fd7", "0xffff"),
+        ("123456", "0"),
+        ("123456", "125000000"),
+        ("Errors detected", "Correct operation validated."),
+        ("coremark done", ""),
+        ("Iterations       : 1", "Iterations       : 2"),
+        ("CoreMark Size", "ERROR! list crc\nCoreMark Size"),
+    ],
+)
+def test_coremark_reject_bad_capture(bench: Path, before: str, after: str) -> None:
+    prepare_coremark(bench, "performance", 1, COREMARK_SHORT)
+    (bench / "fpga.txt").write_text(COREMARK_SHORT.replace(before, after))
+    result = run_acceptance(bench, "fpga-debug-accept", "SW_APP=coremark")
+    assert result.returncode != 0
+    assert "Error collecting coremark" in result.stderr
+    assert "==> PASS:" not in result.stdout
+
+
+def test_coremark_sweep_requires_cocotb_and_matching_seed_set(bench: Path) -> None:
+    prepare_coremark(bench, "performance", 1, COREMARK_SHORT)
+    log = bench / "cvw-coremark.log"
+    text = "".join(f"INFO cocotb.soc_dut SW: {line}\n" for line in COREMARK_SHORT.splitlines())
+    text += "TESTS=1 PASS=1 FAIL=0 SKIP=0\n"
+    log.write_text(text)
+    args = (
+        "sim-bench-csv", "SIM_BENCH_APP=coremark", "SIM_SWEEP_LOG_DIR=.",
+        "SIM_SWEEP_CORES=ibex cvw", "SIM_SWEEP_SKIP=ibex/coremark",
+    )
+    result = run_acceptance(bench, *args)
+    assert result.returncode == 0, result.stderr
+    with (bench / "coremark.csv").open() as output:
+        row, = csv.DictReader(output)
+    assert row["core"] == "cvw" and row["status"] == "short"
+    for bad in (
+        text.replace("PASS=1 FAIL=0", "PASS=0 FAIL=1"),
+        text.replace("performance", "validation"),
+        text + text,
+    ):
+        log.write_text(bad)
+        assert run_acceptance(bench, *args).returncode != 0
+
+
+def test_coremark_acceptance_timeout_override(bench: Path) -> None:
+    prepare_coremark(bench, "performance", 1, COREMARK_SHORT)
+    result = run_acceptance(
+        bench, "fpga-debug-accept", "SW_APP=coremark",
+        "SIM_TIMEOUT_CYCLES=70000000", "EXPECTED_TIMEOUT=70000000",
+    )
+    assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.parametrize(
+    ("app", "cycles"),
+    [("coremark", 60000000), ("bench_smoke", 8000000), ("hello_world", 1000000)],
+)
+def test_single_simulation_timeout(bench: Path, app: str, cycles: int) -> None:
+    result = run_acceptance(
+        bench, "--eval=timeout-check:;@echo $(SIM_TIMEOUT_CYCLES)", "timeout-check", f"SW_APP={app}"
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == str(cycles)
+
+
+def test_mixed_sweep_timeout(bench: Path) -> None:
+    # Echo the worker command so the real simulator never starts.
+    args = (
+        "sim-sweep-core", "MAKE=echo", "SIM_SWEEP_APPS=coremark hello_world",
+        "SIM_SWEEP_LOG_DIR=.",
+    )
+    for extra, coremark, hello in (
+        ([], 60000000, 8000000),
+        (["SIM_SWEEP_TIMEOUT_CYCLES=70000000"], 70000000, 70000000),
+    ):
+        result = run_acceptance(bench, *args, *extra)
+        assert result.returncode == 0, result.stderr
+        for app, cycles in (("coremark", coremark), ("hello_world", hello)):
+            command = (bench / f"cvw-{app}.log").read_text()
+            assert f"SIM_TIMEOUT_CYCLES={cycles}" in command.split()

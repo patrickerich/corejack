@@ -31,6 +31,18 @@ Files under `sw/c/common/printf.*` are based on the MIT-licensed tiny printf
 implementation by Marco Paland. The local files retain this attribution in
 their file headers.
 
+## Optional software dependencies
+
+### CoreMark
+
+The `coremark` app downloads [EEMBC CoreMark](https://github.com/eembc/coremark)
+at revision `96a71e474305e2ba177bcc5427a46f5429582bc8` into `.tools/`.
+The unmodified benchmark sources carry the 2018 EEMBC copyright notice and
+Apache-2.0 license headers. See upstream
+[LICENSE.md](https://github.com/eembc/coremark/blob/96a71e474305e2ba177bcc5427a46f5429582bc8/LICENSE.md)
+for the CoreMark acceptable use agreement. The CoreJack port lives in
+`sw/c/coremark/`.
+
 ## Bender-Managed Dependencies
 
 RTL dependencies listed in `Bender.yml` are fetched into local, gitignored

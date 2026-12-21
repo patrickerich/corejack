@@ -9,7 +9,8 @@
 # after TARGET and SW_APP, and make expands target names when it reads the
 # Makefile - before a target-specific TARGET (sim-run-sw's, fpga-load-sw's)
 # would apply - so only a fresh invocation builds into the right directory.
-# For TARGET=sim it passes SIM_UART_BAUD (see mk/sim.mk) as UART_BAUD.
+# CoreMark keeps the board UART baud so sim and FPGA use the same binary.
+SW_UART_BAUD = $(if $(filter sim,$(TARGET)),$(SIM_UART_BAUD),$(UART_BAUD))
 SW_CMAKE_BUILD_DIR = $(SW_BUILD_DIR)/cmake
 SW_DIS             = $(SW_BUILD_DIR)/$(SW_APP).dis
 # Marker token written into each CMake build dir after a successful configure.
@@ -32,18 +33,41 @@ COREJACK_RISCV_TOOLCHAIN ?= $(TOOLS_DIR)/riscv
 SW_TOOLCHAIN_PATH := $(COREJACK_RISCV_TOOLCHAIN)/bin:
 SW_CROSS_COMPILE  := riscv64-unknown-elf-
 # The C apps: every sw/c directory with a main.c, the rule the CMake project
-# discovers them by. list-apps prints this list and sim-sweep runs it.
+# discovers them by. sim-sweep runs these by default. CoreMark supplies its own main.
 SW_APPS := $(sort $(patsubst sw/c/%/main.c,%,$(wildcard sw/c/*/main.c)))
 
+# Only fetch the upstream benchmark when selected. Share one verified tree
+# across boards, cores and targets, including parallel simulation builds.
+COREMARK_REV := 96a71e474305e2ba177bcc5427a46f5429582bc8
+COREMARK_SHA256 := ea88c9859f58d4831784b2523a7cde7b4706b7024d8605a7adeae0867bcef240
+COREMARK_DIR := $(TOOLS_DIR)/coremark-$(COREMARK_REV)
+COREMARK_ITERATIONS ?= 1
+COREMARK_RUN ?= performance
+
+$(COREMARK_DIR)/coremark.h:
+	@set -e; mkdir -p "$(TOOLS_DIR)"; tmp=$$(mktemp -d "$(TOOLS_DIR)/coremark.XXXXXX"); \
+	trap 'rm -rf "$$tmp"' EXIT; \
+	curl -fsSL "https://codeload.github.com/eembc/coremark/tar.gz/$(COREMARK_REV)" -o "$$tmp/src.tar.gz"; \
+	echo "$(COREMARK_SHA256)  $$tmp/src.tar.gz" | sha256sum -c -; \
+	tar -xzf "$$tmp/src.tar.gz" -C "$$tmp"; \
+	mv -nT "$$tmp/coremark-$(COREMARK_REV)" "$(COREMARK_DIR)"
+
+ifeq ($(SW_APP),coremark)
+$(FW_ELF): $(COREMARK_DIR)/coremark.h
+SW_UART_BAUD = $(UART_BAUD)
+COREMARK_OPTIONS = -DCOREMARK_DIR="$(COREMARK_DIR)" \
+                   -DCOREMARK_ITERATIONS="$(COREMARK_ITERATIONS)" -DCOREMARK_RUN="$(COREMARK_RUN)"
+endif
+
 sw-build: ## build SW_APP and emit ELF/bin/disassembly/banked RAM hex
-	@$(MAKE) --no-print-directory sw-image SW_APP="$(SW_APP)" TARGET="$(TARGET)" CORE="$(CORE)" BOARD="$(BOARD)" TOOLCHAIN="$(TOOLCHAIN)" MARCH="$(MARCH)" MABI="$(MABI)" SOC_CLK_HZ="$(SOC_CLK_HZ)" UART_BAUD="$(if $(filter sim,$(TARGET)),$(SIM_UART_BAUD),$(UART_BAUD))" SOC_RAM_BYTES="$(SOC_RAM_BYTES)"
+	@$(MAKE) --no-print-directory sw-image SW_APP="$(SW_APP)" TARGET="$(TARGET)" CORE="$(CORE)" BOARD="$(BOARD)" TOOLCHAIN="$(TOOLCHAIN)" MARCH="$(MARCH)" MABI="$(MABI)" SOC_CLK_HZ="$(SOC_CLK_HZ)" UART_BAUD="$(SW_UART_BAUD)" SOC_RAM_BYTES="$(SOC_RAM_BYTES)"
 ## select software platform with TARGET=fpga|sim
 
 sw-build-hello: ## build the hello_world firmware image
 	@$(MAKE) sw-build SW_APP=hello_world
 
 list-apps: ## list C apps available via SW_APP=<name>
-	@printf '%s\n' $(SW_APPS)
+	@printf '%s\n' $(sort $(SW_APPS) coremark)
 
 sw-clean: ## remove all software build outputs (sw/build)
 	rm -rf "$(CURDIR)/sw/build"
@@ -109,7 +133,7 @@ $(FW_ELF): sw-toolchain-check
 		rm -rf "$(SW_CMAKE_BUILD_DIR)"; \
 	fi
 	@mkdir -p "$(SW_CMAKE_BUILD_DIR)"
-	@cd sw/c && PATH="$(SW_TOOLCHAIN_PATH)$$PATH" cmake -B "$(SW_CMAKE_BUILD_DIR)" -DCMAKE_BUILD_TYPE=Release -DCOREJACK_CROSS_COMPILE="$(SW_CROSS_COMPILE)" -DCOREJACK_TARGET="$(TARGET)" -DCOREJACK_CORE="$(CORE)" -DCOREJACK_BOARD="$(BOARD)" -DCOREJACK_MARCH="$(MARCH)" -DCOREJACK_MABI="$(MABI)" -DCOREJACK_CORE_CLK_HZ="$(SOC_CLK_HZ)" -DCOREJACK_UART_BAUD="$(UART_BAUD)" -DCOREJACK_RAM_BYTES="$(SOC_RAM_BYTES)" .
+	@cd sw/c && PATH="$(SW_TOOLCHAIN_PATH)$$PATH" cmake -B "$(SW_CMAKE_BUILD_DIR)" -DCMAKE_BUILD_TYPE=Release -DCOREJACK_CROSS_COMPILE="$(SW_CROSS_COMPILE)" -DCOREJACK_TARGET="$(TARGET)" -DCOREJACK_CORE="$(CORE)" -DCOREJACK_BOARD="$(BOARD)" -DCOREJACK_MARCH="$(MARCH)" -DCOREJACK_MABI="$(MABI)" -DCOREJACK_CORE_CLK_HZ="$(SOC_CLK_HZ)" -DCOREJACK_UART_BAUD="$(UART_BAUD)" -DCOREJACK_RAM_BYTES="$(SOC_RAM_BYTES)" $(COREMARK_OPTIONS) .
 	@PATH="$(SW_TOOLCHAIN_PATH)$$PATH" cmake --build "$(SW_CMAKE_BUILD_DIR)" --target "$(SW_APP)"
 	@printf '%s\n' "$(SW_BUILD_LAYOUT)" > "$(SW_CMAKE_BUILD_DIR)/.layout-version"
 
