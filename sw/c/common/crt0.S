@@ -1,5 +1,7 @@
 # Based on the lowRISC bare-metal startup style, adapted for the current FPGA map.
 
+#include "corejack_regs.h"
+
 .section .text
 
 default_exc_handler:
@@ -57,11 +59,11 @@ _start:
   # VeeR takes external interrupts only through its own interrupt controller,
   # and the PLIC output is that controller's source 1. Give it priority 1 and
   # enable it, so that mip.MEIP follows the PLIC as on the other cores.
-  li t0, 0xf00c0000    # controller base: priority of source 1 at +0x4
   li t1, 1
-  sw t1, 4(t0)
-  li t0, 0xf00c2000    # enable of source 1 at +0x2004
-  sw t1, 4(t0)
+  li t0, COREJACK_VEER_EL2_PIC_BASE_ADDR + COREJACK_VEER_EL2_PIC_MEIPL1_OFFSET
+  sw t1, 0(t0)
+  li t0, COREJACK_VEER_EL2_PIC_BASE_ADDR + COREJACK_VEER_EL2_PIC_MEIE1_OFFSET
+  sw t1, 0(t0)
 #endif
 
   la x26, _bss_start

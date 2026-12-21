@@ -57,6 +57,14 @@ Descriptors And Configuration
 -  ``cfg/vivado_warning_allowlist.txt`` - reviewed Vivado warning IDs.
 -  ``cfg/vivado_cdc_allowlist.txt`` - reviewed Vivado clock-domain crossings.
 
+Register Descriptions
+---------------------
+
+-  ``rdl/corejack.rdl`` - the SoC register map in SystemRDL, with one file per
+   block in ``rdl/platform/`` (CoreJack RTL) and ``rdl/external/`` (dependencies).
+-  ``rdl/corejack_regs.h.mako`` - template of the generated C header
+   ``sw/common/corejack_regs.h`` (``make registers``). See :doc:`registers`.
+
 Tooling And Build Glue
 ----------------------
 
@@ -72,7 +80,7 @@ and host runtime - nothing that ends up as SystemVerilog.
    from descriptors (``make support-matrix``).
 -  ``bin/create_core.py``, ``bin/create_board.py`` - scaffolds behind
    ``make new-core`` and ``make new-board``.
--  ``bin/check_axi_addr_map.py``, ``bin/check_tools.py``,
+-  ``bin/check_axi_addr_map.py``, ``bin/check_registers.py``, ``bin/check_tools.py``,
    ``bin/check_vivado_warnings.py``, ``bin/check_vivado_cdc.py`` - lint and
    acceptance checks run from ``make``.
 -  ``bin/deps_core.py`` - Bender checkout-to-``deps/<name>`` symlink helper.

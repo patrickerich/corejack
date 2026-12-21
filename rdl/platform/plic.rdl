@@ -1,0 +1,49 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// rtl/platform/soc_plic.sv. NumSources is soc_top's PlicNumSources.
+
+addrmap plic #(longint unsigned NumSources = 2) {
+  name = "Platform interrupt controller (PLIC)";
+  desc = "Standard RISC-V PLIC layout with one M-mode context. Source 1 is the UART and
+          source 2 the iDMA completion flag. Write whole 32-bit words: a partial write
+          returns an error and changes nothing.";
+
+  default regwidth = 32;
+  default sw = rw;
+  default hw = r;
+
+  external reg {
+    name = "Source priority";
+    desc = "Indexed by source ID. Entry 0 is reserved: it reads as zero and ignores writes.";
+    field { desc = "0 disables the source; 7 is the highest."; } prio[3] = 0;
+  } priority[NumSources + 1] @ 0x0;
+
+  external reg {
+    name = "Interrupt pending";
+    field {
+      desc = "Bit n is set while source n is pending. Claiming the source clears it.";
+      sw = r; hw = w;
+    } source[NumSources:1] = 0;
+  } pending[NumSources / 32 + 1] @ 0x1000;
+
+  external reg {
+    name = "Interrupt enable";
+    field { desc = "Bit n enables source n."; } source[NumSources:1] = 0;
+  } enable[NumSources / 32 + 1] @ 0x2000;
+
+  external reg {
+    name = "Priority threshold";
+    field {
+      desc = "Only a source with a higher priority than this raises the external interrupt.";
+    } threshold[3] = 0;
+  } threshold @ 0x20_0000;
+
+  external reg {
+    name = "Claim and complete";
+    field {
+      desc = "A read claims the highest-priority pending and enabled source and returns its
+              ID, or 0 if there is none. Writing the ID back completes the interrupt.";
+      hw = rw; onread = ruser; onwrite = wuser;
+    } id[32] = 0;
+  } claim @ 0x20_0004;
+};

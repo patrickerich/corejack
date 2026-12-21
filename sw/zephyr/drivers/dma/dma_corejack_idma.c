@@ -30,18 +30,9 @@
 
 #include <string.h>
 
-LOG_MODULE_REGISTER(dma_corejack_idma, CONFIG_DMA_LOG_LEVEL);
+#include "corejack_regs.h"
 
-/* idma_reg32_3d registers for stream 0 (see
- * deps/idma/target/rtl/idma_reg32_3d_reg_pkg.sv), and CoreJack's completion
- * flag (corejack_idma_socket_adapter). */
-#define IDMA_CONF       0x000 /* 0: a plain 1D copy, AXI to AXI */
-#define IDMA_NEXT_ID    0x044 /* read: launch the copy, returns its id or zero on rejection */
-#define IDMA_DONE_ID    0x084 /* id of the last retired copy */
-#define IDMA_DST_ADDR   0x0d0
-#define IDMA_SRC_ADDR   0x0d8
-#define IDMA_LENGTH     0x0e0
-#define IDMA_IRQ_STATUS 0xf00 /* bit 0: sticky completion flag, write 1 to clear */
+LOG_MODULE_REGISTER(dma_corejack_idma, CONFIG_DMA_LOG_LEVEL);
 
 /* Blocks per transfer; each block is one queued copy. */
 #define IDMA_MAX_BLOCKS 16
@@ -260,15 +251,15 @@ static int idma_start(const struct device *dev, uint32_t channel)
 	for (uint32_t i = 0; i < chan->block_count; i++) {
 		uint32_t id;
 
-		idma_write(dev, IDMA_DST_ADDR, chan->blocks[i].dst);
-		idma_write(dev, IDMA_SRC_ADDR, chan->blocks[i].src);
-		idma_write(dev, IDMA_LENGTH, chan->blocks[i].len);
-		idma_write(dev, IDMA_CONF, 0U);
-		id = idma_read(dev, IDMA_NEXT_ID);
+		idma_write(dev, COREJACK_IDMA_DST_ADDR_LOW_OFFSET, chan->blocks[i].dst);
+		idma_write(dev, COREJACK_IDMA_SRC_ADDR_LOW_OFFSET, chan->blocks[i].src);
+		idma_write(dev, COREJACK_IDMA_LENGTH_LOW_OFFSET, chan->blocks[i].len);
+		idma_write(dev, COREJACK_IDMA_CONF_OFFSET, 0U);
+		id = idma_read(dev, COREJACK_IDMA_NEXT_ID_OFFSET(0));
 		if (id == 0U) {
 			/* A rejected block has no completion. Drain earlier blocks
 			 * before returning their buffers to the caller. */
-			while (i != 0U && !idma_retired(idma_read(dev, IDMA_DONE_ID),
+			while (i != 0U && !idma_retired(idma_read(dev, COREJACK_IDMA_DONE_ID_OFFSET(0)),
 						       chan->last_id)) {
 			}
 			k_spin_unlock(&data->lock, key);
@@ -310,7 +301,7 @@ static int idma_stop(const struct device *dev, uint32_t channel)
 	last_id = chan->last_id;
 	k_spin_unlock(&data->lock, key);
 
-	while (!idma_retired(idma_read(dev, IDMA_DONE_ID), last_id)) {
+	while (!idma_retired(idma_read(dev, COREJACK_IDMA_DONE_ID_OFFSET(0)), last_id)) {
 	}
 
 	key = k_spin_lock(&data->lock);
@@ -335,7 +326,7 @@ static int idma_get_status(const struct device *dev, uint32_t channel, struct dm
 	*stat = (struct dma_status){.dir = MEMORY_TO_MEMORY};
 	key = k_spin_lock(&data->lock);
 	if (chan->busy) {
-		done_id = idma_read(dev, IDMA_DONE_ID);
+		done_id = idma_read(dev, COREJACK_IDMA_DONE_ID_OFFSET(0));
 		for (uint32_t i = 0; i < chan->block_count; i++) {
 			if (!idma_retired(done_id, chan->first_id + i)) {
 				stat->pending_length += chan->blocks[i].len;
@@ -374,8 +365,8 @@ static void idma_isr(const struct device *dev)
 
 	/* Clear the flag before reading DONE_ID: a copy that retires after the
 	 * read sets the flag again and is picked up by the next interrupt. */
-	idma_write(dev, IDMA_IRQ_STATUS, 1U);
-	done_id = idma_read(dev, IDMA_DONE_ID);
+	idma_write(dev, COREJACK_IDMA_IRQ_STATUS_OFFSET, COREJACK_IDMA_IRQ_STATUS_DONE_MASK);
+	done_id = idma_read(dev, COREJACK_IDMA_DONE_ID_OFFSET(0));
 
 	for (uint32_t c = 0; c < cfg->channels; c++) {
 		struct idma_channel *chan = &data->channels[c];
@@ -426,7 +417,7 @@ static int idma_init(const struct device *dev)
 
 	/* A flag left over from before this boot would raise a spurious first
 	 * interrupt. */
-	idma_write(dev, IDMA_IRQ_STATUS, 1U);
+	idma_write(dev, COREJACK_IDMA_IRQ_STATUS_OFFSET, COREJACK_IDMA_IRQ_STATUS_DONE_MASK);
 	cfg->irq_configure();
 	return 0;
 }

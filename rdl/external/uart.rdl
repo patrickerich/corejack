@@ -1,0 +1,122 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// The PULP 16550 UART (deps/obi_peripherals/hw/obi_uart/obi_uart_pkg.sv), which
+// deps/apb_uart wraps. Registers are eight bits wide, four bytes apart.
+//
+// SystemRDL has no bank switch and rejects a third register at one address, so
+// the two divisor latch registers are described in the text of the registers
+// they replace and get no macros of their own.
+
+addrmap uart {
+  name = "UART";
+  desc = "16550-compatible UART. While lcr.dlab is set, offsets 0x0 and 0x4 hold the low and
+          the high byte of the baud rate divisor (DLL and DLM) instead of the registers listed
+          here, and reading any other register returns an error. The baud rate is the core
+          clock divided by 16 times the divisor.";
+
+  default regwidth = 8;
+  default sw = rw;
+  default hw = r;
+
+  external reg {
+    name = "Receive holding (RHR)";
+    desc = "The low divisor byte (DLL) while lcr.dlab is set.";
+    field { desc = "A read removes the oldest byte received."; sw = r; hw = w; onread = ruser; }
+      data[8] = 0;
+  } rhr @ 0x0;
+
+  external reg {
+    name = "Transmit holding (THR)";
+    desc = "The low divisor byte (DLL) while lcr.dlab is set.";
+    field { desc = "Byte to send."; sw = w; } data[8] = 0;
+  } thr @ 0x0;
+
+  external reg {
+    name = "Interrupt enable (IER)";
+    desc = "The high divisor byte (DLM) while lcr.dlab is set.";
+    field { desc = "Data ready, or receive timeout."; } data_ready[0:0] = 0;
+    field { desc = "Transmit holding register empty."; } thr_empty[1:1] = 0;
+    field { desc = "Receive line status."; } line_status[2:2] = 0;
+    field { desc = "Modem status."; } modem_status[3:3] = 0;
+  } ier @ 0x4;
+
+  external reg {
+    name = "Interrupt status (ISR)";
+    default sw = r;
+    default hw = w;
+    field { desc = "0 while an interrupt is pending."; } none_pending[0:0] = 1;
+    field {
+      desc = "Cause: 3 line status, 2 data ready, 6 receive timeout, 1 transmit holding register
+              empty, 0 modem status.";
+    } id[3:1] = 0;
+    field { desc = "Always 3, for a 16550A with FIFOs."; } fifos_enabled[7:6] = 3;
+  } isr @ 0x8;
+
+  external reg {
+    name = "FIFO control (FCR)";
+    default sw = w;
+    field { desc = "Enable the FIFOs."; } fifo_enable[0:0] = 0;
+    field { desc = "Clear the receive FIFO."; } rx_fifo_reset[1:1] = 0;
+    field { desc = "Clear the transmit FIFO."; } tx_fifo_reset[2:2] = 0;
+    field { desc = "Receive FIFO level that raises the data ready interrupt."; }
+      rx_trigger[7:6] = 0;
+  } fcr @ 0x8;
+
+  external reg {
+    name = "Line control (LCR)";
+    field { desc = "Data bits: 0 for five up to 3 for eight."; } word_length[1:0] = 0;
+    field { desc = "More than one stop bit."; } stop_bits[2:2] = 0;
+    field { desc = "Send and check a parity bit."; } parity_enable[3:3] = 0;
+    field { desc = "Even parity instead of odd."; } even_parity[4:4] = 0;
+    field { desc = "Force the parity bit to a fixed value."; } force_parity[5:5] = 0;
+    field { desc = "Hold the transmit line in the break state."; } set_break[6:6] = 0;
+    field { desc = "Divisor latch access: put the divisor at offsets 0x0 and 0x4."; }
+      dlab[7:7] = 0;
+  } lcr @ 0xC;
+
+  external reg {
+    name = "Modem control (MCR)";
+    desc = "CoreJack leaves the modem outputs unconnected.";
+    field { desc = "Data terminal ready."; } dtr[0:0] = 0;
+    field { desc = "Request to send."; } rts[1:1] = 0;
+    field { desc = "General-purpose output 1."; } out1[2:2] = 0;
+    field { desc = "General-purpose output 2."; } out2[3:3] = 0;
+    field { desc = "Loop the transmitter back to the receiver."; } loopback[4:4] = 0;
+  } mcr @ 0x10;
+
+  external reg {
+    name = "Line status (LSR)";
+    desc = "A read clears the line status interrupt.";
+    default sw = r;
+    default hw = w;
+    default onread = ruser;
+    field { desc = "Received data is waiting."; } data_ready[0:0] = 0;
+    field { desc = "A received byte was lost."; } overrun[1:1] = 0;
+    field { desc = "Parity error."; } parity_error[2:2] = 0;
+    field { desc = "Framing error."; } framing_error[3:3] = 0;
+    field { desc = "Break received."; } break_received[4:4] = 0;
+    field { desc = "Room for a byte in thr."; } thr_empty[5:5] = 1;
+    field { desc = "Nothing left to send."; } tx_empty[6:6] = 1;
+    field { desc = "Error in the receive FIFO."; } fifo_error[7:7] = 0;
+  } lsr @ 0x14;
+
+  external reg {
+    name = "Modem status (MSR)";
+    desc = "CoreJack ties the modem inputs to their active level. A read clears the change flags.";
+    default sw = r;
+    default hw = w;
+    field { desc = "Clear to send changed."; onread = ruser; } delta_cts[0:0];
+    field { desc = "Data set ready changed."; onread = ruser; } delta_dsr[1:1];
+    field { desc = "Ring indicator ended."; onread = ruser; } trailing_ri[2:2];
+    field { desc = "Carrier detect changed."; onread = ruser; } delta_cd[3:3];
+    field { desc = "Clear to send."; } cts[4:4];
+    field { desc = "Data set ready."; } dsr[5:5];
+    field { desc = "Ring indicator."; } ri[6:6];
+    field { desc = "Carrier detect."; } cd[7:7];
+  } msr @ 0x18;
+
+  external reg {
+    name = "Scratch (SPR)";
+    field { desc = "Not implemented: reads as zero and ignores writes."; } data[8] = 0;
+  } spr @ 0x1C;
+};

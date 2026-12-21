@@ -14,6 +14,8 @@ on:
       - '.github/workflows/docs.yml'
       # Generates docs/source/support_matrix.rst, so it is a docs input too.
       - 'bin/render_support_matrix.py'
+      # The register map page is rendered from these.
+      - 'rdl/**'
   pull_request:
     branches:
       - main
@@ -24,6 +26,8 @@ on:
       - '.github/workflows/docs.yml'
       # Generates docs/source/support_matrix.rst, so it is a docs input too.
       - 'bin/render_support_matrix.py'
+      # The register map page is rendered from these.
+      - 'rdl/**'
   workflow_dispatch:
 
 permissions:

@@ -28,6 +28,7 @@ documentation generation, or project plumbing:
 ```bash
 make python-tests
 make support-matrix-check
+make registers-check
 make board-check BOARD=axku5
 make target-check BOARD=axku5
 ```
@@ -101,6 +102,14 @@ the descriptor change.
 
 Use [Core Acceptance Checklist](https://patrickerich.github.io/corejack/core_acceptance_checklist.html) as
 the promotion gate for simulation, FPGA, debug, and Zephyr status.
+
+## Registers
+
+Memory-mapped registers are described in SystemRDL under `rdl/`. After changing a
+register in the RTL, or updating a dependency that has registers, update its
+description, run `make registers`, and commit the regenerated
+`sw/common/corejack_regs.h`. See
+[Register Map](https://patrickerich.github.io/corejack/registers.html).
 
 ## FPGA And Hardware Work
 

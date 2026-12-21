@@ -1,17 +1,15 @@
 #include "uart.h"
 
-#define UART_RBR 0x00u
-#define UART_THR 0x00u
-#define UART_DLL 0x00u
-#define UART_DLM 0x04u
-#define UART_FCR 0x08u
-#define UART_LCR 0x0cu
-#define UART_LSR 0x14u
+/* The divisor latch replaces these two registers while LCR.DLAB is set. */
+#define UART_DLL_OFFSET COREJACK_UART_THR_OFFSET
+#define UART_DLM_OFFSET COREJACK_UART_IER_OFFSET
 
-#define UART_LCR_DLAB      0x80u
-#define UART_LCR_8N1       0x03u
-#define UART_FCR_ENABLE    0x07u
-#define UART_LSR_THR_EMPTY 0x20u
+/* Eight data bits, no parity, one stop bit. */
+#define UART_LCR_8N1 (3u << COREJACK_UART_LCR_WORD_LENGTH_SHIFT)
+/* Enable the FIFOs and clear both. */
+#define UART_FCR_ENABLE                                                        \
+  (COREJACK_UART_FCR_FIFO_ENABLE_MASK | COREJACK_UART_FCR_RX_FIFO_RESET_MASK | \
+   COREJACK_UART_FCR_TX_FIFO_RESET_MASK)
 
 static inline void mmio_write8(uintptr_t addr, uint8_t value) {
   *(volatile uint8_t *)addr = value;
@@ -26,18 +24,19 @@ void uart_init(uintptr_t uart_base, uint32_t core_clk_hz, uint32_t baud) {
 
   divisor = (core_clk_hz + (8u * baud)) / (16u * baud);
 
-  mmio_write8(uart_base + UART_LCR, UART_LCR_DLAB);
-  mmio_write8(uart_base + UART_DLL, (uint8_t)(divisor & 0xffu));
-  mmio_write8(uart_base + UART_DLM, (uint8_t)((divisor >> 8) & 0xffu));
-  mmio_write8(uart_base + UART_LCR, UART_LCR_8N1);
-  mmio_write8(uart_base + UART_FCR, UART_FCR_ENABLE);
+  mmio_write8(uart_base + COREJACK_UART_LCR_OFFSET, COREJACK_UART_LCR_DLAB_MASK);
+  mmio_write8(uart_base + UART_DLL_OFFSET, (uint8_t)(divisor & 0xffu));
+  mmio_write8(uart_base + UART_DLM_OFFSET, (uint8_t)((divisor >> 8) & 0xffu));
+  mmio_write8(uart_base + COREJACK_UART_LCR_OFFSET, UART_LCR_8N1);
+  mmio_write8(uart_base + COREJACK_UART_FCR_OFFSET, UART_FCR_ENABLE);
 }
 
 void uart_putc(uintptr_t uart_base, char c) {
-  while ((mmio_read8(uart_base + UART_LSR) & UART_LSR_THR_EMPTY) == 0u) {
+  while ((mmio_read8(uart_base + COREJACK_UART_LSR_OFFSET) &
+          COREJACK_UART_LSR_THR_EMPTY_MASK) == 0u) {
   }
 
-  mmio_write8(uart_base + UART_THR, (uint8_t)c);
+  mmio_write8(uart_base + COREJACK_UART_THR_OFFSET, (uint8_t)c);
 }
 
 void uart_puts(uintptr_t uart_base, const char *str) {

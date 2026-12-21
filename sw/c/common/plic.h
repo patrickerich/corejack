@@ -3,7 +3,9 @@
 
 #include <stdint.h>
 
-#define PLIC0_BASE 0x0c000000u
+#include "corejack_regs.h"
+
+#define PLIC0_BASE COREJACK_PLIC_BASE_ADDR
 
 /* Platform interrupt source IDs (PLIC source 0 is reserved by the spec). */
 #define PLIC_SRC_UART0 1u

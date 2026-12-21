@@ -1,0 +1,49 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// The PULP CLINT register bank (deps/clint/src/clint_reg_top.sv), which
+// rtl/platform/soc_clint.sv instantiates.
+
+addrmap clint {
+  name = "Core-local interruptor (CLINT)";
+  desc = "Machine timer and software interrupts. The bank has registers for two harts;
+          CoreJack has one, hart 0.";
+
+  default regwidth = 32;
+  default sw = rw;
+  default hw = r;
+
+  external reg {
+    name = "Machine software interrupt pending";
+    field { desc = "Raises the hart's software interrupt while set."; } p = 0;
+  } msip[2] @ 0x0;
+
+  external reg {
+    name = "Timer compare, hart 0, low word";
+    field { desc = "The timer interrupt is raised while mtime >= mtimecmp."; } value[32] = 0;
+  } mtimecmp_low0 @ 0x4000;
+
+  external reg {
+    name = "Timer compare, hart 0, high word";
+    field {} value[32] = 0;
+  } mtimecmp_high0 @ 0x4004;
+
+  external reg {
+    name = "Timer compare, hart 1, low word";
+    field {} value[32] = 0;
+  } mtimecmp_low1 @ 0x4008;
+
+  external reg {
+    name = "Timer compare, hart 1, high word";
+    field {} value[32] = 0;
+  } mtimecmp_high1 @ 0x400C;
+
+  external reg {
+    name = "Timer, low word";
+    field { desc = "Counts up at half the core clock."; hw = rw; } value[32] = 0;
+  } mtime_low @ 0xBFF8;
+
+  external reg {
+    name = "Timer, high word";
+    field { hw = rw; } value[32] = 0;
+  } mtime_high @ 0xBFFC;
+};

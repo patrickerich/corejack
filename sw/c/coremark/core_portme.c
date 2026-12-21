@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
+#include "corejack_regs.h"
 #include "coremark.h"
 #include "platform.h"
 #include "uart.h"
 
-#define CLINT_MTIME_LO 0x0200bff8u
-#define CLINT_MTIME_HI 0x0200bffcu
+#define CLINT_MTIME_LO (COREJACK_CLINT_BASE_ADDR + COREJACK_CLINT_MTIME_LOW_OFFSET)
+#define CLINT_MTIME_HI (COREJACK_CLINT_BASE_ADDR + COREJACK_CLINT_MTIME_HIGH_OFFSET)
 #define MTIME_HZ (COREJACK_CORE_CLK_HZ / 2u)
 
 volatile ee_s32 seed1_volatile = COREMARK_SEED;

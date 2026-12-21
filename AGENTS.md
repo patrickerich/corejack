@@ -56,6 +56,7 @@ make sim-run-sw SW_APP=hello_world # build a bare-metal app and run it in sim (n
 make axi-smoke                     # full fabric/platform simulation regression set
 make sw-build SW_APP=<app>         # build software only
 make support-matrix                # regenerate docs/source/support_matrix.rst from descriptors
+make registers                     # regenerate sw/common/corejack_regs.h from rdl/
 
 # FPGA / debug (needs Vivado; debug needs OpenOCD + riscv gdb)
 make fpga-bit CORE=<core> BOARD=<board>
@@ -70,6 +71,7 @@ Before opening a PR, run the cheapest relevant checks (see
 ```bash
 make python-tests
 make support-matrix-check
+make registers-check
 make board-check BOARD=axku5 && make target-check BOARD=axku5
 make smoke                         # and `make axi-smoke` for platform-path changes
 ```
@@ -121,6 +123,11 @@ than `ubuntu-latest`.
   `tb/verilator_sim_waivers.vlt` for testbench-caused warnings) and have no
   global `-Wno-*`, so a new warning fails the simulation build as well.
   Verible (`make tool-verible`) is the intended style tool, not yet enforced.
+- Memory-mapped registers are described once, in SystemRDL under `rdl/`. Change the
+  description with the RTL, run `make registers`, and commit the regenerated
+  `sw/common/corejack_regs.h`; software uses its macros instead of its own
+  addresses and offsets. See
+  [Register Map](https://patrickerich.github.io/corejack/registers.html).
 - Changing a descriptor's support status requires regenerating
   `docs/source/support_matrix.rst` and committing it with the change; promote status
   only after [Core Acceptance Checklist](https://patrickerich.github.io/corejack/core_acceptance_checklist.html)

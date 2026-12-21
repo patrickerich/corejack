@@ -1,5 +1,6 @@
 #include <stdint.h>
 
+#include "corejack_regs.h"
 #include "printf.h"
 #include "platform.h"
 #include "sim_ctrl.h"
@@ -9,7 +10,7 @@
 #define BENCH_SMOKE_EXPECT_STATE 0xf5efd121u
 #define BENCH_SMOKE_EXPECT_ACCUM 0x24ff9bbdu
 
-#define CLINT_MTIME_LO 0x0200bff8u
+#define CLINT_MTIME_LO (COREJACK_CLINT_BASE_ADDR + COREJACK_CLINT_MTIME_LOW_OFFSET)
 #define CYCLES_PER_MTIME_TICK 2u
 
 /* Read the shared timer on every core, including those without mcycle.

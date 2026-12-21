@@ -1,0 +1,55 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// The riscv-dbg window (deps/riscv-dbg/src/dm_mem.sv) for one hart and a 64-bit
+// bus. These are not the debug module registers a debugger reaches over JTAG.
+
+addrmap debug_mem {
+  name = "Debug module window";
+  desc = "Used by a hart in debug mode, which runs the debug ROM. Other software has no
+          reason to access it.";
+
+  default regwidth = 32;
+  default sw = w;
+  default hw = r;
+
+  external reg { name = "Hart halted"; field {} hart[32]; } halted @ 0x100;
+  external reg { name = "Hart runs a command"; field {} hart[32]; } going @ 0x108;
+  external reg { name = "Hart resumes"; field {} hart[32]; } resuming @ 0x110;
+  external reg { name = "Hart took an exception"; field {} hart[32]; } exception @ 0x118;
+
+  external reg {
+    name = "Jump to the work to do";
+    field { sw = r; hw = w; } instr[32];
+  } whereto @ 0x300;
+
+  external reg {
+    name = "Code of the abstract command";
+    field { sw = r; hw = w; } instr[32];
+  } abstract_cmd[10] @ 0x338;
+
+  external reg {
+    name = "Program buffer";
+    field { sw = r; hw = w; } instr[32];
+  } progbuf[8] @ 0x360;
+
+  external reg {
+    name = "Abstract command data";
+    field { sw = rw; hw = rw; } data[32];
+  } data[2] @ 0x380;
+
+  external reg {
+    name = "Flags for hart 0";
+    default sw = r;
+    default hw = w;
+    regwidth = 8;
+    field { desc = "Run the command."; } go[0:0];
+    field { desc = "Leave debug mode."; } resume[1:1];
+  } flags @ 0x400;
+
+  external mem {
+    name = "Debug ROM";
+    mementries = 40;
+    memwidth = 32;
+    sw = r;
+  } rom @ 0x800;
+};

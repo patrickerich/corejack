@@ -5,7 +5,8 @@ zephyr_sources(
 zephyr_sources_ifdef(CONFIG_SOC_COREJACK_SERV spin_cpu_idle.c)
 zephyr_sources_ifdef(CONFIG_SOC_COREJACK_VEER_EL2 veer_el2_reset_hook.S)
 
-zephyr_include_directories(.)
+# sw/common holds the generated register header, shared with bare-metal software.
+zephyr_include_directories(. ../../../../common)
 
 # CoreJack's iDMA driver, built when the app enables DMA and the devicetree has
 # the iDMA (every board except SERV's).
