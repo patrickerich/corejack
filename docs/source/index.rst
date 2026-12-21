@@ -63,6 +63,8 @@ FPGA And Debug
 
 -  :doc:`FPGA software flow <fpga_sw_flow>` - build, program, load, and run
    software on FPGA.
+-  :doc:`FPGA resource utilization and timing <fpga_metrics>` - compare routed
+   SoC resource counts and setup slack across cores on both boards.
 -  :doc:`FPGA debug stepping <fpga_debug_stepping>` - OpenOCD/GDB stepping flow
    for debug-capable cores.
 -  :doc:`FPGA hardware smoke <fpga_hardware_smoke>` - hardware validation flow
@@ -126,6 +128,7 @@ Core-Specific Notes
    :caption: FPGA And Debug
 
    fpga_sw_flow
+   fpga_metrics
    fpga_debug_stepping
    fpga_hardware_smoke
    riscv_dbg_integration

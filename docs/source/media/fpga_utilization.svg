@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 286" role="img"
+     aria-labelledby="title description">
+  <!-- SPDX-License-Identifier: Apache-2.0 -->
+  <title id="title">Peak share of device resources across supported CoreJack builds</title>
+  <desc id="description">Arty A7-100T and AXKU5 respectively use up to 60.0% and 56.9% of
+    block RAM, 44.2% and 20.2% of LUTs, 18.0% and 7.6% of flip-flops, and 6.7% and 0.9%
+    of DSPs. Each track represents 100% of that resource on the device.</desc>
+  <style>
+    svg { background: #fff }
+    text { font: 16px sans-serif; fill: #18324a; font-variant-numeric: tabular-nums }
+    .heading { font-size: 19px; font-weight: bold }
+    .value { font-weight: bold; text-anchor: end }
+    .track { fill: #dee7ef }
+    .arty { fill: #1d639e }
+    .axku { fill: #087766 }
+    @media (prefers-color-scheme: dark) {
+      svg { background: #131416 }
+      text { fill: #e2e8f0 }
+      .track { fill: #354456 }
+      .arty { fill: #72baf5 }
+      .axku { fill: #58ceba }
+    }
+  </style>
+  <defs>
+    <!-- 250 units per track, 2.5 units per percentage point. -->
+    <g id="tracks" class="track">
+      <rect y="0" width="250" height="12" rx="2"/>
+      <rect y="60" width="250" height="12" rx="2"/>
+      <rect y="120" width="250" height="12" rx="2"/>
+      <rect y="180" width="250" height="12" rx="2"/>
+    </g>
+  </defs>
+  <g transform="translate(0 70)">
+    <text y="10">BRAM</text>
+    <text y="70">LUTs</text>
+    <text y="130">FFs</text>
+    <text y="190">DSPs</text>
+  </g>
+  <g transform="translate(78 70)" class="arty">
+    <text y="-48" class="heading">Arty A7-100T</text>
+    <use href="#tracks"/>
+    <text y="-9">CVA6</text><text x="250" y="-9" class="value">60.0%</text>
+    <rect width="150" height="12" rx="2"/>
+    <text y="51">CVA6</text><text x="250" y="51" class="value">44.2%</text>
+    <rect y="60" width="110.5" height="12" rx="2"/>
+    <text y="111">CVA6</text><text x="250" y="111" class="value">18.0%</text>
+    <rect y="120" width="45" height="12" rx="2"/>
+    <text y="171">CVA6</text><text x="250" y="171" class="value">6.7%</text>
+    <rect y="180" width="16.75" height="12" rx="2"/>
+  </g>
+  <g transform="translate(380 70)" class="axku">
+    <text y="-48" class="heading">AXKU5</text>
+    <use href="#tracks"/>
+    <text y="-9">CVA6</text><text x="250" y="-9" class="value">56.9%</text>
+    <rect width="142.25" height="12" rx="2"/>
+    <text y="51">VeeR EL2</text><text x="250" y="51" class="value">20.2%</text>
+    <rect y="60" width="50.5" height="12" rx="2"/>
+    <text y="111">VeeR EL2</text><text x="250" y="111" class="value">7.6%</text>
+    <rect y="120" width="19" height="12" rx="2"/>
+    <text y="171">CVA6</text><text x="250" y="171" class="value">0.9%</text>
+    <rect y="180" width="2.25" height="12" rx="1"/>
+  </g>
+</svg>

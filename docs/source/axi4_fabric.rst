@@ -495,6 +495,9 @@ acceptance set report ``DESIGN_TIMING_MET=1``. The meaningful figure is
 spans every path group and normally resolves to a lone JTAG/IO endpoint, so it
 understates how much headroom the SoC logic actually has.
 
+See :doc:`fpga_metrics` for the latest published comparison of resource
+utilization and timing. The table below records the earlier crossbar baseline.
+
 SoC-clock slack (``CORE_CLK_WNS_NS``) from the 2026-11-29 acceptance run of
 the tree committed as ``89f3b82``, with ``mem_ss_pkg::MemNumBanksDefault`` = 8
 and a 40 ns period:
