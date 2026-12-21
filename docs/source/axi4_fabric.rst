@@ -30,16 +30,13 @@ the crossbar.
 
 The three AXI initiators enter a PULP ``axi_xbar`` system crossbar. The crossbar
 decodes each initiator's address independently and routes the request to one of
-the fabric targets:
+five fabric targets:
 
 -  RAM through ``soc_axi_to_mem`` (debug SBA and any other fabric-routed RAM
    access)
--  UART through ``soc_axi_to_apb``
+-  UART and the iDMA configuration window through one ``soc_axi_to_apb``
 -  debug module register/ROM window through ``soc_axi_to_dm``
 -  CLINT (``rtl/platform/soc_clint.sv``) through ``soc_axi_to_reg``
--  the iDMA configuration window through a second ``soc_axi_to_apb`` into the
-   accelerator socket's APB CSR leg (``corejack_idma_socket_adapter`` converts
-   to the ``idma_reg32_3d`` register interface internally)
 -  the PLIC (``rtl/platform/soc_plic.sv``) through a second ``soc_axi_to_reg``;
    it aggregates the platform interrupt sources (UART and the iDMA
    completion interrupt) onto each core's machine external
@@ -107,12 +104,27 @@ UART                ``UartBaseAddr``  ``0x10000000`` ``0x00001000``
 RAM                 ``RamBaseAddr``   ``0x80000000`` ``RamWords * 4``
 =================== ================= ============== ================
 
-The decode windows are exclusive at the upper bound: ``[base, base + size)``.
-The static address-map check (``make axi-addr-map-check``) verifies that these
-windows are non-overlapping.
+The decode windows exclude the upper bound (``[base, base + size)``).
+``make axi-addr-map-check`` checks for overlaps and verifies that only UART
+and iDMA share a crossbar target.
 
 .. image:: media/corejack_soc_memory_map.svg
    :alt: Memory Map
+
+Shared APB bridge
+-----------------
+
+Two independent crossbar rules route the UART and iDMA windows to target
+1. The gaps between windows still reach the crossbar's decode error slave.
+The bridge serializes accesses to the two peripherals, so a UART wait
+state can delay an iDMA register access. The iDMA data path continues to
+use its dedicated SRAM ports.
+
+For each 32-bit transfer, ``soc_axi_to_apb`` subtracts the peripheral base
+address and selects the matching window. Only the selected peripheral sees
+``PSEL`` and ``PENABLE`` and supplies ready, data and error responses.
+APB port 0 drives the UART and port 1 drives the accelerator socket's CSR
+interface. The iDMA adapter converts these accesses to the register bus.
 
 Peripheral access widths
 ------------------------
@@ -120,7 +132,8 @@ Peripheral access widths
 Use an aligned 32-bit read for the PLIC claim register and iDMA
 ``NEXT_ID_0``. An AXI byte, halfword or doubleword read touching either
 register returns ``SLVERR`` without claiming an interrupt or launching a
-transfer. The bridge checks the width on the bus. A core that widens a load
+transfer. The APB bridge applies this check to all nine-bit aliases of
+``NEXT_ID_0`` within the DMA window only. A core that widens a load
 to a word before presenting it to the fabric can still trigger the read.
 
 On writes, the register and APB bridges skip each 32-bit word whose byte

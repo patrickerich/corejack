@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 module soc_axi_to_apb #(
-  parameter logic [31:0] BaseAddr = 32'h0,
+  parameter int unsigned NumPeripherals = 1,
+  parameter logic [NumPeripherals-1:0][31:0] BaseAddr = '0,
+  parameter logic [NumPeripherals-1:0][31:0] WindowSize = '1,
+  // Only this peripheral has a read-sensitive word (disabled by default).
+  parameter int unsigned WordReadPort = 0,
   parameter logic [31:0] WordReadOffset = '1,
   parameter logic [31:0] WordReadMask = '1,
   // AXI slave-port types. Default to the platform initiator-side types; the
@@ -19,8 +23,8 @@ module soc_axi_to_apb #(
 
   input  axi_req_t                   s_axi_req_i,
   output axi_resp_t                  s_axi_rsp_o,
-  output soc_bus_pkg::soc_apb_req_t  m_apb_req_o,
-  input  soc_bus_pkg::soc_apb_resp_t m_apb_rsp_i
+  output soc_bus_pkg::soc_apb_req_t  [NumPeripherals-1:0] m_apb_req_o,
+  input  soc_bus_pkg::soc_apb_resp_t [NumPeripherals-1:0] m_apb_rsp_i
 );
   import axi_pkg::*;
 
@@ -54,10 +58,15 @@ module soc_axi_to_apb #(
   logic         rd_req;
   logic         wr_req;
   logic         arb_read;
+  soc_bus_pkg::soc_apb_req_t  apb_req;
+  soc_bus_pkg::soc_apb_resp_t apb_rsp;
+  logic [NumPeripherals-1:0] apb_hit;
+  logic [31:0] word_read_addr;
 
   assign rd_req   = s_axi_req_i.ar_valid;
   assign wr_req   = s_axi_req_i.aw_valid && s_axi_req_i.w_valid;
   assign arb_read = rd_req && (!wr_req || rr_prefer_read_q);
+  assign word_read_addr = s_axi_req_i.ar.addr[31:0] - BaseAddr[WordReadPort];
 
   // Word address: PSTRB selects the bytes within it.
   function automatic logic [31:0] active_addr(input logic second);
@@ -82,10 +91,32 @@ module soc_axi_to_apb #(
   logic skip_write;
   assign skip_write = op_write_q && (active_strb(second_q) == '0);
 
+  // Decode the registered transfer in both APB phases, including wait states.
+  // Keep the request independent of combinational peripheral responses.
+  for (genvar i = 0; i < NumPeripherals; i++) begin : gen_apb_ports
+    logic [31:0] offset;
+    assign offset = apb_req.paddr - BaseAddr[i];
+    assign apb_hit[i] = offset < WindowSize[i];
+
+    always_comb begin
+      m_apb_req_o[i] = apb_req;
+      m_apb_req_o[i].paddr = offset;
+      m_apb_req_o[i].psel = apb_req.psel && apb_hit[i];
+      m_apb_req_o[i].penable = apb_req.penable && apb_hit[i];
+    end
+  end
+
+  always_comb begin
+    apb_rsp = '{pready: 1'b1, pslverr: 1'b1, prdata: '0};
+    for (int unsigned i = 0; i < NumPeripherals; i++) begin
+      if (apb_hit[i]) apb_rsp = m_apb_rsp_i[i];
+    end
+  end
+
   always_comb begin
     s_axi_rsp_o = '0;
-    m_apb_req_o = '{
-      paddr:   active_addr(second_q) - BaseAddr,
+    apb_req = '{
+      paddr:   active_addr(second_q),
       pprot:   '0,
       psel:    1'b0,
       penable: 1'b0,
@@ -112,12 +143,12 @@ module soc_axi_to_apb #(
       // Reject invalid beats before any APB transfer, including reads that
       // would trigger a side effect at the wrong width. Skip unstroked words.
       StateSetup: begin
-        m_apb_req_o.psel = !err_q && !skip_write;
+        apb_req.psel = !err_q && !skip_write;
       end
 
       StateAccess: begin
-        m_apb_req_o.psel    = 1'b1;
-        m_apb_req_o.penable = 1'b1;
+        apb_req.psel    = 1'b1;
+        apb_req.penable = 1'b1;
       end
 
       StateWriteResp: begin
@@ -168,8 +199,9 @@ module soc_axi_to_apb #(
             split_q    <= (s_axi_req_i.ar.size == axi_pkg::size_t'(3)) &&
                           !s_axi_req_i.ar.addr[2];
             err_q      <= (s_axi_req_i.ar.len != '0) || (s_axi_req_i.ar.size > 3'd3) ||
-                soc_bus_pkg::invalid_word_read(s_axi_req_i.ar.addr[31:0] - BaseAddr,
-                                               s_axi_req_i.ar.size, WordReadOffset, WordReadMask);
+                ((word_read_addr < WindowSize[WordReadPort]) &&
+                 soc_bus_pkg::invalid_word_read(word_read_addr, s_axi_req_i.ar.size,
+                                                WordReadOffset, WordReadMask));
             r_q.data   <= '0;
             rr_prefer_read_q <= 1'b0;  // just served a read; favor a write next
             state_q    <= StateSetup;
@@ -199,13 +231,13 @@ module soc_axi_to_apb #(
         end
 
         StateAccess: begin
-          if (m_apb_rsp_i.pready) begin
-            err_q <= err_q | m_apb_rsp_i.pslverr;
+          if (apb_rsp.pready) begin
+            err_q <= err_q | apb_rsp.pslverr;
             if (!op_write_q) begin
               if (active_high_lane(second_q)) begin
-                r_q.data[63:32] <= m_apb_rsp_i.prdata;
+                r_q.data[63:32] <= apb_rsp.prdata;
               end else begin
-                r_q.data[31:0] <= m_apb_rsp_i.prdata;
+                r_q.data[31:0] <= apb_rsp.prdata;
               end
             end
 
@@ -214,14 +246,12 @@ module soc_axi_to_apb #(
               state_q  <= StateSetup;
             end else if (op_write_q) begin
               b_q.id   <= aw_q.id;
-              b_q.resp <= (err_q | m_apb_rsp_i.pslverr) ? axi_pkg::RESP_SLVERR
-                                                        : axi_pkg::RESP_OKAY;
+              b_q.resp <= (err_q | apb_rsp.pslverr) ? axi_pkg::RESP_SLVERR : axi_pkg::RESP_OKAY;
               b_q.user <= '0;
               state_q  <= StateWriteResp;
             end else begin
               r_q.id   <= ar_q.id;
-              r_q.resp <= (err_q | m_apb_rsp_i.pslverr) ? axi_pkg::RESP_SLVERR
-                                                        : axi_pkg::RESP_OKAY;
+              r_q.resp <= (err_q | apb_rsp.pslverr) ? axi_pkg::RESP_SLVERR : axi_pkg::RESP_OKAY;
               r_q.last <= 1'b1;
               r_q.user <= '0;
               state_q  <= StateReadResp;

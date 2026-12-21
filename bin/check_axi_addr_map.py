@@ -107,9 +107,16 @@ def main() -> int:
             return 1
         windows.append((idx, start, end, base_name.removesuffix("BaseAddr").lower()))
 
-    indices = [idx for idx, *_ in windows]
-    if len(indices) != len(set(indices)):
-        print("ERROR: duplicate AXI fabric target index", file=sys.stderr)
+    # UART and DMA have distinct windows on the same APB bridge. Every
+    # other target still owns exactly one window.
+    ports = values.get("FabricAxiPorts", 0)
+    indices = {idx for idx, *_ in windows}
+    if len(windows) != values.get("FabricAddrRules") or indices != set(range(ports)):
+        print("ERROR: AXI address rules do not cover the configured targets", file=sys.stderr)
+        return 1
+    apb = [name for idx, _, _, name in windows if idx == 1]
+    if sorted(apb) != ["dma", "uart"] or len(windows) != ports + 1:
+        print("ERROR: only UART and DMA may share AXI target 1", file=sys.stderr)
         return 1
 
     sorted_windows = sorted(windows, key=lambda item: item[1])

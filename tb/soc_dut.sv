@@ -255,7 +255,7 @@ module soc_dut #(
   // ports use the wider master-side AXI types.
   localparam int unsigned CoreAxiPorts   = AxiNumInitiators;
   // Copy of soc_top's FabricAxiPorts; the check below fails if the two differ.
-  localparam int unsigned FabricAxiPorts = 6;
+  localparam int unsigned FabricAxiPorts = 5;
 
   initial begin
     assert (i_soc_top.gen_platform.CoreAxiPorts == CoreAxiPorts)
