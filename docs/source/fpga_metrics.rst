@@ -1,0 +1,108 @@
+FPGA Resource Utilization and Timing
+====================================
+
+All **17 supported builds** routed successfully and met timing at **25 MHz**
+in the 21 December 2026 snapshot. The SERV configurations used the fewest LUTs
+and flip-flops on both boards. The smallest setup margin was **4.663 ns** for
+CORE-V-Wally (``cvw``) on the Arty A7-100T.
+
+Each row measures the **complete SoC** after routing, including the board
+wrapper, memory, interconnect, peripherals and selected core. The ``cvw``,
+``picorv32`` and ``serv`` builds include the :doc:`UART SRAM loader <uart_sram_loader>`.
+The other builds use JTAG for software loading. Compare rows on the same board
+to see how changing the core and its integration affects the design.
+
+Device capacity
+---------------
+
+Block RAM takes the largest share of device capacity on both boards. The
+AXKU5 configuration has four times the SoC SRAM of the Arty. With CVA6,
+the AXKU5 uses 273 of 480 block RAM tiles (56.9%), while the Arty uses
+81 of 135 (60.0%).
+
+.. figure:: media/fpga_utilization.svg
+   :alt: Peak BRAM, LUT, flip-flop and DSP use is 60.0%, 44.2%, 18.0% and 6.7%
+         on the Arty, and 56.9%, 20.2%, 7.6% and 0.9% on the AXKU5.
+
+   Each bar shows the highest usage among supported builds as a fraction of
+   the device total. The label names the core in that build. On the AXKU5,
+   VeeR EL2 uses the most logic while CVA6 uses the most block RAM and DSPs.
+
+The tables are sorted by LUT count. **BRAM36** counts each RAMB36 as one
+block and each RAMB18 as half a block. **Core WNS** is the worst setup slack
+between endpoints clocked by ``core_clk_raw``. **Design WNS** covers every
+path group, including JTAG and I/O. Both are in nanoseconds. Larger positive
+values mean more timing margin.
+
+Digilent Arty A7-100T
+---------------------
+
+The ``xc7a100tcsg324-1`` provides 63,400 LUTs, 126,800 flip-flops, 135 BRAM36
+tiles and 240 DSPs. The SoC has 256 KiB of SRAM. :doc:`VeeR EL2 <veer_el2>`
+is supported only on the AXKU5.
+
+.. csv-table::
+   :file: media/fpga_arty_a7_100t.csv
+   :header-rows: 1
+   :widths: auto
+
+:download:`Download Arty A7-100T results (CSV) <media/fpga_arty_a7_100t.csv>`
+
+ALINX AXKU5
+-----------
+
+The ``xcku5p-ffvb676-2-e`` provides 216,960 LUTs, 433,920 flip-flops, 480
+BRAM36 tiles and 1,824 DSPs. The SoC has 1 MiB of SRAM. All nine builds
+leave the device's 64 UltraRAM blocks unused.
+
+.. csv-table::
+   :file: media/fpga_axku5.csv
+   :header-rows: 1
+   :widths: auto
+
+:download:`Download AXKU5 results (CSV) <media/fpga_axku5.csv>`
+
+Reading the timing results
+--------------------------
+
+CVW has the smallest core-clock margin on each board. Its worst path goes
+from the core reset register on the rising edge to a register-file reset pin
+on the falling edge. That allows **20 ns** of the 40 ns clock period. On the
+Arty, routing alone accounts for 13.821 ns of the 14.495 ns data path delay.
+Subtracting the slack from a full period would give a misleading estimate of
+maximum frequency.
+
+On the AXKU5, CV32E40X has the smallest **design** margin at 11.333 ns.
+That path ends at the ``jtag_tdo`` output. The same build has 30.773 ns of
+**core** margin. Use Core WNS to compare SoC clock paths and Design WNS to
+check the tightest setup constraint anywhere in the design.
+
+Build provenance and reproduction
+---------------------------------
+
+Vivado 2025.2.1 produced these results. The Arty Ibex and CVA6 manifests
+record commit ``286d6ab``, and the other 15 record ``31916c9``. All manifests
+record local changes and the same hash of tracked design inputs, computed
+by :repofile:`bin/design_input_hash.sh`.
+
+.. code-block:: text
+
+   7638c1b095ca3c6f25b8ee3de4e39a473c487c8345b82efa546dd773755c8822
+
+To reproduce a row, build the selected configuration and extract its routed
+reports. For example, the Arty CVW build uses the loader.
+
+.. code-block:: bash
+
+   make fpga-bit BOARD=arty_a7_100t CORE=cvw UART_LOADER=1
+   make fpga-metrics
+
+With existing reports, only ``make fpga-metrics`` is needed. It writes
+``build/fpga/metrics.csv``. See :ref:`compare-fpga-builds` for filters and
+manifest checks. The published tables and figure are a fixed snapshot.
+When refreshing them, check coverage against the :doc:`support_matrix`,
+verify the ``inputs`` column reads ``match`` throughout, and use the device
+totals from Vivado's placed utilization reports for the percentages.
+
+These are implementation results. The separate :doc:`fpga_hardware_smoke`
+flow verifies software execution on the boards.

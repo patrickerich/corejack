@@ -53,6 +53,16 @@ support-matrix: ## generate docs/source/support_matrix.rst from descriptors
 support-matrix-check:
 	@$(PY) bin/render_support_matrix.py --check
 
+# Only explicit selectors should narrow the scan. Ignore the single-build defaults.
+FPGA_METRICS_CSV ?= $(FPGA_BUILD_DIR)/metrics.csv
+METRICS_DIR_ORIGINS = $(origin FPGA_REPORT_DIR) $(origin FPGA_WORK_ROOT)
+fpga-metrics: ## summarize existing routed Vivado reports and write FPGA_METRICS_CSV
+	@$(PY) bin/fpga_metrics.py --out "$(FPGA_METRICS_CSV)" \
+		$(if $(filter-out file,$(origin BOARD)),--board "$(BOARD)") \
+		$(if $(filter-out file,$(origin CORE)),--core "$(CORE)") \
+		$(if $(filter-out file,$(METRICS_DIR_ORIGINS)),--report-dir "$(FPGA_REPORT_DIR)")
+## defaults to all supported builds with reports, optionally filter by BOARD and/or CORE
+
 version-check: ## verify all .core files agree on a single VLNV version
 	@$(PY) bin/bump_version.py --check
 
@@ -136,4 +146,4 @@ clean: sw-clean ## remove simulation and generated outputs
 distclean: clean ## clean + remove tools and bender dependencies
 	@rm -rf "$(TOOLS_DIR)" .bender
 
-.PHONY: check-tools new-board new-core support-matrix support-matrix-check version-check bump-version drawio-svg python-tests flist validate-target list-targets target-config board-check core-check target-check plan clean distclean
+.PHONY: check-tools new-board new-core support-matrix support-matrix-check fpga-metrics version-check bump-version drawio-svg python-tests flist validate-target list-targets target-config board-check core-check target-check plan clean distclean

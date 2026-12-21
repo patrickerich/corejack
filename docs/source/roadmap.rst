@@ -48,11 +48,9 @@ Platform pieces:
    simulation preload loads each bank's interleaved hex image via ``$readmemh``
    inside ``soc_mem_bank``.
 -  ``riscv-dbg`` (``dmi_jtag`` + ``dm_top``) and CLINT are integrated in ``soc_top``.
--  Bitstreams close timing at the conservative ``25 MHz`` default with the
-   ``axi_xbar`` crossbar on both boards; all fourteen combinations in the default
-   FPGA acceptance set report timing met. The figure to quote is the SoC clock's
-   own slack (``CORE_CLK_WNS_NS``), not the whole-design WNS; :doc:`axi4_fabric`
-   has the per-combination figures and how they are produced.
+-  All 17 supported configurations close timing at the default ``25 MHz``
+   with the ``axi_xbar`` crossbar. See :doc:`fpga_metrics` for resource counts
+   and the core-clock and whole-design slack for each build.
 -  OpenOCD enumerates and examines the RISC-V target over external JTAG;
    GDB loads an ELF into SRAM through the debug module SBA path.
 -  ``hello_world`` runs from SRAM and prints through the platform APB UART at

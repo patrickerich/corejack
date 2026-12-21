@@ -116,6 +116,48 @@ generated target directly:
 
    make -C build/fpga/axku5/ibex/fusesoc-fpga pgm
 
+.. _compare-fpga-builds:
+
+Compare FPGA Builds
+-------------------
+
+See :doc:`fpga_metrics` for the published comparison and downloadable tables.
+
+Run ``make fpga-metrics`` to print a summary and write ``build/fpga/metrics.csv``.
+It reads the routed reports already produced by ``make fpga-bit`` or
+``make fpga-report``. It needs neither Vivado nor a connected board.
+
+By default the command scans all supported board and core combinations in
+their descriptor-defined work directories. Set ``BOARD``, ``CORE``, or both to
+filter the results. Each run replaces the output CSV. Set ``FPGA_METRICS_CSV``
+to keep a separate snapshot.
+
+.. code:: bash
+
+   make fpga-metrics
+   make fpga-metrics BOARD=arty_a7_100t FPGA_METRICS_CSV=build/fpga/arty.csv
+   make fpga-metrics CORE=ibex FPGA_METRICS_CSV=build/fpga/ibex.csv
+
+For a single board and core, you can also pass ``FPGA_REPORT_DIR`` to read an
+experimental build. Scans skip missing report directories with a warning.
+A missing explicitly selected build, an incomplete report pair, or a malformed
+report fails the command before it replaces the CSV.
+
+* Resource counts come from the inclusive top-level row in
+  ``utilization_hier.rpt``. BRAM36 equivalents count each RAMB18 as half a RAMB36.
+  The CSV also records the individual counts and leaves URAM blank on devices
+  whose reports omit that column.
+* ``timing_key.txt`` gives the constrained core clock period and worst setup
+  slack (WNS) in ns. Core WNS covers paths within ``core_clk_raw``. Design WNS
+  includes other groups such as JTAG and I/O. A negative design WNS gives
+  ``Met=0`` and stays in the results. MHz is the configured frequency.
+  Half-cycle paths make a maximum frequency estimate from WNS unreliable.
+* ``Inputs`` compares the bitstream manifest's design input hash with this
+  checkout (``match`` or ``different``). Missing hashes and backfilled manifests
+  give ``unknown``. Check this field before comparing builds across revisions.
+  The CSV includes the Vivado version, device, report directory and available
+  manifest details, including the commit and dirty-tree flag.
+
 Add A Software Test
 -------------------
 
