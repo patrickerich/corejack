@@ -1,10 +1,10 @@
 #include "plic.h"
 
 /* Standard RISC-V PLIC layout (single M-mode context, context 0). */
-#define PLIC_PRIORITY(src) (PLIC0_BASE + 4u * (src))
-#define PLIC_ENABLE(src)   (PLIC0_BASE + 0x2000u + 4u * ((src) / 32u))
-#define PLIC_THRESHOLD     (PLIC0_BASE + 0x200000u)
-#define PLIC_CLAIM         (PLIC0_BASE + 0x200004u)
+#define PLIC_PRIORITY(src) (PLIC0_BASE + COREJACK_PLIC_PRIORITY_OFFSET(src))
+#define PLIC_ENABLE(src)   (PLIC0_BASE + COREJACK_PLIC_ENABLE_OFFSET((src) / 32u))
+#define PLIC_THRESHOLD     (PLIC0_BASE + COREJACK_PLIC_THRESHOLD_OFFSET)
+#define PLIC_CLAIM         (PLIC0_BASE + COREJACK_PLIC_CLAIM_OFFSET)
 
 static inline uint32_t mmio_read32(uint32_t addr) {
   return *(volatile uint32_t *)(uintptr_t)addr;

@@ -389,6 +389,38 @@ Two things are intentionally **not** done:
    latency. Raising it means editing vendored
    core RTL and needs to be a deliberate, separately validated change.
 
+Register Descriptions (SystemRDL)
+---------------------------------
+
+Every memory-mapped register is described once, in `SystemRDL
+<https://www.accellera.org/downloads/standards/systemrdl>`__ under ``rdl/``, and
+other representations are generated from it with `PeakRDL
+<https://peakrdl.readthedocs.io/>`__. The descriptions are hierarchical: a
+top-level SoC address map instantiates one file per block.
+
+-  **CoreJack-owned blocks** may also generate their register RTL. New
+   peripherals start this way, with GPIO as the first candidate. The block's
+   behavior stays hand-written around the generated registers. Existing
+   blocks such as ``soc_plic`` keep their RTL unless there is a reason to change
+   it.
+-  **External blocks** (UART, iDMA, CLINT, the debug module window, and
+   memory-mapped registers inside cores, such as the VeeR EL2 interrupt
+   controller) are description-only and never generate RTL.
+
+Order of work:
+
+1. **Done:** describe the existing registers, generate the C header and the
+   :doc:`register map page <registers>` from them, and move the bare-metal and
+   Zephyr code to that header. ``make registers-check`` compares the addresses
+   with the RTL in CI.
+2. Generate the register RTL for the first new CoreJack-owned peripheral. The
+   generated RTL is committed, so what reaches the gates stays readable in the
+   repository, and CI fails if it is out of date. This makes register blocks the
+   one exception to the rule that all RTL is hand-written and that Python never
+   generates RTL; ``README.md``, ``AGENTS.md`` and :doc:`about` change with it.
+3. Add the UVM register model once a UVM testbench exists to use it. The current
+   testbenches are cocotb, so nothing would exercise it before then.
+
 Software Ecosystem
 ------------------
 

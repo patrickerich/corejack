@@ -53,6 +53,26 @@ support-matrix: ## generate docs/source/support_matrix.rst from descriptors
 support-matrix-check:
 	@$(PY) bin/render_support_matrix.py --check
 
+# Registers are described in rdl/. raw-header is a PeakRDL plugin, so call it
+# through the module of the venv that has it.
+REGISTER_HEADER := sw/common/corejack_regs.h
+define REGISTER_PREP
+@"$(VENV_PY)" -c 'import peakrdl, peakrdl_rawheader' 2>/dev/null || { echo "Error: PeakRDL not found. Run: source ./sourceme.sh && pip install -r requirements.txt"; exit 1; }
+endef
+RENDER_REGISTERS = "$(VENV_PY)" -m peakrdl raw-header rdl/corejack.rdl -I rdl --template rdl/corejack_regs.h.mako -o
+
+registers: ## generate sw/common/corejack_regs.h from the SystemRDL in rdl/
+	$(REGISTER_PREP)
+	@$(RENDER_REGISTERS) "$(REGISTER_HEADER)"
+	@echo "Wrote $(REGISTER_HEADER)"
+
+registers-check: deps-base ## check the register header is current and rdl/ matches the RTL
+	$(REGISTER_PREP)
+	@mkdir -p build
+	@$(RENDER_REGISTERS) build/corejack_regs.h
+	@diff -u "$(REGISTER_HEADER)" build/corejack_regs.h || { echo "$(REGISTER_HEADER) is stale; run make registers"; exit 1; }
+	@"$(VENV_PY)" bin/check_registers.py
+
 # Only explicit selectors should narrow the scan. Ignore the single-build defaults.
 FPGA_METRICS_CSV ?= $(FPGA_BUILD_DIR)/metrics.csv
 METRICS_DIR_ORIGINS = $(origin FPGA_REPORT_DIR) $(origin FPGA_WORK_ROOT)
@@ -146,4 +166,4 @@ clean: sw-clean ## remove simulation and generated outputs
 distclean: clean ## clean + remove tools and bender dependencies
 	@rm -rf "$(TOOLS_DIR)" .bender
 
-.PHONY: check-tools new-board new-core support-matrix support-matrix-check fpga-metrics version-check bump-version drawio-svg python-tests flist validate-target list-targets target-config board-check core-check target-check plan clean distclean
+.PHONY: check-tools new-board new-core support-matrix support-matrix-check registers registers-check fpga-metrics version-check bump-version drawio-svg python-tests flist validate-target list-targets target-config board-check core-check target-check plan clean distclean

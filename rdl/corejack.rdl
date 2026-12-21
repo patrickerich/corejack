@@ -1,0 +1,24 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Top-level register map of the CoreJack SoC: every block of memory-mapped
+// registers, at the address soc_top gives it. `make registers` generates the C
+// header from it and `make registers-check` compares it with the RTL.
+
+`include "external/clint.rdl"
+`include "external/debug_mem.rdl"
+`include "external/idma.rdl"
+`include "external/uart.rdl"
+`include "external/veer_el2_pic.rdl"
+`include "platform/plic.rdl"
+
+addrmap corejack {
+  name = "CoreJack SoC";
+  desc = "Memory-mapped registers as a hart sees them.";
+
+  debug_mem    debug_mem    @ 0x0000_0000;
+  idma         idma         @ 0x0100_0000;
+  clint        clint        @ 0x0200_0000;
+  plic         plic         @ 0x0C00_0000;
+  uart         uart         @ 0x1000_0000;
+  veer_el2_pic veer_el2_pic @ 0xF00C_0000;
+};

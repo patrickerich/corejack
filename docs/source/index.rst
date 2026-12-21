@@ -51,6 +51,8 @@ Adding Hardware
    notes and design rationale for moving to an AXI4-native fabric.
 -  :doc:`Memory subsystem redesign <mem_ss_redesign>` - port-owned,
    multi-outstanding banked SRAM subsystem and the arbitration it provides.
+-  :doc:`Register map <registers>` - every memory-mapped register, and how to
+   change one.
 
 Simulation
 ----------
@@ -120,6 +122,7 @@ Core-Specific Notes
    axi4_fabric
    axi4_fabric_migration
    mem_ss_redesign
+   registers
 
 .. toctree::
    :hidden:

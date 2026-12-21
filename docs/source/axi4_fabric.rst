@@ -108,6 +108,8 @@ The decode windows exclude the upper bound (``[base, base + size)``).
 ``make axi-addr-map-check`` checks for overlaps and verifies that only UART
 and iDMA share a crossbar target.
 
+The registers inside these windows are listed in :doc:`registers`.
+
 .. image:: media/corejack_soc_memory_map.svg
    :alt: Memory Map
 

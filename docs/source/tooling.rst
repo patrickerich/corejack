@@ -436,6 +436,8 @@ reproducibility:
 -  FuseSoC from venv/requirements: ``2.4.6``
 -  cocotb from venv/requirements: ``2.0.1``
 -  pytest from venv/requirements: ``9.0.3``
+-  PeakRDL from venv/requirements: ``peakrdl-cli`` ``1.5.0``,
+   ``peakrdl-rawheader`` ``0.3.0``, ``systemrdl-compiler`` ``1.33.0``
 -  Bender: ``0.31.0``
 -  CMake: ``3.30.5``
 -  Vivado: ``2025.2.1``

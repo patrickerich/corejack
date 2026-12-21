@@ -6,11 +6,10 @@
 #include "sim_ctrl.h"
 #include "uart.h"
 
-/* The UART's 16550 interrupt-enable register; bit 1 raises the interrupt
+/* The UART's 16550 interrupt-enable register; THR_EMPTY raises the interrupt
  * line whenever the transmit holding register is empty, which makes it a
  * deterministic PLIC source once the console output has drained. */
-#define UART_IER           (UART0_BASE + 0x04u)
-#define UART_IER_THR_EMPTY 0x02u
+#define UART_IER (UART0_BASE + COREJACK_UART_IER_OFFSET)
 
 #define MSTATUS_MIE (1u << 3)
 #define MIE_MEIE    (1u << 11)
@@ -97,7 +96,7 @@ void corejack_external_vector(void) {
 static int run_case_poll(void) {
   uint32_t id = 0u;
 
-  mmio_write8(UART_IER, UART_IER_THR_EMPTY);
+  mmio_write8(UART_IER, COREJACK_UART_IER_THR_EMPTY_MASK);
   for (uint32_t i = 0; i < SPIN_LIMIT && id == 0u; i++) {
     id = plic_claim();
   }
@@ -120,7 +119,7 @@ static int run_case_poll(void) {
 static int run_case_masked(void) {
   ext_seen = 0u;
   plic_set_threshold(7u);
-  mmio_write8(UART_IER, UART_IER_THR_EMPTY);
+  mmio_write8(UART_IER, COREJACK_UART_IER_THR_EMPTY_MASK);
 
   for (volatile uint32_t i = 0; i < MASKED_WAIT_ITERS; i++) {
   }

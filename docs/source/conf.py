@@ -11,6 +11,8 @@ Build with `make docs`; `make docs-serve` to view, `make docs-preview` to
 edit with live reload.
 """
 
+from pathlib import Path
+
 from docutils import nodes
 
 project = "CoreJack"
@@ -19,7 +21,16 @@ copyright = "CoreJack contributors"
 
 extensions = [
     "sphinx_copybutton",
+    "sphinx_peakrdl",
 ]
+
+# registers.rst renders the register map from the SystemRDL in rdl/. The
+# extension can also build a separate PeakRDL HTML site; one copy is enough.
+RDL_DIR = Path(__file__).resolve().parents[2] / "rdl"
+peakrdl_input_files = [str(RDL_DIR / "corejack.rdl")]
+peakrdl_incdirs = [str(RDL_DIR)]
+peakrdl_html_enable = False
+peakrdl_default_link_to = "doc"
 
 html_theme = "furo"
 html_title = "CoreJack"

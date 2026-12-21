@@ -1,0 +1,49 @@
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "bin"))
+
+import check_registers  # noqa: E402
+
+SOC_TOP = ROOT / "rtl/top/soc_top.sv"
+DTS = ROOT / "sw/zephyr/dts/riscv/corejack/corejack_rv32_common.dtsi"
+
+
+def edited(source: Path, tmp_path: Path, old: str, new: str) -> Path:
+    text = source.read_text(encoding="utf-8")
+    assert old in text
+    copy = tmp_path / source.name
+    copy.write_text(text.replace(old, new), encoding="utf-8")
+    return copy
+
+
+def test_register_map_matches_soc_top_and_devicetree() -> None:
+    blocks = check_registers.load_blocks()
+    assert check_registers.check_soc_top(blocks, SOC_TOP) == []
+    assert check_registers.check_dts(blocks, DTS) == []
+
+
+def test_moved_block_is_reported(tmp_path: Path) -> None:
+    soc_top = edited(SOC_TOP, tmp_path, "UartBaseAddr = 32'h1000_0000", "UartBaseAddr = 32'h1100_0000")
+    errors = check_registers.check_soc_top(check_registers.load_blocks(), soc_top)
+    assert errors == ["base address of uart: RDL 0x10000000, source 0x11000000"]
+
+
+def test_new_plic_source_is_reported(tmp_path: Path) -> None:
+    soc_top = edited(SOC_TOP, tmp_path, "PlicNumSources = 2", "PlicNumSources = 3")
+    errors = check_registers.check_soc_top(check_registers.load_blocks(), soc_top)
+    assert errors == ["plic: 2 sources in RDL, 3 in soc_top"]
+
+
+def test_moved_devicetree_node_is_reported(tmp_path: Path) -> None:
+    dts = edited(DTS, tmp_path, "timer@200bff8", "timer@2004000")
+    errors = check_registers.check_dts(check_registers.load_blocks(), dts)
+    assert errors == [f"{dts.name} node timer: RDL 0x200bff8, source 0x2004000"]
+
+
+def test_missing_and_moved_registers_are_reported() -> None:
+    errors = check_registers.compare("uart", {"lcr": 0xC, "spr": 0x1C}, {"lcr": 0x10})
+    assert errors == ["uart lcr: RDL 0xc, source 0x10", "uart spr: RDL 0x1c, source absent"]

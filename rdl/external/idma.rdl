@@ -1,0 +1,86 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// The PULP iDMA register frontend (deps/idma/target/rtl/idma_reg32_3d.hjson) and
+// the status register that rtl/platform/corejack_idma_socket_adapter.sv adds to
+// its window. The frontend decodes nine address bits, so its registers repeat
+// every 0x200 bytes below irq_status.
+
+addrmap idma {
+  name = "iDMA";
+  desc = "System DMA for copies within RAM. CoreJack has one transfer stream, so only
+          entry 0 of status, next_id and done_id is in use; the others read as zero.";
+
+  default regwidth = 32;
+  default sw = rw;
+  default hw = r;
+
+  external reg {
+    name = "Transfer configuration";
+    desc = "0 selects a plain one-dimensional copy.";
+    field { desc = "Decouple the read from the write address channel."; } decouple_aw[0:0] = 0;
+    field { desc = "Decouple reads from writes."; } decouple_rw[1:1] = 0;
+    field { desc = "Limit the source burst length."; } src_reduce_len[2:2] = 0;
+    field { desc = "Limit the destination burst length."; } dst_reduce_len[3:3] = 0;
+    field { desc = "Longest source burst, as a power of two."; } src_max_llen[6:4] = 0;
+    field { desc = "Longest destination burst, as a power of two."; } dst_max_llen[9:7] = 0;
+    field { desc = "Enable the second and third dimension."; } enable_nd[11:10] = 0;
+    field { desc = "Source protocol; 0 is AXI."; } src_protocol[14:12] = 0;
+    field { desc = "Destination protocol; 0 is AXI."; } dst_protocol[17:15] = 0;
+  } conf @ 0x0;
+
+  external reg {
+    name = "Engine status";
+    field { desc = "Nonzero while the engine is busy."; sw = r; hw = w; } busy[10];
+  } status[16] @ 0x4;
+
+  external reg {
+    name = "Launch";
+    desc = "Use an aligned 32-bit read. Any other read of this register returns an error and
+            launches nothing.";
+    field {
+      desc = "A read launches the configured copy and returns its ID, or 0 if the copy is
+              rejected.";
+      sw = r; hw = rw; onread = ruser;
+    } id[32];
+  } next_id[16] @ 0x44;
+
+  external reg {
+    name = "Last completed transfer";
+    field { desc = "ID of the copy that completed last."; sw = r; hw = w; } id[32];
+  } done_id[16] @ 0x84;
+
+  external reg { name = "Destination address"; field {} value[32] = 0; } dst_addr_low @ 0xD0;
+  external reg { name = "Source address";      field {} value[32] = 0; } src_addr_low @ 0xD8;
+  external reg { name = "Length in bytes";     field {} value[32] = 0; } length_low @ 0xE0;
+
+  external reg {
+    name = "Destination stride, dimension 2"; field {} value[32] = 0;
+  } dst_stride_2_low @ 0xE8;
+  external reg {
+    name = "Source stride, dimension 2"; field {} value[32] = 0;
+  } src_stride_2_low @ 0xF0;
+  external reg {
+    name = "Repetitions, dimension 2"; field {} value[32] = 0;
+  } reps_2_low @ 0xF8;
+  external reg {
+    name = "Destination stride, dimension 3"; field {} value[32] = 0;
+  } dst_stride_3_low @ 0x100;
+  external reg {
+    name = "Source stride, dimension 3"; field {} value[32] = 0;
+  } src_stride_3_low @ 0x108;
+  external reg {
+    name = "Repetitions, dimension 3"; field {} value[32] = 0;
+  } reps_3_low @ 0x110;
+
+  external reg {
+    name = "Completion and error flags";
+    desc = "Added by CoreJack. Both flags are sticky and cleared separately.";
+    default hw = rw;
+    default onwrite = woclr;
+    field {
+      desc = "A copy completed. Drives PLIC source 2, so clear it before completing the
+              interrupt at the PLIC.";
+    } done[0:0] = 0;
+    field { desc = "A launch was rejected, or the memory path returned an error."; } error[1:1] = 0;
+  } irq_status @ 0xF00;
+};

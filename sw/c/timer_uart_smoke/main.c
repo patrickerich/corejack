@@ -1,14 +1,15 @@
 #include <stdint.h>
 
+#include "corejack_regs.h"
 #include "printf.h"
 #include "platform.h"
 #include "sim_ctrl.h"
 #include "uart.h"
 
-#define CLINT_MTIMECMP_LO 0x02004000u
-#define CLINT_MTIMECMP_HI 0x02004004u
-#define CLINT_MTIME_LO    0x0200bff8u
-#define CLINT_MTIME_HI    0x0200bffcu
+#define CLINT_MTIMECMP_LO (COREJACK_CLINT_BASE_ADDR + COREJACK_CLINT_MTIMECMP_LOW0_OFFSET)
+#define CLINT_MTIMECMP_HI (COREJACK_CLINT_BASE_ADDR + COREJACK_CLINT_MTIMECMP_HIGH0_OFFSET)
+#define CLINT_MTIME_LO    (COREJACK_CLINT_BASE_ADDR + COREJACK_CLINT_MTIME_LOW_OFFSET)
+#define CLINT_MTIME_HI    (COREJACK_CLINT_BASE_ADDR + COREJACK_CLINT_MTIME_HIGH_OFFSET)
 
 #define MSTATUS_MIE (1u << 3)
 #define MIE_MTIE    (1u << 7)

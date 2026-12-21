@@ -3,7 +3,9 @@
 
 #include <stdint.h>
 
-#define UART0_BASE 0x10000000u
+#include "corejack_regs.h"
+
+#define UART0_BASE COREJACK_UART_BASE_ADDR
 
 void uart_init(uintptr_t uart_base, uint32_t core_clk_hz, uint32_t baud);
 void uart_putc(uintptr_t uart_base, char c);

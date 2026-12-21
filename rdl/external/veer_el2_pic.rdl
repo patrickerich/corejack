@@ -1,0 +1,47 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// VeeR EL2's built-in interrupt controller (deps/veer_el2/design/el2_pic_ctrl.sv,
+// described in deps/veer_el2/docs/source/interrupts.md). CoreJack configures it
+// with one source, ID 1. There is no register for the reserved ID 0.
+
+addrmap veer_el2_pic {
+  name = "VeeR EL2 interrupt controller";
+  desc = "Inside the core, so it exists only with CORE=veer_el2. Its only source is the PLIC
+          output; the startup code enables it once and software then uses the PLIC.";
+
+  default regwidth = 32;
+  default sw = rw;
+  default hw = r;
+
+  external reg {
+    name = "Priority of source 1";
+    field { desc = "0 disables the source."; } priority[4] = 0;
+  } meipl1 @ 0x4;
+
+  external reg {
+    name = "Interrupt pending";
+    field { desc = "Source 1 is pending."; sw = r; hw = w; } source1[1:1] = 0;
+  } meip0 @ 0x1000;
+
+  external reg {
+    name = "Enable of source 1";
+    field {} inten = 0;
+  } meie1 @ 0x2004;
+
+  external reg {
+    name = "Controller configuration";
+    field { desc = "Reverse the priority order."; } priord = 0;
+  } mpiccfg @ 0x3000;
+
+  external reg {
+    name = "Gateway of source 1";
+    field { desc = "Active low."; } polarity[0:0] = 0;
+    field { desc = "Edge-triggered."; } type_edge[1:1] = 0;
+  } meigwctrl1 @ 0x4004;
+
+  external reg {
+    name = "Gateway clear of source 1";
+    field { desc = "Any write clears the pending bit of an edge-triggered source."; sw = w; }
+      clear[32];
+  } meigwclr1 @ 0x5004;
+};

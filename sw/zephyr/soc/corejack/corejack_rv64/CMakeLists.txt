@@ -3,7 +3,8 @@ zephyr_sources(
   ${ZEPHYR_BASE}/soc/common/riscv-privileged/vector.S
 )
 
-zephyr_include_directories(.)
+# sw/common holds the generated register header, shared with bare-metal software.
+zephyr_include_directories(. ../../../../common)
 
 # CoreJack's iDMA driver, built when the app enables DMA and the devicetree has
 # the iDMA (every board except SERV's).
