@@ -79,6 +79,11 @@ For the default target this resolves to:
 
    build/fpga/axku5/ibex/fusesoc-fpga/
 
+For a single board and core, set ``FPGA_WORK_ROOT`` to select a different
+build directory. A Make command-line value takes precedence over the
+environment. Leave it unset for multi-core sweeps so each core gets its
+own directory. FuseSoC cleans the selected directory when rebuilding.
+
 ``make fpga-bit`` also writes ``.corejack_bitstream_manifest`` in the work root.
 The manifest records the selected core/board, bitstream path, bitstream
 timestamp and SHA-256, git commit information, dirty-tree status, a hash of the
@@ -375,6 +380,16 @@ use the helper directly. Its ``--app`` option also accepts comma-separated names
 
    bin/fpga_debug_acceptance.sh --board arty_a7_100t --cores ibex --uart "$UART_DEV" \
      --app hello_world,dma_smoke,plic_smoke --skip-sim --skip-bit
+
+For an existing build in a custom directory, pass the same work root
+to the helper. It checks the manifest, programs the FPGA and reports
+the bitstream path using that directory.
+
+.. code:: bash
+
+   FPGA_WORK_ROOT="$PWD/build/custom/arty_a7_100t/ibex" \
+     bin/fpga_debug_acceptance.sh --board arty_a7_100t --cores ibex \
+       --uart "$UART_DEV" --app hello_world,dma_smoke,plic_smoke --skip-sim --skip-bit
 
 .. _bench-smoke-csv:
 

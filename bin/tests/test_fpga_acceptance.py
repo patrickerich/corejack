@@ -34,6 +34,9 @@ def bench(tmp_path: Path) -> Path:
         """#!/bin/bash
 set -eu
 target=$1
+if [[ $target == fpga-pgm && -n ${REAL_MAKE:-} ]]; then
+  exec "$REAL_MAKE" -n MAKE=echo "$@"
+fi
 shift
 export "$@"
 echo "$target ${SW_APP:-}" >> calls
@@ -86,7 +89,6 @@ esac
 def run_acceptance(bench: Path, *args: str) -> subprocess.CompletedProcess[str]:
     make = shutil.which("make")
     assert make
-    # The board descriptor overrides environment variables in the real Makefile.
     return subprocess.run(
         [
             make,
@@ -107,12 +109,86 @@ def run_acceptance(bench: Path, *args: str) -> subprocess.CompletedProcess[str]:
     )
 
 
+@pytest.mark.parametrize("override", ["default", "empty", "environment", "command"])
+def test_fpga_work_root_precedence(bench: Path, override: str) -> None:
+    # Use the real Makefile. Even a dry run executes recursive Make commands.
+    args = ["make", "BOARD=arty_a7_100t", "CORE=cvw"]
+    env = {"PATH": os.environ["PATH"], "PYTHON": sys.executable}
+    root = bench / "build/fpga/arty_a7_100t/cvw/fusesoc-fpga"
+    if override == "empty":
+        env["FPGA_WORK_ROOT"] = ""
+    if override in ("environment", "command"):
+        root = bench / "custom"
+        env["FPGA_WORK_ROOT"] = str(root)
+    if override == "command":
+        root = bench / "explicit"
+        args.append(f"FPGA_WORK_ROOT={root}")
+
+    def run(*targets: str) -> str:
+        return subprocess.run(
+            [*args, *targets], cwd=bench, env=env, text=True, capture_output=True,
+            check=True, timeout=20,
+        ).stdout
+
+    commands = run("-n", "-o", "deps-core", "MAKE=echo", "fpga-bit", "fpga-report", "fpga-pgm")
+    assert f'--work-root "{root}"' in commands
+    assert f'--manifest "{root}/.corejack_bitstream_manifest"' in commands
+    assert f'"{root}/reports"' in commands
+    assert f'-C "{root}" pgm' in commands
+    assert f"FPGA_WORK_ROOT={root}" in run("target-config").splitlines()
+
+
+@pytest.mark.parametrize("matching", [True, False])
+def test_skip_bit_programs_only_verified_work_root(bench: Path, matching: bool) -> None:
+    root = bench / "custom"
+    root.mkdir()
+    bit = root / "corejack_corejack_platform_1.0.bit"
+    bit.touch()
+    recorded = bit if matching else bench / bit.name
+    recorded.touch()
+    (root / ".corejack_bitstream_manifest").write_text(
+        f"BOARD=arty_a7_100t\nCORE=cvw\nCORE_TYPE=7\nUART_LOADER=1\nBITSTREAM={recorded}\n"
+    )
+    # Keep the mock for firmware and use the real programming recipe with a dry run.
+    make = shutil.which("make")
+    assert make
+    result = subprocess.run(
+        [
+            "bin/fpga_debug_acceptance.sh", "--board", "arty_a7_100t", "--cores", "cvw",
+            "--skip-bit", "--skip-sim", "--skip-run",
+        ],
+        cwd=bench,
+        env={
+            "PATH": f"{bench / 'bin'}:{os.environ['PATH']}",
+            "PYTHON": sys.executable,
+            "REAL_MAKE": make,
+            "FPGA_WORK_ROOT": "custom/",
+        },
+        text=True,
+        capture_output=True,
+        timeout=20,
+    )
+    if not matching:
+        assert result.returncode != 0
+        assert "stale or mismatched bitstream" in result.stderr
+        assert " pgm" not in result.stdout
+        return
+    assert result.returncode == 0, result.stderr
+    assert f'-C "{root}" pgm' in result.stdout
+    assert f"work_root={root}" in result.stdout
+    assert f"bitstream={bit}" in result.stdout
+
+
 def test_sweep_reuses_build_and_keeps_each_capture(bench: Path) -> None:
     apps = ["hello_world", "dma_smoke", "plic_smoke"]
+    reports = bench / "reports"
+    reports.mkdir()
+    (reports / "timing_key.txt").write_text("CORE_CLK_WNS_NS=2.5\nDESIGN_TIMING_MET=1\n")
     result = run_acceptance(
         bench, "fpga-accept", "FPGA_ACCEPT_CORES=cvw", f"FPGA_ACCEPT_APPS={' '.join(apps)}"
     )
     assert result.returncode == 0, result.stderr
+    assert "core_clk_wns=2.5ns" in result.stdout
     calls = (bench / "calls").read_text().splitlines()
     assert sum(line.startswith("fpga-bit ") for line in calls) == 1
     assert sum(line.startswith("fpga-pgm ") for line in calls) == len(apps)
