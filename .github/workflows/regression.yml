@@ -1,11 +1,7 @@
 name: regression
 
-# The full `make axi-smoke` gate, split across machines. Locally it is 22
-# simulations run back to back -- about 25 minutes on four cores. Here the thirteen
-# focused simulations take one runner and the nine-core sweep takes one runner
-# each, so wall time is the slowest job rather than the sum. See
-# docs/source/simulation.rst for what each simulation covers and why 22
-# simulations produce 46 cocotb tests.
+# Split the full `make axi-smoke` gate across machines and run the PLIC and
+# DMA firmware on every core. See docs/source/simulation.rst for coverage.
 #
 # `smoke.yml` stays the fast gate on every PR (about a minute). This is the
 # heavier one, and runs only on PRs that touch the RTL, testbenches, software,
@@ -52,8 +48,7 @@ jobs:
           echo "cores=$(printf '%s' "$list" | jq -Rc 'split(" ")')" >> "$GITHUB_OUTPUT"
           echo "matrix: $list"
 
-  # The thirteen focused simulations plus the address-map check: everything
-  # `make axi-smoke` runs before its per-core sweep.
+  # The focused simulations and address-map check that precede the core sweep.
   focused:
     # Pinned for setup-verilator; see smoke.yml.
     runs-on: ubuntu-24.04
@@ -129,7 +124,7 @@ jobs:
           # Exercise PicoRV32's reset stack with less than the default 1 MiB.
           make core-reset-sim BOARD=arty_a7_100t
 
-  # `hello_world` on each core in AXI_SMOKE_CORES, one runner apiece.
+  # Keep all three apps on the same runner to reuse the core's Verilator model.
   cores:
     needs: core-list
     # Pinned for setup-verilator; see smoke.yml.
@@ -140,6 +135,8 @@ jobs:
       fail-fast: false
       matrix:
         core: ${{ fromJSON(needs.core-list.outputs.cores) }}
+    env:
+      CORE: ${{ matrix.core }}
     steps:
       - name: Checkout
         uses: actions/checkout@v6
@@ -204,4 +201,18 @@ jobs:
         run: |
           touch .tools/FUSESOC_IGNORE
           source ./sourceme.sh
-          make sim-run-sw CORE=${{ matrix.core }} SW_APP=hello_world
+          make sim-run-sw CORE="$CORE" SW_APP=hello_world
+
+      # hello_world already prepared this core's dependencies, as in sim-sweep.
+      - name: Run plic_smoke on ${{ matrix.core }}
+        shell: bash
+        run: |
+          source ./sourceme.sh
+          make -o deps-core sim-run-sw CORE="$CORE" SW_APP=plic_smoke
+
+      # SERV and CVW need more than the default million cycles for DMA.
+      - name: Run dma_smoke on ${{ matrix.core }}
+        shell: bash
+        run: |
+          source ./sourceme.sh
+          make -o deps-core sim-run-sw CORE="$CORE" SW_APP=dma_smoke SIM_TIMEOUT_CYCLES=8000000

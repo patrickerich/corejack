@@ -142,19 +142,12 @@ Software and validation flow:
 -  Keep the UART SRAM loader path as the supported FPGA load flow for the
    non-debug cores (SERV, PicoRV32, CVW/Wally).
 
--  **Extend what CI covers beyond the current regression.** CI now installs a
-   prebuilt RISC-V toolchain from the ``toolchain-v2`` release and runs the full
-   ``make axi-smoke`` set: ``.github/workflows/smoke.yml`` guards every PR in about
-   a minute, and ``.github/workflows/regression.yml`` runs the thirteen focused
-   simulations plus ``hello_world`` on all nine simulation-supported cores, split across
-   runners so the wall time is about six minutes. ``axi-smoke`` is therefore
-   enforced rather than left to contributor discipline.
-
-   What still only runs locally: the other bare-metal apps (``self_check``,
-   ``plic_smoke``, ``dma_smoke``, ``timer_uart_smoke``), Zephyr, and everything
-   needing hardware or Vivado. Adding apps is cheap - another matrix axis - so
-   the question is which of them earn a place on the PR path rather than
-   whether it is possible.
+-  **Extend software coverage in CI.** The fast smoke workflow guards every
+   PR. The :doc:`simulation` regression covers the full ``make axi-smoke`` set
+   plus ``plic_smoke`` and ``dma_smoke`` on all nine cores. That brings the
+   software sweep to 27 runs using the prebuilt ``toolchain-v2`` toolchain.
+   Candidates for further coverage include ``self_check``, ``timer_uart_smoke``
+   and Zephyr. Vivado builds and hardware acceptance still run locally.
 
 Platform Architecture Direction
 -------------------------------

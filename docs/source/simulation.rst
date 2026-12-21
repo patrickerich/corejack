@@ -153,6 +153,23 @@ Simulation Targets
 ``ibex cv32e40p cv32e40s cv32e40x cva6 serv picorv32 cvw veer_el2``). Unsupported cores are intentionally excluded;
 see :doc:`support_matrix`.
 
+The :repofile:`.github/workflows/regression.yml` workflow covers the
+``axi-smoke`` set and adds two software simulations per core. Each runner
+reuses the Verilator model built for ``hello_world`` to run ``plic_smoke``
+and then ``dma_smoke`` in separate steps. The first two apps use the default
+limit of one million cycles. DMA gets eight million cycles to accommodate
+SERV and CVW. These commands reproduce the three checks for SERV.
+
+.. code:: bash
+
+   make sim-run-sw CORE=serv SW_APP=hello_world
+   make sim-run-sw CORE=serv SW_APP=plic_smoke
+   make sim-run-sw CORE=serv SW_APP=dma_smoke SIM_TIMEOUT_CYCLES=8000000
+
+SERV and PicoRV32 exercise PLIC polling and DMA transfers. Cores with an
+external interrupt input also check interrupt masking and delivery. See
+:doc:`fpga_sw_flow` for the individual software tests.
+
 ``make sim-sweep`` runs ``sim-run-sw`` for every app that ``make list-apps``
 prints on every core in ``AXI_SMOKE_CORES``, by default one run at a time, each
 with a budget of ``SIM_SWEEP_TIMEOUT_CYCLES`` (default ``8000000``; the slowest
