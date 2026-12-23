@@ -70,8 +70,10 @@ What Makes It Different
    prototyping-only memory bus. FPGA board wrappers are kept thin so
    moving between boards (or eventually toward silicon) does not
    require rewriting the SoC.
-3. **SystemVerilog throughout.** RTL is 100% hand-written
-   SystemVerilog - no generators sit between you and the gates.
+3. **SystemVerilog throughout.** RTL is hand-written SystemVerilog.
+   The one exception is the register block of a new peripheral, which is
+   generated from its SystemRDL description and committed, so it can be
+   read like the rest (see :doc:`registers`).
    This is a scope and directness choice, not a position against
    generators: Chisel, Migen/Amaranth, SpinalHDL, and similar
    generator flows are excellent tools where they pay for
@@ -174,7 +176,7 @@ Being honest about scope avoids future surprises:
    and broader regression coverage are explicit follow-up work — see
    :doc:`zephyr_bringup`.
 -  **You want a large peripheral library.** CoreJack ships exactly what
-   the platform needs (APB UART, CLINT, PLIC, banked SRAM, debug, and the
+   the platform needs (APB UART, GPIO, CLINT, PLIC, banked SRAM, debug, and the
    iDMA system DMA). LiteX is
    much better suited if peripheral variety is the point.
 -  **You want generator-driven RTL.** CoreJack favours explicit,

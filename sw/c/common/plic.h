@@ -10,6 +10,7 @@
 /* Platform interrupt source IDs (PLIC source 0 is reserved by the spec). */
 #define PLIC_SRC_UART0 1u
 #define PLIC_SRC_DMA0  2u
+#define PLIC_SRC_GPIO0 3u
 
 /* Set the priority of a source (0 disables it; the platform implements
  * priorities 0..7). */

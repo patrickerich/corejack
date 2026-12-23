@@ -57,20 +57,34 @@ support-matrix-check:
 # through the module of the venv that has it.
 REGISTER_HEADER := sw/common/corejack_regs.h
 define REGISTER_PREP
-@"$(VENV_PY)" -c 'import peakrdl, peakrdl_rawheader' 2>/dev/null || { echo "Error: PeakRDL not found. Run: source ./sourceme.sh && pip install -r requirements.txt"; exit 1; }
+@"$(VENV_PY)" -c 'import peakrdl, peakrdl_rawheader, peakrdl_regblock' 2>/dev/null || { echo "Error: PeakRDL not found. Run: source ./sourceme.sh && pip install -r requirements.txt"; exit 1; }
 endef
 RENDER_REGISTERS = "$(VENV_PY)" -m peakrdl raw-header rdl/corejack.rdl -I rdl --template rdl/corejack_regs.h.mako -o
 
-registers: ## generate sw/common/corejack_regs.h from the SystemRDL in rdl/
+# Register RTL, for the blocks CoreJack owns: $(1) is the output directory. The
+# address width covers the whole 4 KiB window, so unused offsets return an error.
+REGISTER_RTL_DIR := rtl/generated
+define RENDER_REGISTER_RTL
+@"$(VENV_PY)" -m peakrdl regblock rdl/platform/gpio.rdl --module-name soc_gpio_regs \
+	--cpuif apb4-flat --default-reset arst_n --addr-width 12 --err-if-bad-addr -o "$(1)"
+@sed -i -e 's/[[:space:]]*$$//' \
+	-e '1i // SPDX-License-Identifier: Apache-2.0\n// Generated from rdl/platform/gpio.rdl by `make registers` - do not edit by hand.\n//' \
+	"$(1)/soc_gpio_regs_pkg.sv" "$(1)/soc_gpio_regs.sv"
+endef
+
+registers: ## generate the register RTL and C header from the SystemRDL in rdl/
 	$(REGISTER_PREP)
 	@$(RENDER_REGISTERS) "$(REGISTER_HEADER)"
-	@echo "Wrote $(REGISTER_HEADER)"
+	$(call RENDER_REGISTER_RTL,$(REGISTER_RTL_DIR))
+	@echo "Wrote $(REGISTER_HEADER) and $(REGISTER_RTL_DIR)/"
 
-registers-check: deps-base ## check the register header is current and rdl/ matches the RTL
+registers-check: deps-base ## check the generated register files are current and rdl/ matches the RTL
 	$(REGISTER_PREP)
-	@mkdir -p build
+	@mkdir -p build/$(REGISTER_RTL_DIR)
 	@$(RENDER_REGISTERS) build/corejack_regs.h
 	@diff -u "$(REGISTER_HEADER)" build/corejack_regs.h || { echo "$(REGISTER_HEADER) is stale; run make registers"; exit 1; }
+	$(call RENDER_REGISTER_RTL,build/$(REGISTER_RTL_DIR))
+	@diff -ru "$(REGISTER_RTL_DIR)" "build/$(REGISTER_RTL_DIR)" || { echo "$(REGISTER_RTL_DIR) is stale; run make registers"; exit 1; }
 	@"$(VENV_PY)" bin/check_registers.py
 
 # Only explicit selectors should narrow the scan. Ignore the single-build defaults.

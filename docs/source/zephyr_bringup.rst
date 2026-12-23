@@ -43,7 +43,8 @@ Initial Target
 -  PLIC: ``0x0C000000`` (``sifive,plic-1.0.0``, machine external interrupt 11),
    sources 1 = UART and 2 = iDMA completion; the console UART is
    interrupt-driven through it. SERV has no external interrupt input, so its
-   devicetree disables the PLIC and its UART stays polled.
+   devicetree disables the PLIC and its UART stays polled. The GPIO (source 3)
+   has no Zephyr driver yet.
 
 The Zephyr app uses out-of-tree board and SoC definitions. This follows
 Zephyr's current hardware model, where board and SoC metadata are kept in

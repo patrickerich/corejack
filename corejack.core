@@ -110,6 +110,9 @@ filesets:
       - rtl/platform/corejack_idma_socket_adapter.sv
       - rtl/platform/soc_clint.sv
       - rtl/platform/soc_plic.sv
+      - rtl/generated/soc_gpio_regs_pkg.sv
+      - rtl/generated/soc_gpio_regs.sv
+      - rtl/platform/soc_gpio.sv
       - rtl/top/soc_top.sv
     file_type: systemVerilogSource
 
@@ -192,6 +195,19 @@ filesets:
   tb_plic_cocotb:
     files:
       - tb/test_plic.py : {file_type : user, copyto : .}
+
+  tb_gpio_sv:
+    files:
+      - rtl/pkg/soc_bus_pkg.sv
+      - rtl/generated/soc_gpio_regs_pkg.sv
+      - rtl/generated/soc_gpio_regs.sv
+      - rtl/platform/soc_gpio.sv
+      - tb/gpio_dut.sv
+    file_type: systemVerilogSource
+
+  tb_gpio_cocotb:
+    files:
+      - tb/test_gpio.py : {file_type : user, copyto : .}
 
   tb_mem_ss_bench_sv:
     files:
@@ -480,6 +496,22 @@ targets:
       - tb_plic_cocotb
       - lint_waivers
     toplevel: plic_dut
+
+  gpio-sim:
+    flow: sim
+    flow_options:
+      tool: verilator
+      cocotb_module: test_gpio
+      timescale: 1ns/1ps
+      verilator_options:
+        - trace_fst ? (--trace-fst --trace-structs)
+        - trace_vcd ? (--trace --trace-structs)
+    filesets:
+      - common_deps
+      - tb_gpio_sv
+      - tb_gpio_cocotb
+      - lint_waivers
+    toplevel: gpio_dut
 
   mem-ss-bench:
     flow: sim

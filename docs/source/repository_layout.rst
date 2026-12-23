@@ -8,7 +8,7 @@ RTL
 ---
 
 -  ``rtl/top/soc_top.sv`` - generic SoC top: core region, AXI4 fabric, debug,
-   APB UART, CLINT, PLIC, iDMA socket, banked SRAM, and the optional UART SRAM
+   APB UART, GPIO, CLINT, PLIC, iDMA socket, banked SRAM, and the optional UART SRAM
    loader.
 -  ``rtl/pkg/platform_pkg.sv`` - shared enums (``core_type_e``, memory map style,
    memory technology, interconnect style).
@@ -35,6 +35,8 @@ RTL
 -  ``rtl/platform/soc_uart_sram_loader.sv`` - side-path UART SRAM loader.
 -  ``rtl/platform/soc_clint.sv`` - CLINT register bank integration, timer and
    software interrupts, and the shared ``mtime`` value for core time CSRs.
+-  ``rtl/platform/soc_gpio.sv`` - GPIO with per-pin interrupts, around the
+   generated registers in ``rtl/generated/`` (``make registers``).
 -  ``rtl/platform/soc_idma.sv`` - PULP iDMA system DMA wrapper (register
    frontend, ND midend, AXI backend, burst splitter, fabric cuts), and
    ``rtl/platform/corejack_idma_socket_adapter.sv``, its accelerator-socket
@@ -64,11 +66,13 @@ Register Descriptions
    block in ``rdl/platform/`` (CoreJack RTL) and ``rdl/external/`` (dependencies).
 -  ``rdl/corejack_regs.h.mako`` - template of the generated C header
    ``sw/common/corejack_regs.h`` (``make registers``). See :doc:`registers`.
+-  ``rtl/generated/`` - register RTL generated from ``rdl/platform/gpio.rdl``.
 
 Tooling And Build Glue
 ----------------------
 
-CoreJack does not generate any RTL. The Python under ``bin/`` covers
+PeakRDL generates the register blocks in ``rtl/generated/``; all other RTL is
+hand-written. The Python under ``bin/`` covers
 build orchestration, descriptor resolution, lint/check, scaffolding,
 and host runtime - nothing that ends up as SystemVerilog.
 
@@ -107,7 +111,7 @@ Testbenches And Software
 
 -  ``tb/`` - cocotb harnesses and TB-only monitors: ``soc_dut.sv``,
    ``smoke_dut.sv``, ``axi_adapter_dut.sv``, ``uart_sram_loader_dut.sv``,
-   ``plic_dut.sv``, ``mem_ss_bench_dut.sv``, ``uart_apb_tx_monitor.sv``,
+   ``plic_dut.sv``, ``gpio_dut.sv``, ``mem_ss_bench_dut.sv``, ``uart_apb_tx_monitor.sv``,
    ``sim_ctrl_monitor.sv``, ``axi_sim_ctrl_monitor.sv``, the bus checkers
    ``obi_protocol_checker.sv`` and ``soc_axi_protocol_checker.sv``, the
    self-checking
@@ -115,13 +119,14 @@ Testbenches And Software
    (``make sv-tb``), plus the cocotb tests
    ``test_soc_sw.py``, ``test_smoke.py``, ``test_axi_adapters.py``,
    ``test_debug_integration.py``, ``test_uart_sram_loader.py``,
-   ``test_plic.py``, ``test_mem_ss_bench.py``,
+   ``test_plic.py``, ``test_gpio.py``, ``test_mem_ss_bench.py``,
    ``test_cva6_reset_isolation.py``, and ``test_core_reset.py``.
 -  ``sw/c/`` - bare-metal apps (``hello_world``, ``self_check``, ``bench_smoke``,
-   ``timer_uart_smoke``, ``dma_smoke``, ``plic_smoke``, ``mem_bw_smoke``) sharing
+   ``timer_uart_smoke``, ``dma_smoke``, ``plic_smoke``, ``gpio_smoke``,
+   ``mem_bw_smoke``) sharing
    ``sw/common/link.ld.in`` (the board-RAM-sized linker template) and the
    common runtime under ``sw/c/common/`` (UART, printf, sim_ctrl, and the
-   iDMA and PLIC drivers ``dma.{c,h}`` / ``plic.{c,h}``).
+   iDMA, PLIC and GPIO drivers ``dma.{c,h}`` / ``plic.{c,h}`` / ``gpio.{c,h}``).
 -  ``sw/zephyr/`` - out-of-tree Zephyr boards, SoC definitions, devicetree
    fragments and bindings, the iDMA driver, overlays for Zephyr's own tests,
    and the CoreJack Zephyr smoke app.

@@ -51,6 +51,9 @@ itself causes, such as the debug tests forcing ``soc_top`` signals, are waived
 in ``tb/verilator_sim_waivers.vlt``, which only the simulations that compile
 ``tb/soc_dut.sv`` read, so ``make lint-rtl`` still checks those signals.
 
+The generated register blocks in ``rtl/generated/`` keep the style of their
+generator. The few warnings they cause are waived by name for that directory.
+
 Verible remains the intended style and format tool. The repository can install
 project-local Verible tools with ``make tool-verible``. Verible checks are
 intentionally not enforced yet.

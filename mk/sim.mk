@@ -244,6 +244,22 @@ plic-sim: deps-base ## run soc_plic claim/complete and gateway regression
 		fusesoc --cores-root . run --clean --target plic-sim --tool verilator $(SIM_TRACE_FUSESOC_FLAGS) $(SIM_ASSERT_FUSESOC_FLAGS) corejack:corejack:platform $(SIM_MAKE_OPTIONS) "$${extra_args[@]}" && \
 	$(call sim_check_results,$$results)
 
+gpio-sim: deps-base ## run soc_gpio register, pin and interrupt regression
+	@wave_file="$(SIM_WAVE_FILE)"; \
+	if [ -z "$$wave_file" ]; then wave_file="$(SIM_WAVE_DIR)/gpio-sim.$(SIM_WAVE_FORMAT)"; fi; \
+	extra_args=(); \
+	if [ "$(SIM_WAVES)" = "1" ]; then \
+		mkdir -p "$$(dirname "$$wave_file")"; \
+		echo "Waveform: $$wave_file"; \
+		extra_args+=(--run_options="--trace --trace-file $$wave_file"); \
+	fi; \
+	results="$(SIM_RESULTS_DIR)/gpio-sim.xml"; \
+	mkdir -p "$(SIM_RESULTS_DIR)"; rm -f "$$results"; \
+	PATH="$(CURDIR)/.venv/bin:$$PATH" VIRTUAL_ENV="$(CURDIR)/.venv" CCACHE_DISABLE=1 \
+		COCOTB_RESULTS_FILE="$$results" \
+		fusesoc --cores-root . run --clean --target gpio-sim --tool verilator $(SIM_TRACE_FUSESOC_FLAGS) $(SIM_ASSERT_FUSESOC_FLAGS) corejack:corejack:platform $(SIM_MAKE_OPTIONS) "$${extra_args[@]}" && \
+	$(call sim_check_results,$$results)
+
 # System-level memory-bandwidth benchmark: a CPU streaming loop against a
 # concurrent iDMA copy, timed with the mcycle CSR so the figures are unaffected
 # by the baud-throttled UART. This is the instrument that sizes the fabric's
@@ -294,7 +310,7 @@ sv-tb-smoke: ## run the SV benches in the axi-smoke set
 axi-addr-map-check: ## check AXI fabric address windows for overlap
 	@$(PY) bin/check_axi_addr_map.py
 
-axi-smoke: axi-addr-map-check axi-adapter-sim uart-loader-sim plic-sim mem-ss-bench sv-tb-smoke mem-bw-bench debug-sim cva6-reset-sim core-reset-sim veer-debug-sim ## run AXI fabric regressions and supported-core SW sims
+axi-smoke: axi-addr-map-check axi-adapter-sim uart-loader-sim plic-sim gpio-sim mem-ss-bench sv-tb-smoke mem-bw-bench debug-sim cva6-reset-sim core-reset-sim veer-debug-sim ## run AXI fabric regressions and supported-core SW sims
 	@for core in $(AXI_SMOKE_CORES); do \
 		echo "AXI smoke: sim-run-sw CORE=$$core"; \
 		$(MAKE) sim-run-sw CORE="$$core" SW_APP=hello_world SIM_TIMEOUT_CYCLES="$(SIM_TIMEOUT_CYCLES)" || exit 1; \
@@ -394,4 +410,4 @@ smoke: deps-base ## run FuseSoC cocotb+Verilator smoke target
 		fusesoc --cores-root . run --clean --target smoke --tool verilator $(SIM_TRACE_FUSESOC_FLAGS) $(SIM_ASSERT_FUSESOC_FLAGS) corejack:corejack:platform $(SIM_MAKE_OPTIONS) "$${extra_args[@]}" && \
 	$(call sim_check_results,$$results)
 
-.PHONY: sim-run-sw debug-sim cva6-reset-sim core-reset-sim veer-debug-sim axi-adapter-sim uart-loader-sim plic-sim mem-ss-bench mem-bw-bench sv-tb sv-tb-smoke axi-addr-map-check axi-smoke sim-sweep sim-sweep-core smoke
+.PHONY: sim-run-sw debug-sim cva6-reset-sim core-reset-sim veer-debug-sim axi-adapter-sim uart-loader-sim plic-sim gpio-sim mem-ss-bench mem-bw-bench sv-tb sv-tb-smoke axi-addr-map-check axi-smoke sim-sweep sim-sweep-core smoke
