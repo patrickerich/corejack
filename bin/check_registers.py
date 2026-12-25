@@ -26,6 +26,7 @@ WINDOWS = {
     "clint": "Clint",
     "plic": "Plic",
     "uart": "Uart",
+    "gpio": "Gpio",
 }
 # Devicetree node name -> RDL block and register at the node's address.
 DTS_NODES = {

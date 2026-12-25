@@ -127,6 +127,11 @@ module soc_dut #(
 
   assign apb_req = '0;
 
+  // The pads as gpio_smoke needs them: an output reads back its own level, and
+  // an undriven pad is pulled low.
+  logic [soc_gpio_regs_pkg::NumPins-1:0] gpio_out;
+  logic [soc_gpio_regs_pkg::NumPins-1:0] gpio_oe;
+
   soc_top #(
     .CoreType(SocCoreType),
     .RamWords(RamWords),
@@ -141,6 +146,9 @@ module soc_dut #(
     .apb_rsp_o(apb_rsp),
     .uart_rx_i(1'b1),
     .uart_tx_o(),
+    .gpio_i(gpio_out & gpio_oe),
+    .gpio_o(gpio_out),
+    .gpio_oe_o(gpio_oe),
 `ifdef DEBUG_TEST_HOOKS
     .jtag_tck_i(dbg_jtag_tck),
     .jtag_tms_i(dbg_jtag_tms),

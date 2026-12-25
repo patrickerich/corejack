@@ -135,6 +135,19 @@ lint_off -rule UNUSEDSIGNAL -file "*/rtl/interfaces/accel_socket_if.sv" -match "
 lint_off -rule UNOPTFLAT -file "*/rtl/bus/soc_axi_to_mem.sv" -match "*'*.rd_admit'*"
 lint_off -rule UNOPTFLAT -file "*/rtl/bus/soc_axi_to_mem.sv" -match "*'*.wr_admit'*"
 
+// Generated register RTL: each register has its own always_comb and always_ff,
+// which write only that register's member of these two structs. Verilator
+// counts a struct as one variable and reports several writers.
+lint_off -rule MULTIDRIVEN -file "*/rtl/generated/*" -match "*'field_combo'*"
+lint_off -rule MULTIDRIVEN -file "*/rtl/generated/*" -match "*'field_storage'*"
+// It also has constants and signals this configuration does not use: the APB
+// interface starts on PSEL alone, takes only word addresses and ignores PPROT,
+// and the check for writes to read-only registers is switched off.
+lint_off -rule UNUSEDPARAM -file "*/rtl/generated/*" -match "*_REGS_DATA_WIDTH'*"
+lint_off -rule UNUSEDPARAM -file "*/rtl/generated/*" -match "*_REGS_SIZE'*"
+lint_off -rule UNUSEDSIGNAL -file "*/rtl/generated/*" -match "*'s_apb_*"
+lint_off -rule UNUSEDSIGNAL -file "*/rtl/generated/*" -match "*'is_valid_rw'*"
+
 // iDMA: only the error flag is needed from the N-D response payload.
 lint_off -rule UNUSEDSIGNAL -file "*/rtl/platform/soc_idma.sv" -match "*'nd_rsp'*"
 

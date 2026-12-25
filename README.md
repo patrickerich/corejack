@@ -25,10 +25,11 @@ meant to be read on the site above, not in the GitHub source view.
   APB, OBI, `riscv-dbg`, CLINT, `apb_uart`, `iDMA`), real reset domains, and
   thin board wrappers, so the same SoC structure is meaningful beyond
   prototyping.
-- **SystemVerilog throughout.** 100% hand-written SV for everything
-  that reaches the gates; Python is only build glue, descriptor
-  resolution, lint/check, scaffolding, and host runtime - never RTL
-  generation.
+- **SystemVerilog throughout.** Hand-written SV for everything that
+  reaches the gates, except the register blocks of new peripherals, which
+  are generated from SystemRDL and committed. Python is otherwise only
+  build glue, descriptor resolution, lint/check, scaffolding, and host
+  runtime.
 - **Descriptor-driven.** Small YAML files under `cfg/cores/` and
   `cfg/boards/` capture ISA, adapter, debug, clock, pin mapping, and
   programming flow. Adding a new core or board uses the `make new-core` /

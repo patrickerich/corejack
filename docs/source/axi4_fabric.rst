@@ -34,12 +34,12 @@ five fabric targets:
 
 -  RAM through ``soc_axi_to_mem`` (debug SBA and any other fabric-routed RAM
    access)
--  UART and the iDMA configuration window through one ``soc_axi_to_apb``
+-  UART, GPIO and the iDMA configuration window through one ``soc_axi_to_apb``
 -  debug module register/ROM window through ``soc_axi_to_dm``
 -  CLINT (``rtl/platform/soc_clint.sv``) through ``soc_axi_to_reg``
 -  the PLIC (``rtl/platform/soc_plic.sv``) through a second ``soc_axi_to_reg``;
-   it aggregates the platform interrupt sources (UART and the iDMA
-   completion interrupt) onto each core's machine external
+   it aggregates the platform interrupt sources (UART, the iDMA
+   completion interrupt and GPIO) onto each core's machine external
    interrupt line, with the standard RISC-V PLIC register layout (see
    `Platform Interrupts <#platform-interrupts>`__)
 
@@ -101,12 +101,13 @@ iDMA configuration  ``DmaBaseAddr``   ``0x01000000`` ``0x00001000``
 CLINT               ``ClintBaseAddr`` ``0x02000000`` ``0x00010000``
 PLIC                ``PlicBaseAddr``  ``0x0C000000`` ``0x00400000``
 UART                ``UartBaseAddr``  ``0x10000000`` ``0x00001000``
+GPIO                ``GpioBaseAddr``  ``0x10001000`` ``0x00001000``
 RAM                 ``RamBaseAddr``   ``0x80000000`` ``RamWords * 4``
 =================== ================= ============== ================
 
 The decode windows exclude the upper bound (``[base, base + size)``).
-``make axi-addr-map-check`` checks for overlaps and verifies that only UART
-and iDMA share a crossbar target.
+``make axi-addr-map-check`` checks for overlaps and verifies that only UART,
+GPIO and iDMA share a crossbar target.
 
 The registers inside these windows are listed in :doc:`registers`.
 
@@ -116,17 +117,17 @@ The registers inside these windows are listed in :doc:`registers`.
 Shared APB bridge
 -----------------
 
-Two independent crossbar rules route the UART and iDMA windows to target
+Independent crossbar rules route the UART, iDMA and GPIO windows to target
 1. The gaps between windows still reach the crossbar's decode error slave.
-The bridge serializes accesses to the two peripherals, so a UART wait
+The bridge serializes accesses to the three peripherals, so a UART wait
 state can delay an iDMA register access. The iDMA data path continues to
 use its dedicated SRAM ports.
 
 For each 32-bit transfer, ``soc_axi_to_apb`` subtracts the peripheral base
 address and selects the matching window. Only the selected peripheral sees
 ``PSEL`` and ``PENABLE`` and supplies ready, data and error responses.
-APB port 0 drives the UART and port 1 drives the accelerator socket's CSR
-interface. The iDMA adapter converts these accesses to the register bus.
+APB port 0 drives the UART, port 1 the accelerator socket's CSR
+interface and port 2 the GPIO. The iDMA adapter converts these accesses to the register bus.
 
 Peripheral access widths
 ------------------------
@@ -141,6 +142,30 @@ to a word before presenting it to the fabric can still trigger the read.
 On writes, the register and APB bridges skip each 32-bit word whose byte
 strobes are all zero. The selected words still follow the target's normal
 write rules.
+
+GPIO
+----
+
+``soc_gpio`` has 16 pins. Each pin has an output value, an output enable and an
+input that is synchronized to the SoC clock with two flip-flops. ``DATA_IN``
+always shows the synchronized pin, also while the pin is an output. Writing a
+one to a bit of ``DATA_OUT_SET`` or ``DATA_OUT_CLEAR`` changes only that output,
+so two pieces of software can drive different pins without a read-modify-write.
+
+A pin can set its flag in ``INTR_STATE`` on a rising edge, a falling edge, a high
+level, a low level, or any combination. The flag stays set until software writes
+a one to it. A level sets the flag again for as long as it lasts, and an event
+that arrives in the same cycle as the clear is kept. Flags are recorded with or
+without ``INTR_ENABLE``, so software can poll them. The enabled flags are
+combined into PLIC source 3: clear the flag before completing the interrupt at
+the PLIC.
+
+The inputs are not filtered: a bouncing button gives several edges. A pulse
+shorter than one SoC clock period can be missed.
+
+The GPIO is not connected to board pins yet. The board wrappers and the
+simulation feed each enabled output back to its own input, which is what
+``gpio_smoke`` uses. Software drives it through ``sw/c/common/gpio.h``.
 
 CLINT time counter
 ------------------
@@ -207,6 +232,9 @@ become PLIC sources instead of per-core wiring decisions:
 +-----------+-------------------------------------------------------------------------------------+
 | 2         | iDMA transfer completion (sticky flag in the socket adapter; acknowledge with a W1C |
 |           | write to DMA window offset ``0xF00`` before completing at the PLIC)                 |
++-----------+-------------------------------------------------------------------------------------+
+| 3         | GPIO (any enabled flag in ``INTR_STATE``; clear the flag before completing at the   |
+|           | PLIC)                                                                               |
 +-----------+-------------------------------------------------------------------------------------+
 
 Software drives it through ``sw/c/common/plic.h``; ``plic_smoke`` validates

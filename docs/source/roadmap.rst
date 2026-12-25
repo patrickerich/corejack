@@ -179,9 +179,9 @@ Platform Architecture Direction
    round-robin arbitration); a **system bus** (PULP ``axi_xbar`` - per-target
    arbitration, multiple outstanding requests; **this is now in place**,
    having replaced the ``soc_axi_arbiter`` + ``soc_axi_demux`` pair); and a
-   **peripheral subsystem** (one ``soc_axi_to_apb`` bridge shared by UART and
-   the iDMA registers today, with CLINT, debug registers, additional accelerator
-   registers, SPI, I2C, GPIO and timers planned). Memory-heavy initiators
+   **peripheral subsystem** (one ``soc_axi_to_apb`` bridge shared by UART,
+   GPIO and the iDMA registers today, with CLINT, debug registers, additional
+   accelerator registers, SPI, I2C and timers planned). Memory-heavy initiators
    (the RV32 CPU instruction and data paths via their native ``soc_mem_ss``
    ports, CVA6 and the iDMA via dedicated 64-bit ports, plus future
    accelerators and caches) get **two ports**: a system AXI master for
@@ -255,7 +255,7 @@ The first system IP has landed:
    M-mode subset of the RISC-V PLIC specification with the standard
    (SiFive/QEMU ``virt``) register layout at ``PlicBaseAddr``, so stock
    Zephyr/Linux PLIC drivers work unmodified. It multiplexes platform
-   interrupt sources (UART and the iDMA completion) onto the one
+   interrupt sources (UART, the iDMA completion and GPIO) onto the one
    interrupt line every core contract provides - machine external - in
    place of the vendor-specific fast-IRQ inputs only the Ibex/CV32E40\*
    family has. A hand-written controller was chosen over vendoring
@@ -280,9 +280,15 @@ The first system IP has landed:
    its memory side is not AXI, and its upstream ``udma_core`` repository is
    archived.)
 
+-  **GPIO - integrated, not on board pins yet**: ``soc_gpio``
+   (``rtl/platform/soc_gpio.sv``), 16 pins with per-pin edge and level
+   interrupts on PLIC source 3, and the first block with generated register RTL.
+   Validated by ``gpio-sim`` and the ``gpio_smoke`` app. Next: connect it to LEDs,
+   buttons or header pins on the boards, then add a Zephyr driver.
+
 Candidate near-term additions (planned, not yet started):
 
--  **More APB peripherals**: SPI, I2C, GPIO, and additional timers behind
+-  **More APB peripherals**: SPI, I2C, and additional timers behind
    the existing APB peripheral path so applications have more to talk to.
 -  **User accelerators**: small fixed-function blocks driven from C
    through MMIO, exercising the descriptor-driven build flow for custom
@@ -399,7 +405,7 @@ other representations are generated from it with `PeakRDL
 top-level SoC address map instantiates one file per block.
 
 -  **CoreJack-owned blocks** may also generate their register RTL. New
-   peripherals start this way, with GPIO as the first candidate. The block's
+   peripherals start this way; GPIO is the first. The block's
    behavior stays hand-written around the generated registers. Existing
    blocks such as ``soc_plic`` keep their RTL unless there is a reason to change
    it.
@@ -413,11 +419,10 @@ Order of work:
    :doc:`register map page <registers>` from them, and move the bare-metal and
    Zephyr code to that header. ``make registers-check`` compares the addresses
    with the RTL in CI.
-2. Generate the register RTL for the first new CoreJack-owned peripheral. The
-   generated RTL is committed, so what reaches the gates stays readable in the
-   repository, and CI fails if it is out of date. This makes register blocks the
-   one exception to the rule that all RTL is hand-written and that Python never
-   generates RTL; ``README.md``, ``AGENTS.md`` and :doc:`about` change with it.
+2. **Done:** generate the register RTL for the first new CoreJack-owned
+   peripheral, the GPIO. The generated RTL is committed, so what reaches the gates
+   stays readable in the repository, and CI fails if it is out of date. Register
+   blocks are the one exception to the rule that all RTL is hand-written.
 3. Add the UVM register model once a UVM testbench exists to use it. The current
    testbenches are cocotb, so nothing would exercise it before then.
 

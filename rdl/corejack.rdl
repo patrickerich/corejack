@@ -9,6 +9,7 @@
 `include "external/idma.rdl"
 `include "external/uart.rdl"
 `include "external/veer_el2_pic.rdl"
+`include "platform/gpio.rdl"
 `include "platform/plic.rdl"
 
 addrmap corejack {
@@ -20,5 +21,6 @@ addrmap corejack {
   clint        clint        @ 0x0200_0000;
   plic         plic         @ 0x0C00_0000;
   uart         uart         @ 0x1000_0000;
+  gpio         gpio         @ 0x1000_1000;
   veer_el2_pic veer_el2_pic @ 0xF00C_0000;
 };

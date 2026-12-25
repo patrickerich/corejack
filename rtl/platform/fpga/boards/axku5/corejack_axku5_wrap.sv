@@ -45,6 +45,8 @@ module corejack_axku5_wrap #(
   logic alert_major_internal;
   logic alert_major_bus;
   logic core_sleep;
+  logic [soc_gpio_regs_pkg::NumPins-1:0] gpio_out;
+  logic [soc_gpio_regs_pkg::NumPins-1:0] gpio_oe;
   soc_apb_req_t apb_req_unused;
   soc_apb_resp_t apb_rsp_unused;
 
@@ -114,6 +116,11 @@ module corejack_axku5_wrap #(
     .apb_rsp_o              (apb_rsp_unused),
     .uart_rx_i              (uart_rx),
     .uart_tx_o              (uart_tx),
+    // No GPIO pins on this board yet. Feed the outputs back, as pads with a
+    // pull-down would, so that gpio_smoke runs on the board.
+    .gpio_i                 (gpio_out & gpio_oe),
+    .gpio_o                 (gpio_out),
+    .gpio_oe_o              (gpio_oe),
     .jtag_tck_i             (jtag_tck),
     .jtag_tms_i             (jtag_tms),
     .jtag_trst_ni           (jtag_trst_n),

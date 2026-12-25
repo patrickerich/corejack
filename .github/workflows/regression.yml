@@ -1,7 +1,7 @@
 name: regression
 
-# Split the full `make axi-smoke` gate across machines and run the PLIC and
-# DMA firmware on every core. See docs/source/simulation.rst for coverage.
+# Split the full `make axi-smoke` gate across machines and run the PLIC, GPIO
+# and DMA firmware on every core. See docs/source/simulation.rst for coverage.
 #
 # `smoke.yml` stays the fast gate on every PR (about a minute). This is the
 # heavier one, and runs only on PRs that touch the RTL, testbenches, software,
@@ -118,12 +118,12 @@ jobs:
           touch .tools/FUSESOC_IGNORE
           source ./sourceme.sh
           make axi-addr-map-check axi-adapter-sim uart-loader-sim plic-sim \
-               mem-ss-bench sv-tb-smoke mem-bw-bench debug-sim cva6-reset-sim \
+               gpio-sim mem-ss-bench sv-tb-smoke mem-bw-bench debug-sim cva6-reset-sim \
                veer-debug-sim
           # Exercise PicoRV32's reset stack with less than the default 1 MiB.
           make core-reset-sim BOARD=arty_a7_100t
 
-  # Keep all three apps on the same runner to reuse the core's Verilator model.
+  # Keep all four apps on the same runner to reuse the core's Verilator model.
   cores:
     needs: core-list
     # Pinned for setup-verilator; see smoke.yml.
@@ -206,6 +206,13 @@ jobs:
         run: |
           source ./sourceme.sh
           make -o deps-core sim-run-sw CORE="$CORE" SW_APP=plic_smoke
+
+      # SERV needs more than the default million cycles for GPIO.
+      - name: Run gpio_smoke on ${{ matrix.core }}
+        shell: bash
+        run: |
+          source ./sourceme.sh
+          make -o deps-core sim-run-sw CORE="$CORE" SW_APP=gpio_smoke SIM_TIMEOUT_CYCLES=8000000
 
       # SERV and CVW need more than the default million cycles for DMA.
       - name: Run dma_smoke on ${{ matrix.core }}

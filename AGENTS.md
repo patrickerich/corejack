@@ -56,7 +56,7 @@ make sim-run-sw SW_APP=hello_world # build a bare-metal app and run it in sim (n
 make axi-smoke                     # full fabric/platform simulation regression set
 make sw-build SW_APP=<app>         # build software only
 make support-matrix                # regenerate docs/source/support_matrix.rst from descriptors
-make registers                     # regenerate sw/common/corejack_regs.h from rdl/
+make registers                     # regenerate the C header and register RTL from rdl/
 
 # FPGA / debug (needs Vivado; debug needs OpenOCD + riscv gdb)
 make fpga-bit CORE=<core> BOARD=<board>
@@ -103,9 +103,10 @@ than `ubuntu-latest`.
   fragments `mk/<area>.mk`. Add targets to the right fragment with a ` ## `
   help text; no Makefiles in subdirectories and no `make -C`. See
   [`CONTRIBUTING.md`](CONTRIBUTING.md) (Makefile Layout).
-- **RTL is 100% hand-written SystemVerilog.** Python under `bin/` is build glue,
-  descriptor resolution, lint/check, scaffolding, and host runtime only — it
-  **never** generates RTL.
+- **RTL is hand-written SystemVerilog, with one exception:** the register blocks
+  in `rtl/generated/` come from SystemRDL (`make registers`). Never edit those
+  files by hand. Python under `bin/` is build glue, descriptor resolution,
+  lint/check, scaffolding, and host runtime only — it **never** generates RTL.
 - **Style:** CoreJack-owned RTL follows the lowRISC/OpenTitan SV style — see
   [Coding Style](https://patrickerich.github.io/corejack/coding_style.html). One module per file (filename
   matches the module name); `logic` over `wire`/`reg`; `always_ff`/`always_comb`
@@ -125,8 +126,8 @@ than `ubuntu-latest`.
   Verible (`make tool-verible`) is the intended style tool, not yet enforced.
 - Memory-mapped registers are described once, in SystemRDL under `rdl/`. Change the
   description with the RTL, run `make registers`, and commit the regenerated
-  `sw/common/corejack_regs.h`; software uses its macros instead of its own
-  addresses and offsets. See
+  `sw/common/corejack_regs.h` and `rtl/generated/`; software uses the header's
+  macros instead of its own addresses and offsets. See
   [Register Map](https://patrickerich.github.io/corejack/registers.html).
 - Changing a descriptor's support status requires regenerating
   `docs/source/support_matrix.rst` and committing it with the change; promote status
@@ -177,6 +178,7 @@ than `ubuntu-latest`.
 | Debug module | `0x0000_0000` | `riscv-dbg`, JTAG/SBA |
 | iDMA CSR | `0x0100_0000` | APB CSR leg; IRQ status W1C at `+0xF00` |
 | CLINT | `0x0200_0000` | machine timer / software IRQ |
-| PLIC | `0x0C00_0000` | standard layout; src 1 = UART, src 2 = iDMA done |
+| PLIC | `0x0C00_0000` | standard layout; src 1 = UART, src 2 = iDMA done, src 3 = GPIO |
 | UART (APB) | `0x1000_0000` | 16550, 115200 baud; sim_ctrl magic at `0x1000_2000` |
+| GPIO (APB) | `0x1000_1000` | `soc_gpio`, 16 pins; not wired to board pins yet |
 | RAM | `0x8000_0000` | banked 64-bit SRAM (`soc_mem_ss`), board-sized |

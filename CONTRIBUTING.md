@@ -108,7 +108,7 @@ the promotion gate for simulation, FPGA, debug, and Zephyr status.
 Memory-mapped registers are described in SystemRDL under `rdl/`. After changing a
 register in the RTL, or updating a dependency that has registers, update its
 description, run `make registers`, and commit the regenerated
-`sw/common/corejack_regs.h`. See
+`sw/common/corejack_regs.h` and `rtl/generated/`. See
 [Register Map](https://patrickerich.github.io/corejack/registers.html).
 
 ## FPGA And Hardware Work
