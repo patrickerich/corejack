@@ -3,6 +3,9 @@
  * includes its CPU description first, then this file.
  */
 
+#include <zephyr/dt-bindings/gpio/gpio.h>
+#include <zephyr/dt-bindings/input/input-event-codes.h>
+
 / {
 	model = "CoreJack on AXKU5";
 	compatible = "corejack,corejack-axku5";
@@ -13,10 +16,45 @@
 		zephyr,flash = &flash0;
 		zephyr,sram = &sram0;
 	};
+
+	buttons {
+		compatible = "gpio-keys";
+
+		key2: button_0 {
+			gpios = <&gpio0 8 GPIO_ACTIVE_LOW>;
+			label = "KEY2";
+			zephyr,code = <INPUT_KEY_0>;
+		};
+
+		key3: button_1 {
+			gpios = <&gpio0 9 GPIO_ACTIVE_LOW>;
+			label = "KEY3";
+			zephyr,code = <INPUT_KEY_1>;
+		};
+
+		key4: button_2 {
+			gpios = <&gpio0 10 GPIO_ACTIVE_LOW>;
+			label = "KEY4";
+			zephyr,code = <INPUT_KEY_2>;
+		};
+	};
+
+	/* The names that Zephyr's samples use. */
+	aliases {
+		sw0 = &key2;
+		sw1 = &key3;
+		sw2 = &key4;
+	};
 };
 
 &uart0 {
 	status = "okay";
 	current-speed = <115200>;
 	clock-frequency = <25000000>;
+};
+
+/* 0-7: J8 pins 3-10, 8-10: KEY2-KEY4 (KEY1 is the reset). */
+&gpio0 {
+	status = "okay";
+	ngpios = <11>;
 };

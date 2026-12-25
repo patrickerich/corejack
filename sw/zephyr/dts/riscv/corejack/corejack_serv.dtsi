@@ -27,8 +27,9 @@
 
 /*
  * SERV has no machine external interrupt input (see its socket adapter), so the
- * PLIC cannot reach it: leave the PLIC out, keep the UART polled, and leave out
- * the iDMA, whose driver relies on its completion interrupt.
+ * PLIC cannot reach it: leave the PLIC out, keep the UART polled, use the GPIO
+ * without interrupts, and leave out the iDMA, whose driver relies on its
+ * completion interrupt.
  */
 &plic {
 	status = "disabled";
@@ -39,6 +40,11 @@
 };
 
 &uart0 {
+	/delete-property/ interrupt-parent;
+	/delete-property/ interrupts;
+};
+
+&gpio0 {
 	/delete-property/ interrupt-parent;
 	/delete-property/ interrupts;
 };

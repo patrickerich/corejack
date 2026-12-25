@@ -2,8 +2,9 @@
 """Check the SystemRDL register map in rdl/ against the RTL and the devicetree.
 
 Compares block base addresses with soc_top and the Zephyr devicetree, and register
-offsets with the constants in the RTL of each block. Field layouts, the debug
-window and the VeeR EL2 interrupt controller are not checked.
+offsets with the constants in the RTL of each block. Also compares each board's
+number of GPIO pins with its devicetree. Field layouts, the debug window and the
+VeeR EL2 interrupt controller are not checked.
 """
 
 from __future__ import annotations
@@ -34,6 +35,7 @@ DTS_NODES = {
     "interrupt-controller": ("plic", None),
     "dma-controller": ("idma", None),
     "timer": ("clint", "mtime_low"),
+    "gpio": ("gpio", None),
 }
 # UART registers that share an address with another one and exist only while
 # LCR.DLAB is set; SystemRDL cannot describe them.
@@ -94,6 +96,18 @@ def check_dts(blocks: dict[str, AddrmapNode], dts: Path) -> list[str]:
     return compare(f"{dts.name} node", rdl, found)
 
 
+def check_gpio_pins(board: str, dts: Path) -> list[str]:
+    """Compare ngpios in a board's devicetree with NumGpio in its wrapper."""
+    wrapper = ROOT / f"rtl/platform/fpga/boards/{board}/corejack_{board}_wrap.sv"
+    counts = [
+        re.findall(pattern, path.read_text(encoding="utf-8"))
+        for pattern, path in ((r"\bNumGpio = (\d+);", wrapper), (r"\bngpios = <(\d+)>;", dts))
+    ]
+    if len(counts[0]) != 1 or counts[0] != counts[1]:
+        return [f"{board}: NumGpio {counts[0]} in the wrapper, ngpios {counts[1]} in {dts.name}"]
+    return []
+
+
 def constants(path: str, pattern: str, base: int = 16) -> dict[str, int]:
     """Return the name -> value pairs that pattern finds in an RTL file."""
     text = (ROOT / path).read_text(encoding="utf-8")
@@ -147,6 +161,8 @@ def main() -> int:
     for xlen in (32, 64):
         dts = ROOT / f"sw/zephyr/dts/riscv/corejack/corejack_rv{xlen}_common.dtsi"
         errors += check_dts(blocks, dts)
+    for dts in sorted((ROOT / "sw/zephyr/boards/corejack").glob("*/corejack_*.dtsi")):
+        errors += check_gpio_pins(dts.stem.removeprefix("corejack_"), dts)
     for error in errors:
         print(f"ERROR: {error}", file=sys.stderr)
     if errors:

@@ -23,8 +23,9 @@ Commit the C header ``sw/common/corejack_regs.h`` and the files in
 it needs no separate step.
 
 ``make registers-check`` runs in CI. It fails if a generated file is out of date, if a
-block's address differs from ``soc_top`` or the Zephyr devicetree, or if a
-register offset differs from the RTL. It does not check:
+block's address differs from ``soc_top`` or the Zephyr devicetree, if a register
+offset differs from the RTL, or if a board has another number of GPIO pins in its
+Zephyr devicetree than in its wrapper. It does not check:
 
 -  field positions, access types and reset values;
 -  the debug module window and the VeeR EL2 interrupt controller.

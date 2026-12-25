@@ -54,10 +54,25 @@
 		};
 
 		/*
+		 * rtl/platform/soc_gpio.sv: all pins share PLIC source 3. A board
+		 * enables it and sets ngpios to its number of pins; the driver is
+		 * sw/zephyr/drivers/gpio/gpio_corejack.c.
+		 */
+		gpio0: gpio@10001000 {
+			compatible = "corejack,gpio";
+			reg = <0x10001000 0x1000>;
+			interrupt-parent = <&plic>;
+			interrupts = <3 1>;
+			gpio-controller;
+			#gpio-cells = <2>;
+			status = "disabled";
+		};
+
+		/*
 		 * rtl/platform/soc_plic.sv: M-mode, one context (context 0), sources
-		 * 1 = UART and 2 = iDMA completion, 3 priority bits, a 4 MiB window.
-		 * Zephyr's driver only accepts local IRQ IDs below riscv,ndev, and
-		 * ID 0 is reserved, so the two sources need riscv,ndev = 3.
+		 * 1 = UART, 2 = iDMA completion and 3 = GPIO, 3 priority bits, a 4 MiB
+		 * window. Zephyr's driver only accepts local IRQ IDs below riscv,ndev,
+		 * and ID 0 is reserved, so the three sources need riscv,ndev = 4.
 		 */
 		plic: interrupt-controller@c000000 {
 			compatible = "sifive,plic-1.0.0";
@@ -67,7 +82,7 @@
 			interrupts-extended = <&cpu0_intc 11>;
 			reg = <0x0c000000 0x00400000>;
 			riscv,max-priority = <7>;
-			riscv,ndev = <3>;
+			riscv,ndev = <4>;
 		};
 
 		/*
