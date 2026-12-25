@@ -133,6 +133,19 @@ SERV uses its own idle override to avoid Zephyr's default RISC-V
 ``wfi`` idle instruction. The upstream SERV Zephyr support uses the same approach
 because SERV can trap or lock up on ``wfi``.
 
+Zephyr also needs the patch under ``patches/serv/``, which ``make deps`` applies.
+Without it, reading ``mhartid`` turns the timer interrupt off, so ``k_sleep`` may
+never return, and threads can start with interrupts masked. A SERV bitstream
+built before this patch was added has both problems. ``irq_state_smoke`` checks
+the patch, see :doc:`fpga_sw_flow`.
+
+SERV is too slow for Zephyr's default of 10000 ticks per second: on the Arty a
+one-second ``k_sleep`` took 7 ms too long, and a time slice of 1 ms leaves no time
+for the threads. With ``CONFIG_SYS_CLOCK_TICKS_PER_SEC=100``, Zephyr's ``sleep``,
+``timer_api``, ``preempt``, ``schedule_api`` and ``common`` kernel tests pass. In
+its ``context`` test, ``test_cpu_idle`` and ``test_cpu_idle_atomic`` fail at any
+tick rate, because without ``wfi`` ``k_cpu_idle`` returns at once.
+
 VeeR EL2 needs two settings before the first peripheral access, which a
 reset hook makes; see :doc:`veer_el2`.
 
@@ -317,9 +330,6 @@ following platform services must be validated or explicitly ruled out:
 
 -  automated FPGA timer-smoke acceptance coverage for every supported loading
    path
--  SERV: threads start with interrupts masked. With Zephyr's default settings a
-   ``k_sleep`` may never return, and ``CONFIG_ASSERT=y``, which Zephyr's tests
-   set, stops the program. The demo app's settings avoid both.
 -  Zephyr flash/debug runner integration
 -  simulation acceptance path
 -  broader FPGA OpenOCD/GDB load/run acceptance path

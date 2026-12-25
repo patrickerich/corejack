@@ -144,9 +144,10 @@ Software and validation flow:
 
 -  **Extend software coverage in CI.** The fast smoke workflow guards every
    PR. The :doc:`simulation` regression covers the full ``make axi-smoke`` set
-   plus ``plic_smoke`` and ``dma_smoke`` on all nine cores. That brings the
-   software sweep to 27 runs using the prebuilt ``toolchain-v2`` toolchain.
-   Candidates for further coverage include ``self_check``, ``timer_uart_smoke``
+   plus ``plic_smoke``, ``gpio_smoke``, ``irq_state_smoke`` and ``dma_smoke`` on
+   all nine cores. That brings the software sweep to 45 runs using the prebuilt
+   ``toolchain-v2`` toolchain. Candidates for further coverage include
+   ``self_check``, ``timer_uart_smoke``
    and Zephyr. Vivado builds and hardware acceptance still run locally.
 
 Platform Architecture Direction

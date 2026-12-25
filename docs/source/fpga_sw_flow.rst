@@ -292,6 +292,16 @@ handler and spins instead of sleeping:
 
    make sim-run-sw SW_APP=timer_uart_smoke
 
+``irq_state_smoke`` checks that reading ``mie`` or ``mhartid`` leaves the timer
+interrupt enabled, that ``mstatus.MPIE`` can be written and read, and that a
+timer interrupt during an interrupt lock or an ``ecall`` is handled correctly.
+Unpatched SERV fails all four cases. PicoRV32 skips them because it is built
+without interrupts:
+
+.. code:: bash
+
+   make sim-run-sw SW_APP=irq_state_smoke
+
 Run On FPGA
 -----------
 

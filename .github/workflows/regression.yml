@@ -207,6 +207,12 @@ jobs:
           source ./sourceme.sh
           make -o deps-core sim-run-sw CORE="$CORE" SW_APP=plic_smoke
 
+      - name: Run irq_state_smoke on ${{ matrix.core }}
+        shell: bash
+        run: |
+          source ./sourceme.sh
+          make -o deps-core sim-run-sw CORE="$CORE" SW_APP=irq_state_smoke
+
       # SERV needs more than the default million cycles for GPIO.
       - name: Run gpio_smoke on ${{ matrix.core }}
         shell: bash
