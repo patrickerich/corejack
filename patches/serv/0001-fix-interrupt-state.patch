@@ -1,0 +1,79 @@
+diff --git a/rtl/serv_csr.v b/rtl/serv_csr.v
+index e3100e7..3bbad7f 100644
+--- a/rtl/serv_csr.v
++++ b/rtl/serv_csr.v
+@@ -75,13 +75,16 @@ module serv_csr
+ 
+    generate
+       if (W==1) begin : gen_mstatus_w1
+-	 assign mstatus = ((mstatus_mie & i_cnt3) | (i_cnt11 | i_cnt12));
++	 assign mstatus = ((mstatus_mie & i_cnt3) | (mstatus_mpie & i_cnt7) | (i_cnt11 | i_cnt12));
+       end else if (W==4) begin : gen_mstatus_w4
+-	 assign mstatus = {i_cnt11 | (mstatus_mie & i_cnt3), 2'b00, i_cnt12};
++	 assign mstatus = {i_cnt11 | (mstatus_mie & i_cnt3) | (mstatus_mpie & i_cnt7), 2'b00, i_cnt12};
+       end
+    endgenerate
+ 
++   wire [B:0]	mie = {mie_mtie & i_cnt7, {B{1'b0}}};
++
+    assign csr_out = ({W{i_mstatus_en & i_en}} & mstatus) |
++		    ({W{i_mie_en & i_en}} & mie) |
+ 		    i_rf_csr_out |
+ 		    ({W{i_mcause_en & i_en}} & mcause);
+ 
+@@ -101,7 +104,7 @@ module serv_csr
+ 	 o_new_irq   <= timer_irq & !timer_irq_r;
+       end
+ 
+-      if (i_mie_en & i_cnt7)
++      if (i_mie_en & i_cnt7 & !i_trap)
+ 	mie_mtie <= csr_in[B];
+ 
+       /*
+@@ -112,17 +115,18 @@ module serv_csr
+        During a mstatus CSR access instruction it's assigned when
+         bit 3 gets updated
+ 
++       An interrupt can replace a mstatus CSR access instruction. The
++       instruction runs again after the trap, so it must not update the bit
++
+        These conditions are all mutually exclusive
+        */
+-      if ((i_trap & i_cnt_done) | i_mstatus_en & i_cnt3 & i_en | i_mret)
++      if ((i_trap & i_cnt_done) | i_mstatus_en & i_cnt3 & i_en & !i_trap | i_mret)
+ 	mstatus_mie <= !i_trap & (i_mret ?  mstatus_mpie : csr_in[B]);
+ 
+-      /*
+-       Note: To save resources mstatus_mpie (mstatus bit 7) is not
+-       readable or writable from sw
+-       */
+       if (i_trap & i_cnt_done)
+ 	mstatus_mpie <= mstatus_mie;
++      else if (i_mstatus_en & i_cnt7 & i_en & !i_trap)
++	mstatus_mpie <= csr_in[B];
+ 
+       /*
+        The four lowest bits in mcause hold the exception code
+@@ -147,7 +151,7 @@ module serv_csr
+        ctrl => 0000 (jump=0)
+        */
+       if (i_mcause_en & i_en & i_cnt0to3 | (i_trap & i_cnt_done)) begin
+-	 mcause3_0[3] <= (i_e_op & !i_ebreak) | (!i_trap & csr_in[B]);
++	 mcause3_0[3] <= (i_e_op & !i_ebreak & !o_new_irq) | (!i_trap & csr_in[B]);
+ 	 mcause3_0[2] <= o_new_irq | i_mem_op | (!i_trap & ((W == 1) ? mcause3_0[3] : csr_in[(W == 1) ? 0 : 2]));
+ 	 mcause3_0[1] <= o_new_irq | i_e_op | (i_mem_op & i_mem_cmd) | (!i_trap & ((W == 1) ? mcause3_0[2] : csr_in[(W == 1) ? 0 : 1]));
+ 	 mcause3_0[0] <= o_new_irq | i_e_op | (!i_trap & ((W == 1) ? mcause3_0[1] : csr_in[0]));
+diff --git a/rtl/serv_decode.v b/rtl/serv_decode.v
+index 5a9c34c..da5c4db 100644
+--- a/rtl/serv_decode.v
++++ b/rtl/serv_decode.v
+@@ -193,7 +193,8 @@ module serv_decode
+ 
+    wire co_csr_en         = csr_op & csr_valid;
+    wire co_csr_mstatus_en = csr_op & !op26 & !op22 & !op20;
+-   wire co_csr_mie_en     = csr_op & !op26 &  op22 & !op20;
++   //Bit 30 tells mie (304) apart from mhartid (F14), which would write mie
++   wire co_csr_mie_en     = csr_op & !imm30 & !op26 &  op22 & !op20;
+    wire co_csr_mcause_en  = csr_op         &  op21 & !op20;
+ 
+    wire [1:0] co_csr_source = funct3[1:0];

@@ -68,6 +68,8 @@ deps-core: deps-base ## fetch only the selected CORE dependency
 		$(MAKE) deps-cva6; \
 	elif [ "$(CORE)" = "veer_el2" ]; then \
 		$(MAKE) deps-veer_el2; \
+	elif [ "$(CORE)" = "serv" ]; then \
+		$(MAKE) deps-serv; \
 	else \
 		$(PY) bin/deps_core.py --core "$(CORE)"; \
 	fi
@@ -81,6 +83,10 @@ deps-vendor: deps-all
 
 deps-serv: deps-base ## fetch SERV core dependency
 	@$(PY) bin/deps_core.py --core serv
+	@for patch in $(SERV_PATCHES); do \
+		echo "Applying SERV patch $$patch"; \
+		git -C "$(CURDIR)/.bender/vendor/serv" apply "$(CURDIR)/$$patch"; \
+	done
 
 deps-picorv32: deps-base ## fetch PicoRV32 core dependency
 	@$(PY) bin/deps_core.py --core picorv32

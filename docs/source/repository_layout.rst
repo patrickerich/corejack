@@ -123,7 +123,7 @@ Testbenches And Software
    ``test_cva6_reset_isolation.py``, and ``test_core_reset.py``.
 -  ``sw/c/`` - bare-metal apps (``hello_world``, ``self_check``, ``bench_smoke``,
    ``timer_uart_smoke``, ``dma_smoke``, ``plic_smoke``, ``gpio_smoke``,
-   ``mem_bw_smoke``) sharing
+   ``irq_state_smoke``, ``mem_bw_smoke``) sharing
    ``sw/common/link.ld.in`` (the board-RAM-sized linker template) and the
    common runtime under ``sw/c/common/`` (UART, printf, sim_ctrl, and the
    iDMA, PLIC and GPIO drivers ``dma.{c,h}`` / ``plic.{c,h}`` / ``gpio.{c,h}``).
