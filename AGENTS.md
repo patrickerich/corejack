@@ -180,5 +180,5 @@ than `ubuntu-latest`.
 | CLINT | `0x0200_0000` | machine timer / software IRQ |
 | PLIC | `0x0C00_0000` | standard layout; src 1 = UART, src 2 = iDMA done, src 3 = GPIO |
 | UART (APB) | `0x1000_0000` | 16550, 115200 baud; sim_ctrl magic at `0x1000_2000` |
-| GPIO (APB) | `0x1000_1000` | `soc_gpio`, 16 pins; not wired to board pins yet |
+| GPIO (APB) | `0x1000_1000` | `soc_gpio`; the board wrapper sets `NumGpio`: Arty 20, AXKU5 11 |
 | RAM | `0x8000_0000` | banked 64-bit SRAM (`soc_mem_ss`), board-sized |

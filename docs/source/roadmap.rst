@@ -280,11 +280,11 @@ The first system IP has landed:
    its memory side is not AXI, and its upstream ``udma_core`` repository is
    archived.)
 
--  **GPIO - integrated, not on board pins yet**: ``soc_gpio``
-   (``rtl/platform/soc_gpio.sv``), 16 pins with per-pin edge and level
+-  **GPIO - integrated**: ``soc_gpio``
+   (``rtl/platform/soc_gpio.sv``), up to 32 pins with per-pin edge and level
    interrupts on PLIC source 3, and the first block with generated register RTL.
-   Validated by ``gpio-sim`` and the ``gpio_smoke`` app. Next: connect it to LEDs,
-   buttons or header pins on the boards, then add a Zephyr driver.
+   Validated by ``gpio-sim`` and the ``gpio_smoke`` app. Each board connects it to
+   a header and its buttons. Next: a Zephyr driver.
 
 Candidate near-term additions (planned, not yet started):
 

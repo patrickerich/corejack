@@ -29,6 +29,38 @@ set_property PACKAGE_PIN T9 [get_ports {led[2]}]
 set_property PACKAGE_PIN T10 [get_ports {led[3]}]
 set_property IOSTANDARD LVCMOS33 [get_ports {led[*]}]
 
+# GPIO. The inputs are asynchronous and pass a synchronizer in soc_gpio, and
+# nothing samples the outputs with the SoC clock, so the ports have no timing
+# requirement. The pull-down makes an unconnected header pin read 0.
+# GPIO 0-7: Pmod JA pins 1-4 and 7-10.
+set_property PACKAGE_PIN G13 [get_ports {gpio_header[0]}]
+set_property PACKAGE_PIN B11 [get_ports {gpio_header[1]}]
+set_property PACKAGE_PIN A11 [get_ports {gpio_header[2]}]
+set_property PACKAGE_PIN D12 [get_ports {gpio_header[3]}]
+set_property PACKAGE_PIN D13 [get_ports {gpio_header[4]}]
+set_property PACKAGE_PIN B18 [get_ports {gpio_header[5]}]
+set_property PACKAGE_PIN A18 [get_ports {gpio_header[6]}]
+set_property PACKAGE_PIN K16 [get_ports {gpio_header[7]}]
+# GPIO 8-11: BTN0-BTN3.
+set_property PACKAGE_PIN D9 [get_ports {btn[0]}]
+set_property PACKAGE_PIN C9 [get_ports {btn[1]}]
+set_property PACKAGE_PIN B9 [get_ports {btn[2]}]
+set_property PACKAGE_PIN B8 [get_ports {btn[3]}]
+# GPIO 12-15: SW0-SW3.
+set_property PACKAGE_PIN A8 [get_ports {sw[0]}]
+set_property PACKAGE_PIN C11 [get_ports {sw[1]}]
+set_property PACKAGE_PIN C10 [get_ports {sw[2]}]
+set_property PACKAGE_PIN A10 [get_ports {sw[3]}]
+# GPIO 16-19: green part of the RGB LEDs LD0-LD3.
+set_property PACKAGE_PIN F6 [get_ports {rgb_led_g[0]}]
+set_property PACKAGE_PIN J4 [get_ports {rgb_led_g[1]}]
+set_property PACKAGE_PIN J2 [get_ports {rgb_led_g[2]}]
+set_property PACKAGE_PIN H6 [get_ports {rgb_led_g[3]}]
+set_property IOSTANDARD LVCMOS33 [get_ports {gpio_header[*] btn[*] sw[*] rgb_led_g[*]}]
+set_property PULLTYPE PULLDOWN [get_ports {gpio_header[*]}]
+set_false_path -from [get_ports {gpio_header[*] btn[*] sw[*]}]
+set_false_path -to [get_ports {gpio_header[*] rgb_led_g[*]}]
+
 # USB-UART bridge. uart_rxd_out is the FPGA TX; uart_txd_in is the FPGA RX.
 set_property PACKAGE_PIN D10 [get_ports uart_tx]
 set_property PACKAGE_PIN A9 [get_ports uart_rx]

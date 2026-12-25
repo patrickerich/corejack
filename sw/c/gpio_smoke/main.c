@@ -7,14 +7,16 @@
 #include "sim_ctrl.h"
 #include "uart.h"
 
-/* Checks the GPIO block through its own pins: every pin is driven and read
- * back, so nothing else may drive them while this runs. */
+/* Checks the GPIO block through its own pins: the header pins are driven and
+ * read back, so nothing may be connected to them while this runs. The other
+ * pins are only inputs here, so buttons and switches can have any state. */
 
 #define MSTATUS_MIE (1u << 3)
 #define MIE_MEIE    (1u << 11)
 
 #define SPIN_LIMIT 200000u
 
+#define TEST_PINS GPIO_HEADER_PINS
 #define EDGE_PIN  (1u << 0)
 #define LEVEL_PIN (1u << 5)
 
@@ -30,10 +32,10 @@ static int str_eq(const char *lhs, const char *rhs) {
   return *lhs == *rhs;
 }
 
-/* Wait until every pin has the expected level. Returns 0 on a timeout. */
+/* Wait until the test pins have the expected level. Returns 0 on a timeout. */
 static int wait_pins(uint32_t expected) {
   for (uint32_t i = 0; i < SPIN_LIMIT; i++) {
-    if (gpio_read() == expected) {
+    if ((gpio_read() & TEST_PINS) == expected) {
       return 1;
     }
   }
@@ -42,32 +44,33 @@ static int wait_pins(uint32_t expected) {
 
 /* Drive each pin alone, then all of them, and read the levels back. */
 static int run_case_loopback(void) {
-  gpio_clear(GPIO_ALL_PINS);
-  gpio_output_enable(GPIO_ALL_PINS);
+  gpio_clear(TEST_PINS);
+  gpio_output_enable(TEST_PINS);
 
-  for (uint32_t pin = 1u; (pin & GPIO_ALL_PINS) != 0u; pin <<= 1) {
+  for (uint32_t pin = 1u; (pin & TEST_PINS) != 0u; pin <<= 1) {
     gpio_set(pin);
     if (!wait_pins(pin)) {
       printf("GPIO FAIL [loopback]: pins read 0x%08x, expected 0x%08x\n",
-             gpio_read(), pin);
+             gpio_read() & TEST_PINS, pin);
       return 1;
     }
     gpio_clear(pin);
   }
 
-  gpio_set(GPIO_ALL_PINS);
-  if (!wait_pins(GPIO_ALL_PINS)) {
+  gpio_set(TEST_PINS);
+  if (!wait_pins(TEST_PINS)) {
     printf("GPIO FAIL [loopback]: pins read 0x%08x, expected 0x%08x\n",
-           gpio_read(), GPIO_ALL_PINS);
+           gpio_read() & TEST_PINS, TEST_PINS);
     return 1;
   }
-  gpio_clear(GPIO_ALL_PINS);
+  gpio_clear(TEST_PINS);
   if (!wait_pins(0u)) {
-    printf("GPIO FAIL [loopback]: pins read 0x%08x, expected 0\n", gpio_read());
+    printf("GPIO FAIL [loopback]: pins read 0x%08x, expected 0\n",
+           gpio_read() & TEST_PINS);
     return 1;
   }
 
-  printf("GPIO case loopback: OK (pins 0x%08x)\n", GPIO_ALL_PINS);
+  printf("GPIO case loopback: OK (pins 0x%08x)\n", TEST_PINS);
   return 0;
 }
 
@@ -91,12 +94,12 @@ static int run_case_events(void) {
   uint32_t id = 0u;
 
   gpio_set_trigger(EDGE_PIN, GPIO_TRIGGER_RISE);
-  gpio_set(GPIO_ALL_PINS);
-  (void)wait_pins(GPIO_ALL_PINS);
+  gpio_set(TEST_PINS);
+  (void)wait_pins(TEST_PINS);
   failures += expect_flags("rise", EDGE_PIN);
 
   gpio_set_trigger(EDGE_PIN, GPIO_TRIGGER_FALL);
-  gpio_clear(GPIO_ALL_PINS);
+  gpio_clear(TEST_PINS);
   (void)wait_pins(0u);
   failures += expect_flags("fall", EDGE_PIN);
 
@@ -238,7 +241,7 @@ int main(void) {
   if (str_eq(COREJACK_TARGET, "fpga")) {
     printf("Board: %s\n", COREJACK_BOARD);
   }
-  printf("GPIO base: 0x%08x\n", GPIO0_BASE);
+  printf("GPIO base: 0x%08x, %u pins\n", GPIO0_BASE, gpio_num_pins());
 
   plic_set_priority(PLIC_SRC_GPIO0, 1u);
   plic_set_threshold(0u);
@@ -253,7 +256,7 @@ int main(void) {
 #endif
 
   plic_disable(PLIC_SRC_GPIO0);
-  gpio_output_disable(GPIO_ALL_PINS);
+  gpio_output_disable(TEST_PINS);
 
   if (failures != 0) {
     printf("GPIO smoke FAILED (%d error%s)\n", failures, failures == 1 ? "" : "s");

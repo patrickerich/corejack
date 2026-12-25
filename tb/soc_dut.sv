@@ -129,12 +129,14 @@ module soc_dut #(
 
   // The pads as gpio_smoke needs them: an output reads back its own level, and
   // an undriven pad is pulled low.
-  logic [soc_gpio_regs_pkg::NumPins-1:0] gpio_out;
-  logic [soc_gpio_regs_pkg::NumPins-1:0] gpio_oe;
+  localparam int unsigned NumGpio = 20;
+  logic [NumGpio-1:0] gpio_out;
+  logic [NumGpio-1:0] gpio_oe;
 
   soc_top #(
     .CoreType(SocCoreType),
     .RamWords(RamWords),
+    .NumGpio(NumGpio),
     .apb_req_t(soc_apb_req_t),
     .apb_rsp_t(soc_apb_resp_t),
     .MemImpl(SocMemImpl),

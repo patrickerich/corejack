@@ -19,6 +19,11 @@ parameters:
     default: 262144
     paramtype: vlogparam
     description: Shared SRAM size in 32-bit words, derived from cfg/boards/<board>.yaml memory.ram_bytes / 4 (default 1 MiB)
+  NumGpio:
+    datatype: int
+    default: 32
+    paramtype: vlogparam
+    description: Number of GPIO pins in the gpio-sim testbench
   # VeeR EL2's build switches, for the FPGA target. The simulation targets
   # pass the same three as -D options.
   RV_BUILD_AXI4:
@@ -499,6 +504,8 @@ targets:
 
   gpio-sim:
     flow: sim
+    parameters:
+      - NumGpio
     flow_options:
       tool: verilator
       cocotb_module: test_gpio

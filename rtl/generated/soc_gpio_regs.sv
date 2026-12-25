@@ -103,6 +103,7 @@ module soc_gpio_regs (
         logic intr_fall;
         logic intr_high;
         logic intr_low;
+        logic num_pins;
     } decoded_reg_strb_t;
     decoded_reg_strb_t decoded_reg_strb;
     logic decoded_err;
@@ -146,6 +147,8 @@ module soc_gpio_regs (
         is_valid_addr |= cpuif_req_masked & (cpuif_addr == 12'h24);
         decoded_reg_strb.intr_low = cpuif_req_masked & (cpuif_addr == 12'h28);
         is_valid_addr |= cpuif_req_masked & (cpuif_addr == 12'h28);
+        decoded_reg_strb.num_pins = cpuif_req_masked & (cpuif_addr == 12'h2c) & !cpuif_req_is_wr;
+        is_valid_addr |= cpuif_req_masked & (cpuif_addr == 12'h2c);
         decoded_err = ~is_valid_addr & decoded_req;
         decoded_req_is_external = is_external;
     end
@@ -179,43 +182,43 @@ module soc_gpio_regs (
     typedef struct {
         struct {
             struct {
-                logic [15:0] next;
+                logic [31:0] next;
                 logic load_next;
             } pins;
         } data_out;
         struct {
             struct {
-                logic [15:0] next;
+                logic [31:0] next;
                 logic load_next;
             } pins;
         } out_enable;
         struct {
             struct {
-                logic [15:0] next;
+                logic [31:0] next;
                 logic load_next;
             } pins;
         } intr_enable;
         struct {
             struct {
-                logic [15:0] next;
+                logic [31:0] next;
                 logic load_next;
             } pins;
         } intr_rise;
         struct {
             struct {
-                logic [15:0] next;
+                logic [31:0] next;
                 logic load_next;
             } pins;
         } intr_fall;
         struct {
             struct {
-                logic [15:0] next;
+                logic [31:0] next;
                 logic load_next;
             } pins;
         } intr_high;
         struct {
             struct {
-                logic [15:0] next;
+                logic [31:0] next;
                 logic load_next;
             } pins;
         } intr_low;
@@ -225,37 +228,37 @@ module soc_gpio_regs (
     typedef struct {
         struct {
             struct {
-                logic [15:0] value;
+                logic [31:0] value;
             } pins;
         } data_out;
         struct {
             struct {
-                logic [15:0] value;
+                logic [31:0] value;
             } pins;
         } out_enable;
         struct {
             struct {
-                logic [15:0] value;
+                logic [31:0] value;
             } pins;
         } intr_enable;
         struct {
             struct {
-                logic [15:0] value;
+                logic [31:0] value;
             } pins;
         } intr_rise;
         struct {
             struct {
-                logic [15:0] value;
+                logic [31:0] value;
             } pins;
         } intr_fall;
         struct {
             struct {
-                logic [15:0] value;
+                logic [31:0] value;
             } pins;
         } intr_high;
         struct {
             struct {
-                logic [15:0] value;
+                logic [31:0] value;
             } pins;
         } intr_low;
     } field_storage_t;
@@ -263,12 +266,12 @@ module soc_gpio_regs (
 
     // Field: gpio.data_out.pins
     always_comb begin
-        automatic logic [15:0] next_c;
+        automatic logic [31:0] next_c;
         automatic logic load_next_c;
         next_c = field_storage.data_out.pins.value;
         load_next_c = '0;
         if(decoded_reg_strb.data_out && decoded_req_is_wr) begin // SW write
-            next_c = (field_storage.data_out.pins.value & ~decoded_wr_biten[15:0]) | (decoded_wr_data[15:0] & decoded_wr_biten[15:0]);
+            next_c = (field_storage.data_out.pins.value & ~decoded_wr_biten[31:0]) | (decoded_wr_data[31:0] & decoded_wr_biten[31:0]);
             load_next_c = '1;
         end else if(hwif_in.data_out.pins.we) begin // HW Write - we
             next_c = hwif_in.data_out.pins.next;
@@ -279,7 +282,7 @@ module soc_gpio_regs (
     end
     always_ff @(posedge clk or negedge arst_n) begin
         if(~arst_n) begin
-            field_storage.data_out.pins.value <= 16'h0;
+            field_storage.data_out.pins.value <= 32'h0;
         end else begin
             if(field_combo.data_out.pins.load_next) begin
                 field_storage.data_out.pins.value <= field_combo.data_out.pins.next;
@@ -301,12 +304,12 @@ module soc_gpio_regs (
     assign hwif_out.data_out_clear.wr_biten = decoded_wr_biten;
     // Field: gpio.out_enable.pins
     always_comb begin
-        automatic logic [15:0] next_c;
+        automatic logic [31:0] next_c;
         automatic logic load_next_c;
         next_c = field_storage.out_enable.pins.value;
         load_next_c = '0;
         if(decoded_reg_strb.out_enable && decoded_req_is_wr) begin // SW write
-            next_c = (field_storage.out_enable.pins.value & ~decoded_wr_biten[15:0]) | (decoded_wr_data[15:0] & decoded_wr_biten[15:0]);
+            next_c = (field_storage.out_enable.pins.value & ~decoded_wr_biten[31:0]) | (decoded_wr_data[31:0] & decoded_wr_biten[31:0]);
             load_next_c = '1;
         end
         field_combo.out_enable.pins.next = next_c;
@@ -314,7 +317,7 @@ module soc_gpio_regs (
     end
     always_ff @(posedge clk or negedge arst_n) begin
         if(~arst_n) begin
-            field_storage.out_enable.pins.value <= 16'h0;
+            field_storage.out_enable.pins.value <= 32'h0;
         end else begin
             if(field_combo.out_enable.pins.load_next) begin
                 field_storage.out_enable.pins.value <= field_combo.out_enable.pins.next;
@@ -329,12 +332,12 @@ module soc_gpio_regs (
     assign hwif_out.intr_state.wr_biten = decoded_wr_biten;
     // Field: gpio.intr_enable.pins
     always_comb begin
-        automatic logic [15:0] next_c;
+        automatic logic [31:0] next_c;
         automatic logic load_next_c;
         next_c = field_storage.intr_enable.pins.value;
         load_next_c = '0;
         if(decoded_reg_strb.intr_enable && decoded_req_is_wr) begin // SW write
-            next_c = (field_storage.intr_enable.pins.value & ~decoded_wr_biten[15:0]) | (decoded_wr_data[15:0] & decoded_wr_biten[15:0]);
+            next_c = (field_storage.intr_enable.pins.value & ~decoded_wr_biten[31:0]) | (decoded_wr_data[31:0] & decoded_wr_biten[31:0]);
             load_next_c = '1;
         end
         field_combo.intr_enable.pins.next = next_c;
@@ -342,7 +345,7 @@ module soc_gpio_regs (
     end
     always_ff @(posedge clk or negedge arst_n) begin
         if(~arst_n) begin
-            field_storage.intr_enable.pins.value <= 16'h0;
+            field_storage.intr_enable.pins.value <= 32'h0;
         end else begin
             if(field_combo.intr_enable.pins.load_next) begin
                 field_storage.intr_enable.pins.value <= field_combo.intr_enable.pins.next;
@@ -352,12 +355,12 @@ module soc_gpio_regs (
     assign hwif_out.intr_enable.pins.value = field_storage.intr_enable.pins.value;
     // Field: gpio.intr_rise.pins
     always_comb begin
-        automatic logic [15:0] next_c;
+        automatic logic [31:0] next_c;
         automatic logic load_next_c;
         next_c = field_storage.intr_rise.pins.value;
         load_next_c = '0;
         if(decoded_reg_strb.intr_rise && decoded_req_is_wr) begin // SW write
-            next_c = (field_storage.intr_rise.pins.value & ~decoded_wr_biten[15:0]) | (decoded_wr_data[15:0] & decoded_wr_biten[15:0]);
+            next_c = (field_storage.intr_rise.pins.value & ~decoded_wr_biten[31:0]) | (decoded_wr_data[31:0] & decoded_wr_biten[31:0]);
             load_next_c = '1;
         end
         field_combo.intr_rise.pins.next = next_c;
@@ -365,7 +368,7 @@ module soc_gpio_regs (
     end
     always_ff @(posedge clk or negedge arst_n) begin
         if(~arst_n) begin
-            field_storage.intr_rise.pins.value <= 16'h0;
+            field_storage.intr_rise.pins.value <= 32'h0;
         end else begin
             if(field_combo.intr_rise.pins.load_next) begin
                 field_storage.intr_rise.pins.value <= field_combo.intr_rise.pins.next;
@@ -375,12 +378,12 @@ module soc_gpio_regs (
     assign hwif_out.intr_rise.pins.value = field_storage.intr_rise.pins.value;
     // Field: gpio.intr_fall.pins
     always_comb begin
-        automatic logic [15:0] next_c;
+        automatic logic [31:0] next_c;
         automatic logic load_next_c;
         next_c = field_storage.intr_fall.pins.value;
         load_next_c = '0;
         if(decoded_reg_strb.intr_fall && decoded_req_is_wr) begin // SW write
-            next_c = (field_storage.intr_fall.pins.value & ~decoded_wr_biten[15:0]) | (decoded_wr_data[15:0] & decoded_wr_biten[15:0]);
+            next_c = (field_storage.intr_fall.pins.value & ~decoded_wr_biten[31:0]) | (decoded_wr_data[31:0] & decoded_wr_biten[31:0]);
             load_next_c = '1;
         end
         field_combo.intr_fall.pins.next = next_c;
@@ -388,7 +391,7 @@ module soc_gpio_regs (
     end
     always_ff @(posedge clk or negedge arst_n) begin
         if(~arst_n) begin
-            field_storage.intr_fall.pins.value <= 16'h0;
+            field_storage.intr_fall.pins.value <= 32'h0;
         end else begin
             if(field_combo.intr_fall.pins.load_next) begin
                 field_storage.intr_fall.pins.value <= field_combo.intr_fall.pins.next;
@@ -398,12 +401,12 @@ module soc_gpio_regs (
     assign hwif_out.intr_fall.pins.value = field_storage.intr_fall.pins.value;
     // Field: gpio.intr_high.pins
     always_comb begin
-        automatic logic [15:0] next_c;
+        automatic logic [31:0] next_c;
         automatic logic load_next_c;
         next_c = field_storage.intr_high.pins.value;
         load_next_c = '0;
         if(decoded_reg_strb.intr_high && decoded_req_is_wr) begin // SW write
-            next_c = (field_storage.intr_high.pins.value & ~decoded_wr_biten[15:0]) | (decoded_wr_data[15:0] & decoded_wr_biten[15:0]);
+            next_c = (field_storage.intr_high.pins.value & ~decoded_wr_biten[31:0]) | (decoded_wr_data[31:0] & decoded_wr_biten[31:0]);
             load_next_c = '1;
         end
         field_combo.intr_high.pins.next = next_c;
@@ -411,7 +414,7 @@ module soc_gpio_regs (
     end
     always_ff @(posedge clk or negedge arst_n) begin
         if(~arst_n) begin
-            field_storage.intr_high.pins.value <= 16'h0;
+            field_storage.intr_high.pins.value <= 32'h0;
         end else begin
             if(field_combo.intr_high.pins.load_next) begin
                 field_storage.intr_high.pins.value <= field_combo.intr_high.pins.next;
@@ -421,12 +424,12 @@ module soc_gpio_regs (
     assign hwif_out.intr_high.pins.value = field_storage.intr_high.pins.value;
     // Field: gpio.intr_low.pins
     always_comb begin
-        automatic logic [15:0] next_c;
+        automatic logic [31:0] next_c;
         automatic logic load_next_c;
         next_c = field_storage.intr_low.pins.value;
         load_next_c = '0;
         if(decoded_reg_strb.intr_low && decoded_req_is_wr) begin // SW write
-            next_c = (field_storage.intr_low.pins.value & ~decoded_wr_biten[15:0]) | (decoded_wr_data[15:0] & decoded_wr_biten[15:0]);
+            next_c = (field_storage.intr_low.pins.value & ~decoded_wr_biten[31:0]) | (decoded_wr_data[31:0] & decoded_wr_biten[31:0]);
             load_next_c = '1;
         end
         field_combo.intr_low.pins.next = next_c;
@@ -434,7 +437,7 @@ module soc_gpio_regs (
     end
     always_ff @(posedge clk or negedge arst_n) begin
         if(~arst_n) begin
-            field_storage.intr_low.pins.value <= 16'h0;
+            field_storage.intr_low.pins.value <= 32'h0;
         end else begin
             if(field_combo.intr_low.pins.load_next) begin
                 field_storage.intr_low.pins.value <= field_combo.intr_low.pins.next;
@@ -492,31 +495,34 @@ module soc_gpio_regs (
         automatic logic [31:0] readback_data_var;
         readback_data_var = '0;
         if(rd_mux_addr == 12'h0) begin
-            readback_data_var[15:0] = hwif_in.data_in.pins.next;
+            readback_data_var[31:0] = hwif_in.data_in.pins.next;
         end
         if(rd_mux_addr == 12'h4) begin
-            readback_data_var[15:0] = field_storage.data_out.pins.value;
+            readback_data_var[31:0] = field_storage.data_out.pins.value;
         end
         if(rd_mux_addr == 12'h10) begin
-            readback_data_var[15:0] = field_storage.out_enable.pins.value;
+            readback_data_var[31:0] = field_storage.out_enable.pins.value;
         end
         if(rd_mux_addr == 12'h14) begin
             readback_data_var = hwif_in.intr_state.rd_data;
         end
         if(rd_mux_addr == 12'h18) begin
-            readback_data_var[15:0] = field_storage.intr_enable.pins.value;
+            readback_data_var[31:0] = field_storage.intr_enable.pins.value;
         end
         if(rd_mux_addr == 12'h1c) begin
-            readback_data_var[15:0] = field_storage.intr_rise.pins.value;
+            readback_data_var[31:0] = field_storage.intr_rise.pins.value;
         end
         if(rd_mux_addr == 12'h20) begin
-            readback_data_var[15:0] = field_storage.intr_fall.pins.value;
+            readback_data_var[31:0] = field_storage.intr_fall.pins.value;
         end
         if(rd_mux_addr == 12'h24) begin
-            readback_data_var[15:0] = field_storage.intr_high.pins.value;
+            readback_data_var[31:0] = field_storage.intr_high.pins.value;
         end
         if(rd_mux_addr == 12'h28) begin
-            readback_data_var[15:0] = field_storage.intr_low.pins.value;
+            readback_data_var[31:0] = field_storage.intr_low.pins.value;
+        end
+        if(rd_mux_addr == 12'h2c) begin
+            readback_data_var[5:0] = hwif_in.num_pins.count.next;
         end
         readback_data = readback_data_var;
         readback_done = decoded_req & ~decoded_req_is_wr & ~decoded_req_is_external;

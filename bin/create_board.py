@@ -165,8 +165,9 @@ def board_wrapper(args: argparse.Namespace) -> str:
   logic alert_major_internal;
   logic alert_major_bus;
   logic core_sleep;
-  logic [soc_gpio_regs_pkg::NumPins-1:0] gpio_out;
-  logic [soc_gpio_regs_pkg::NumPins-1:0] gpio_oe;
+  localparam int unsigned NumGpio = 8;
+  logic [NumGpio-1:0] gpio_out;
+  logic [NumGpio-1:0] gpio_oe;
   soc_apb_req_t apb_req_unused;
   soc_apb_resp_t apb_rsp_unused;
 
@@ -228,6 +229,7 @@ def board_wrapper(args: argparse.Namespace) -> str:
     .EnablePlatform  (1'b1),
     .EnableUartLoader(EnableUartLoader),
     .RamWords        (RamWords),
+    .NumGpio         (NumGpio),
     .MemImpl         (mem_ss_pkg::MemImplXilinx)
   ) i_soc_top (
     .clk_i                  (core_clk),
@@ -236,7 +238,8 @@ def board_wrapper(args: argparse.Namespace) -> str:
     .apb_rsp_o              (apb_rsp_unused),
     .uart_rx_i              ({args.uart_rx}),
     .uart_tx_o              ({args.uart_tx}),
-    // No GPIO pins yet: feed the outputs back, as pads with a pull-down would.
+    // TODO: connect GPIO pins. Until then, feed the outputs back, as pads with
+    // a pull-down would.
     .gpio_i                 (gpio_out & gpio_oe),
     .gpio_o                 (gpio_out),
     .gpio_oe_o              (gpio_oe),

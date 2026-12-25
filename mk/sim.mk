@@ -244,16 +244,24 @@ plic-sim: deps-base ## run soc_plic claim/complete and gateway regression
 		fusesoc --cores-root . run --clean --target plic-sim --tool verilator $(SIM_TRACE_FUSESOC_FLAGS) $(SIM_ASSERT_FUSESOC_FLAGS) corejack:corejack:platform $(SIM_MAKE_OPTIONS) "$${extra_args[@]}" && \
 	$(call sim_check_results,$$results)
 
-gpio-sim: deps-base ## run soc_gpio register, pin and interrupt regression
+# The pin count is a parameter: test a few, a partly used byte, and all 32.
+GPIO_SIM_PINS ?= 2 20 32
+gpio-sim: deps-base ## run soc_gpio regression for each pin count in GPIO_SIM_PINS
+	@for pins in $(GPIO_SIM_PINS); do \
+		echo "gpio-sim: $$pins pins"; \
+		$(MAKE) --no-print-directory gpio-sim-pins GPIO_PINS="$$pins" || exit 1; \
+	done
+
+gpio-sim-pins:
 	@wave_file="$(SIM_WAVE_FILE)"; \
-	if [ -z "$$wave_file" ]; then wave_file="$(SIM_WAVE_DIR)/gpio-sim.$(SIM_WAVE_FORMAT)"; fi; \
-	extra_args=(); \
+	if [ -z "$$wave_file" ]; then wave_file="$(SIM_WAVE_DIR)/gpio-sim-$(GPIO_PINS).$(SIM_WAVE_FORMAT)"; fi; \
+	extra_args=(--NumGpio="$(GPIO_PINS)"); \
 	if [ "$(SIM_WAVES)" = "1" ]; then \
 		mkdir -p "$$(dirname "$$wave_file")"; \
 		echo "Waveform: $$wave_file"; \
 		extra_args+=(--run_options="--trace --trace-file $$wave_file"); \
 	fi; \
-	results="$(SIM_RESULTS_DIR)/gpio-sim.xml"; \
+	results="$(SIM_RESULTS_DIR)/gpio-sim-$(GPIO_PINS).xml"; \
 	mkdir -p "$(SIM_RESULTS_DIR)"; rm -f "$$results"; \
 	PATH="$(CURDIR)/.venv/bin:$$PATH" VIRTUAL_ENV="$(CURDIR)/.venv" CCACHE_DISABLE=1 \
 		COCOTB_RESULTS_FILE="$$results" \
@@ -410,4 +418,4 @@ smoke: deps-base ## run FuseSoC cocotb+Verilator smoke target
 		fusesoc --cores-root . run --clean --target smoke --tool verilator $(SIM_TRACE_FUSESOC_FLAGS) $(SIM_ASSERT_FUSESOC_FLAGS) corejack:corejack:platform $(SIM_MAKE_OPTIONS) "$${extra_args[@]}" && \
 	$(call sim_check_results,$$results)
 
-.PHONY: sim-run-sw debug-sim cva6-reset-sim core-reset-sim veer-debug-sim axi-adapter-sim uart-loader-sim plic-sim gpio-sim mem-ss-bench mem-bw-bench sv-tb sv-tb-smoke axi-addr-map-check axi-smoke sim-sweep sim-sweep-core smoke
+.PHONY: sim-run-sw debug-sim cva6-reset-sim core-reset-sim veer-debug-sim axi-adapter-sim uart-loader-sim plic-sim gpio-sim gpio-sim-pins mem-ss-bench mem-bw-bench sv-tb sv-tb-smoke axi-addr-map-check axi-smoke sim-sweep sim-sweep-core smoke

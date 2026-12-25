@@ -7,8 +7,9 @@
 
 #define GPIO0_BASE COREJACK_GPIO_BASE_ADDR
 
-/* Every pin the hardware has. Bit n of a pin mask is pin n. */
-#define GPIO_ALL_PINS COREJACK_GPIO_DATA_IN_PINS_MASK
+/* The boards have 8 general-purpose header pins as pins 0-7, followed by their
+ * buttons, switches and LEDs. Bit n of a pin mask is pin n. */
+#define GPIO_HEADER_PINS 0xffu
 
 /* Interrupt triggers, to be combined with |. */
 #define GPIO_TRIGGER_NONE 0u
@@ -21,6 +22,9 @@
  * single write, so interrupt handlers may call them at any time. The functions
  * marked "read-modify-write" must not be interrupted by a handler that uses
  * the same function. */
+
+/* Return the number of pins, 1 to 32. Bits of other pins read 0. */
+uint32_t gpio_num_pins(void);
 
 /* Drive the given pins (read-modify-write). Set their level first. */
 void gpio_output_enable(uint32_t pins);
