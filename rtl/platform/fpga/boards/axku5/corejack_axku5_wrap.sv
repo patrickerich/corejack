@@ -14,6 +14,8 @@ module corejack_axku5_wrap #(
   input  logic       sys_clk_n,
   input  logic       sys_rst_n,
   output logic [3:0] led,
+  inout  wire  [7:0] gpio_header, // J8 pins 3-10; wire because it is bidirectional
+  input  logic [2:0] key,         // KEY2-KEY4, low when pressed (KEY1 is the reset)
   output logic       uart_tx,
   input  logic       uart_rx,
   input  logic       jtag_tck,
@@ -29,6 +31,8 @@ module corejack_axku5_wrap #(
   // soc_top so clock-derived dividers (UART loader baud) stay correct if the
   // PLL configuration ever changes.
   localparam int unsigned CoreClkHz = 25_000_000;
+  // GPIO 0-7: header, 8-10: keys.
+  localparam int unsigned NumGpio = 11;
 
   logic clk_in_200;
   logic clk_in_200_buf;
@@ -45,8 +49,9 @@ module corejack_axku5_wrap #(
   logic alert_major_internal;
   logic alert_major_bus;
   logic core_sleep;
-  logic [soc_gpio_regs_pkg::NumPins-1:0] gpio_out;
-  logic [soc_gpio_regs_pkg::NumPins-1:0] gpio_oe;
+  logic [NumGpio-1:0] gpio_in;
+  logic [NumGpio-1:0] gpio_out;
+  logic [NumGpio-1:0] gpio_oe;
   soc_apb_req_t apb_req_unused;
   soc_apb_resp_t apb_rsp_unused;
 
@@ -108,6 +113,7 @@ module corejack_axku5_wrap #(
     .EnableUartLoader (EnableUartLoader),
     .UartLoaderClockHz(CoreClkHz),
     .RamWords         (RamWords),
+    .NumGpio          (NumGpio),
     .MemImpl          (mem_ss_pkg::MemImplXilinx)
   ) i_soc_top (
     .clk_i                  (core_clk),
@@ -116,9 +122,7 @@ module corejack_axku5_wrap #(
     .apb_rsp_o              (apb_rsp_unused),
     .uart_rx_i              (uart_rx),
     .uart_tx_o              (uart_tx),
-    // No GPIO pins on this board yet. Feed the outputs back, as pads with a
-    // pull-down would, so that gpio_smoke runs on the board.
-    .gpio_i                 (gpio_out & gpio_oe),
+    .gpio_i                 (gpio_in),
     .gpio_o                 (gpio_out),
     .gpio_oe_o              (gpio_oe),
     .jtag_tck_i             (jtag_tck),
@@ -133,6 +137,19 @@ module corejack_axku5_wrap #(
     .alert_major_bus_o      (alert_major_bus),
     .core_sleep_o           (core_sleep)
   );
+
+  // GPIO 0-7: header pins, driven only while enabled as outputs.
+  for (genvar i = 0; i < 8; i++) begin : gen_gpio_header
+    IOBUF i_iobuf (
+      .I  (gpio_out[i]),
+      .O  (gpio_in[i]),
+      .T  (~gpio_oe[i]),
+      .IO (gpio_header[i])
+    );
+  end
+
+  // The keys are inputs only: enabling them as outputs has no effect.
+  assign gpio_in[10:8] = key;
 
   // Stable board status:
   // led[0]: SoC reset released,

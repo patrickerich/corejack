@@ -22,6 +22,27 @@ set_property PACKAGE_PIN F13 [get_ports {led[2]}]
 set_property PACKAGE_PIN H12 [get_ports {led[3]}]
 set_property IOSTANDARD LVCMOS33 [get_ports {led[*]}]
 
+# GPIO. The inputs are asynchronous and pass a synchronizer in soc_gpio, and
+# nothing samples the outputs with the SoC clock, so the ports have no timing
+# requirement. The pull-down makes an unconnected header pin read 0.
+# GPIO 0-7: J8 pins 3-10.
+set_property PACKAGE_PIN A10 [get_ports {gpio_header[0]}]
+set_property PACKAGE_PIN B10 [get_ports {gpio_header[1]}]
+set_property PACKAGE_PIN B11 [get_ports {gpio_header[2]}]
+set_property PACKAGE_PIN C11 [get_ports {gpio_header[3]}]
+set_property PACKAGE_PIN E10 [get_ports {gpio_header[4]}]
+set_property PACKAGE_PIN E11 [get_ports {gpio_header[5]}]
+set_property PACKAGE_PIN A9 [get_ports {gpio_header[6]}]
+set_property PACKAGE_PIN B9 [get_ports {gpio_header[7]}]
+# GPIO 8-10: KEY2-KEY4.
+set_property PACKAGE_PIN J15 [get_ports {key[0]}]
+set_property PACKAGE_PIN J13 [get_ports {key[1]}]
+set_property PACKAGE_PIN H13 [get_ports {key[2]}]
+set_property IOSTANDARD LVCMOS33 [get_ports {gpio_header[*] key[*]}]
+set_property PULLTYPE PULLDOWN [get_ports {gpio_header[*]}]
+set_false_path -from [get_ports {gpio_header[*] key[*]}]
+set_false_path -to [get_ports {gpio_header[*]}]
+
 set_property PACKAGE_PIN AD15 [get_ports uart_tx]
 set_property PACKAGE_PIN AE15 [get_ports uart_rx]
 set_property IOSTANDARD LVCMOS33 [get_ports uart_tx]

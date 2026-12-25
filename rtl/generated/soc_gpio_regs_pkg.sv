@@ -8,11 +8,10 @@ package soc_gpio_regs_pkg;
 
     localparam SOC_GPIO_REGS_DATA_WIDTH = 32;
     localparam SOC_GPIO_REGS_MIN_ADDR_WIDTH = 12;
-    localparam SOC_GPIO_REGS_SIZE = 'h2c;
-    localparam NumPins = 'h10;
+    localparam SOC_GPIO_REGS_SIZE = 'h30;
 
     typedef struct {
-        logic [15:0] next;
+        logic [31:0] next;
     } gpio__data_in__pins__in_t;
 
     typedef struct {
@@ -20,7 +19,7 @@ package soc_gpio_regs_pkg;
     } gpio__data_in__in_t;
 
     typedef struct {
-        logic [15:0] next;
+        logic [31:0] next;
         logic we;
     } gpio__data_out__pins__in_t;
 
@@ -37,8 +36,7 @@ package soc_gpio_regs_pkg;
     } gpio__data_out_clear__external__in_t;
 
     typedef struct packed {
-        logic [15:0] _reserved_31_16;
-        logic [15:0] pins;
+        logic [31:0] pins;
     } gpio__intr_state__external__fields__in_t;
 
     typedef struct {
@@ -48,15 +46,24 @@ package soc_gpio_regs_pkg;
     } gpio__intr_state__external__in_t;
 
     typedef struct {
+        logic [5:0] next;
+    } gpio__num_pins__count__in_t;
+
+    typedef struct {
+        gpio__num_pins__count__in_t count;
+    } gpio__num_pins__in_t;
+
+    typedef struct {
         gpio__data_in__in_t data_in;
         gpio__data_out__in_t data_out;
         gpio__data_out_set__external__in_t data_out_set;
         gpio__data_out_clear__external__in_t data_out_clear;
         gpio__intr_state__external__in_t intr_state;
+        gpio__num_pins__in_t num_pins;
     } gpio__in_t;
 
     typedef struct {
-        logic [15:0] value;
+        logic [31:0] value;
     } gpio__data_out__pins__out_t;
 
     typedef struct {
@@ -64,8 +71,7 @@ package soc_gpio_regs_pkg;
     } gpio__data_out__out_t;
 
     typedef struct packed {
-        logic [15:0] _reserved_31_16;
-        logic [15:0] pins;
+        logic [31:0] pins;
     } gpio__data_out_set__external__fields__out_t;
 
     typedef struct {
@@ -76,8 +82,7 @@ package soc_gpio_regs_pkg;
     } gpio__data_out_set__external__out_t;
 
     typedef struct packed {
-        logic [15:0] _reserved_31_16;
-        logic [15:0] pins;
+        logic [31:0] pins;
     } gpio__data_out_clear__external__fields__out_t;
 
     typedef struct {
@@ -88,7 +93,7 @@ package soc_gpio_regs_pkg;
     } gpio__data_out_clear__external__out_t;
 
     typedef struct {
-        logic [15:0] value;
+        logic [31:0] value;
     } gpio__out_enable__pins__out_t;
 
     typedef struct {
@@ -96,8 +101,7 @@ package soc_gpio_regs_pkg;
     } gpio__out_enable__out_t;
 
     typedef struct packed {
-        logic [15:0] _reserved_31_16;
-        logic [15:0] pins;
+        logic [31:0] pins;
     } gpio__intr_state__external__fields__out_t;
 
     typedef struct {
@@ -108,7 +112,7 @@ package soc_gpio_regs_pkg;
     } gpio__intr_state__external__out_t;
 
     typedef struct {
-        logic [15:0] value;
+        logic [31:0] value;
     } gpio__intr_enable__pins__out_t;
 
     typedef struct {
@@ -116,7 +120,7 @@ package soc_gpio_regs_pkg;
     } gpio__intr_enable__out_t;
 
     typedef struct {
-        logic [15:0] value;
+        logic [31:0] value;
     } gpio__intr_rise__pins__out_t;
 
     typedef struct {
@@ -124,7 +128,7 @@ package soc_gpio_regs_pkg;
     } gpio__intr_rise__out_t;
 
     typedef struct {
-        logic [15:0] value;
+        logic [31:0] value;
     } gpio__intr_fall__pins__out_t;
 
     typedef struct {
@@ -132,7 +136,7 @@ package soc_gpio_regs_pkg;
     } gpio__intr_fall__out_t;
 
     typedef struct {
-        logic [15:0] value;
+        logic [31:0] value;
     } gpio__intr_high__pins__out_t;
 
     typedef struct {
@@ -140,7 +144,7 @@ package soc_gpio_regs_pkg;
     } gpio__intr_high__out_t;
 
     typedef struct {
-        logic [15:0] value;
+        logic [31:0] value;
     } gpio__intr_low__pins__out_t;
 
     typedef struct {

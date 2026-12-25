@@ -2,11 +2,13 @@
 //
 // General-purpose I/O. `make registers` generates the register RTL in
 // rtl/generated/ from this file; rtl/platform/soc_gpio.sv holds the behavior.
-// NumPins (1 to 32) is the only place that sets the number of pins.
+// The registers have room for 32 pins. The NumGpio parameter of soc_top sets how
+// many a build has, and software reads it from num_pins.
 
-addrmap gpio #(longint unsigned NumPins = 16) {
+addrmap gpio {
   name = "General-purpose I/O (GPIO)";
-  desc = "Bit n of every register is pin n. The interrupt is PLIC source 3. It stays high
+  desc = "Bit n of every register is pin n. Bits above the pins that the build has read 0
+          and ignore writes. The interrupt is PLIC source 3. It stays high
           while any pin has both its intr_state and its intr_enable bit set.";
 
   default regwidth = 32;
@@ -18,7 +20,7 @@ addrmap gpio #(longint unsigned NumPins = 16) {
     field {
       desc = "Level on the pin, two clock cycles late. Outputs read back their own pin.";
       sw = r; hw = w;
-    } pins[NumPins];
+    } pins[32];
   } data_in @ 0x00;
 
   reg {
@@ -26,24 +28,24 @@ addrmap gpio #(longint unsigned NumPins = 16) {
     field {
       desc = "Level to drive while out_enable is set.";
       hw = rw; we;
-    } pins[NumPins] = 0;
+    } pins[32] = 0;
   } data_out @ 0x04;
 
   external reg {
     name = "Set output";
     desc = "Changes some pins of data_out in one write, so that code and interrupt handlers
             can use different pins without locking.";
-    field { desc = "Write 1 to set the data_out bit."; sw = w; } pins[NumPins];
+    field { desc = "Write 1 to set the data_out bit."; sw = w; } pins[32];
   } data_out_set @ 0x08;
 
   external reg {
     name = "Clear output";
-    field { desc = "Write 1 to clear the data_out bit."; sw = w; } pins[NumPins];
+    field { desc = "Write 1 to clear the data_out bit."; sw = w; } pins[32];
   } data_out_clear @ 0x0C;
 
   reg {
     name = "Output enable";
-    field { desc = "1 drives the pin from data_out, 0 leaves it an input."; } pins[NumPins] = 0;
+    field { desc = "1 drives the pin from data_out, 0 leaves it an input."; } pins[32] = 0;
   } out_enable @ 0x10;
 
   // External: a generated sticky field loses a clear that coincides with an
@@ -55,31 +57,36 @@ addrmap gpio #(longint unsigned NumPins = 16) {
               while intr_enable is clear. Write 1 to clear. An event in the same cycle wins,
               so a level interrupt stays set until the level is gone.";
       onwrite = woclr; hw = rw;
-    } pins[NumPins] = 0;
+    } pins[32] = 0;
   } intr_state @ 0x14;
 
   reg {
     name = "Interrupt enable";
-    field { desc = "Let intr_state raise the interrupt."; } pins[NumPins] = 0;
+    field { desc = "Let intr_state raise the interrupt."; } pins[32] = 0;
   } intr_enable @ 0x18;
 
   reg {
     name = "Rising edge";
-    field { desc = "Set intr_state when the pin goes high."; } pins[NumPins] = 0;
+    field { desc = "Set intr_state when the pin goes high."; } pins[32] = 0;
   } intr_rise @ 0x1C;
 
   reg {
     name = "Falling edge";
-    field { desc = "Set intr_state when the pin goes low."; } pins[NumPins] = 0;
+    field { desc = "Set intr_state when the pin goes low."; } pins[32] = 0;
   } intr_fall @ 0x20;
 
   reg {
     name = "High level";
-    field { desc = "Set intr_state while the pin is high."; } pins[NumPins] = 0;
+    field { desc = "Set intr_state while the pin is high."; } pins[32] = 0;
   } intr_high @ 0x24;
 
   reg {
     name = "Low level";
-    field { desc = "Set intr_state while the pin is low."; } pins[NumPins] = 0;
+    field { desc = "Set intr_state while the pin is low."; } pins[32] = 0;
   } intr_low @ 0x28;
+
+  reg {
+    name = "Number of pins";
+    field { desc = "Pins this build has, 1 to 32."; sw = r; hw = w; } count[5:0];
+  } num_pins @ 0x2C;
 };

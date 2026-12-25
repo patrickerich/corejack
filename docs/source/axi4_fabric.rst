@@ -146,7 +146,10 @@ write rules.
 GPIO
 ----
 
-``soc_gpio`` has 16 pins. Each pin has an output value, an output enable and an
+``soc_gpio`` has up to 32 pins. The board wrapper sets the number with the
+``NumGpio`` parameter of ``soc_top``, and software reads it from ``NUM_PINS``.
+Register bits of pins that do not exist read 0 and ignore writes, and synthesis
+removes their logic. Each pin has an output value, an output enable and an
 input that is synchronized to the SoC clock with two flip-flops. ``DATA_IN``
 always shows the synchronized pin, also while the pin is an output. Writing a
 one to a bit of ``DATA_OUT_SET`` or ``DATA_OUT_CLEAR`` changes only that output,
@@ -163,9 +166,36 @@ the PLIC.
 The inputs are not filtered: a bouncing button gives several edges. A pulse
 shorter than one SoC clock period can be missed.
 
-The GPIO is not connected to board pins yet. The board wrappers and the
-simulation feed each enabled output back to its own input, which is what
-``gpio_smoke`` uses. Software drives it through ``sw/c/common/gpio.h``.
+.. list-table:: GPIO pins on the boards
+   :header-rows: 1
+
+   * - Pins
+     - Arty A7-100T (20 pins)
+     - AXKU5 (11 pins)
+   * - 0-3
+     - Pmod JA pins 1-4
+     - J8 pins 3-6
+   * - 4-7
+     - Pmod JA pins 7-10
+     - J8 pins 7-10
+   * - 8-11
+     - Buttons BTN0-BTN3, 1 when pressed
+     - Pins 8-10: KEY2-KEY4, 0 when pressed
+   * - 12-15
+     - Switches SW0-SW3
+     - none
+   * - 16-19
+     - Green part of the RGB LEDs LD0-LD3
+     - none
+
+The header pins use 3.3 V signals and have a pull-down in the FPGA. Buttons,
+keys and switches are inputs only, and the LEDs are outputs only. The other LEDs
+keep showing the board status.
+
+Software drives the GPIO through ``sw/c/common/gpio.h``. ``gpio_smoke`` drives
+the header pins and reads them back, so disconnect anything from them before
+running it on a board. The simulation has 20 pins and feeds each enabled output
+back to its own input.
 
 CLINT time counter
 ------------------

@@ -9,7 +9,7 @@
 # the RTL or add an entry here with the reason.
 #
 # CoreJack's own RTL runs on the single SoC clock, so every reviewed crossing
-# below belongs to the JTAG debug transport.
+# below belongs to the JTAG debug transport or to an asynchronous GPIO input.
 
 # riscv-dbg's DMI crossing between the JTAG TCK and SoC clocks (dmi_cdc):
 # common_cells cdc_2phase_clearable, a two-phase handshake whose data registers
@@ -32,6 +32,14 @@ CDC-15 *.i_dmi_jtag/i_dmi_cdc/*  *.i_dmi_jtag/*
 # JTAG TRST is asynchronous by the JTAG standard: it resets the TAP and the
 # TCK-side DMI registers directly. The XDC declares it a false path.
 CDC-7  jtag_trst_n  *.i_dmi_jtag/*
+
+# GPIO inputs: each pin goes straight into its own two-stage ASYNC_REG
+# synchronizer in soc_gpio, and the pins are independent of each other. The port
+# names are those of the board wrappers: header pins, buttons, switches, keys.
+CDC-3  gpio_header*  *.i_gpio/gen_pins*.gen_sync.i_sync/*
+CDC-3  btn*          *.i_gpio/gen_pins*.gen_sync.i_sync/*
+CDC-3  sw*           *.i_gpio/gen_pins*.gen_sync.i_sync/*
+CDC-3  key*          *.i_gpio/gen_pins*.gen_sync.i_sync/*
 
 # The board reset input into the wrapper's reset synchronizer has no entry:
 # with ASYNC_REG on both synchronizer flops, report_cdc does not report it. A

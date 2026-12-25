@@ -13,6 +13,7 @@ module soc_top #(
   parameter logic [31:0] GpioBaseAddr = 32'h1000_1000,
   parameter logic [31:0] RamBaseAddr = 32'h8000_0000,
   parameter int unsigned RamWords = 262144,
+  parameter int unsigned NumGpio = 32,  // GPIO pins, 1 to 32
   parameter bit EnableUartLoader = 1'b0,
   parameter int unsigned UartLoaderClockHz = 25_000_000,
   parameter int unsigned UartLoaderBaud = 115_200,
@@ -35,9 +36,9 @@ module soc_top #(
   output logic uart_tx_o,
   // GPIO pads: drive gpio_o[i] while gpio_oe_o[i] is set. The inputs may be
   // asynchronous and should show the pad itself, also while it is an output.
-  input  logic [soc_gpio_regs_pkg::NumPins-1:0] gpio_i,
-  output logic [soc_gpio_regs_pkg::NumPins-1:0] gpio_o,
-  output logic [soc_gpio_regs_pkg::NumPins-1:0] gpio_oe_o,
+  input  logic [NumGpio-1:0] gpio_i,
+  output logic [NumGpio-1:0] gpio_o,
+  output logic [NumGpio-1:0] gpio_oe_o,
   input  logic jtag_tck_i,
   input  logic jtag_tms_i,
   input  logic jtag_trst_ni,
@@ -1505,6 +1506,7 @@ module soc_top #(
     assign uart_tx_o = uart_loader_active ? uart_loader_tx : apb_uart_tx;
 
     soc_gpio #(
+      .NumGpio   (NumGpio),
       .apb_req_t (soc_apb_req_t),
       .apb_rsp_t (soc_apb_resp_t)
     ) i_gpio (

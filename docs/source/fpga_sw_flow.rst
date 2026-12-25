@@ -269,7 +269,8 @@ simulation budget on every core:
    make sim-run-sw SW_APP=plic_smoke
 
 ``gpio_smoke`` tests the GPIO outputs, the set and clear registers and the edge
-and level flags, using the connection from each output back to its own input. On
+and level flags on the header pins, which it drives and reads back. Disconnect
+anything from Pmod JA (Arty) or J8 pins 3-10 (AXKU5) before running it on a board. On
 cores with an external interrupt it also takes a GPIO interrupt through the PLIC;
 the others poll:
 

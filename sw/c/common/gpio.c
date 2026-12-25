@@ -13,6 +13,10 @@ static void reg_update(uint32_t offset, uint32_t mask, uint32_t value) {
   reg_write(offset, (reg_read(offset) & ~mask) | (value & mask));
 }
 
+uint32_t gpio_num_pins(void) {
+  return reg_read(COREJACK_GPIO_NUM_PINS_OFFSET);
+}
+
 void gpio_output_enable(uint32_t pins) {
   reg_update(COREJACK_GPIO_OUT_ENABLE_OFFSET, pins, pins);
 }

@@ -94,7 +94,7 @@ Simulation Targets
      - no
      - :doc:`axi4_fabric`
    * - ``make gpio-sim``
-     - ``soc_gpio`` outputs, input synchronization, edge and level interrupts, and a random run against a model
+     - ``soc_gpio`` outputs, input synchronization, edge and level interrupts, and a random run against a model, for each pin count in ``GPIO_SIM_PINS`` (default 2, 20 and 32)
      - ``gpio_dut`` / ``test_gpio``
      - no
      - :doc:`axi4_fabric`
@@ -244,10 +244,10 @@ select (``-DCOREJACK_CORE_*``). The table lists each build in a full run.
      - ``test_plic``
      - none
      - 6
-   * - ``gpio-sim``
+   * - ``gpio-sim``, 3x
      - ``test_gpio``
      - none
-     - 13
+     - 14
    * - ``mem-ss-bench``
      - ``test_mem_ss_bench``
      - none
