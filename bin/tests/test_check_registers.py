@@ -44,6 +44,14 @@ def test_moved_devicetree_node_is_reported(tmp_path: Path) -> None:
     assert errors == [f"{dts.name} node timer: RDL 0x200bff8, source 0x2004000"]
 
 
+def test_gpio_pin_count_mismatch_is_reported(tmp_path: Path) -> None:
+    dts = ROOT / "sw/zephyr/boards/corejack/corejack_axku5/corejack_axku5.dtsi"
+    assert check_registers.check_gpio_pins("axku5", dts) == []
+    dts = edited(dts, tmp_path, "ngpios = <11>;", "ngpios = <20>;")
+    errors = check_registers.check_gpio_pins("axku5", dts)
+    assert errors == [f"axku5: NumGpio ['11'] in the wrapper, ngpios ['20'] in {dts.name}"]
+
+
 def test_missing_and_moved_registers_are_reported() -> None:
     errors = check_registers.compare("uart", {"lcr": 0xC, "spr": 0x1C}, {"lcr": 0x10})
     assert errors == ["uart lcr: RDL 0xc, source 0x10", "uart spr: RDL 0x1c, source absent"]

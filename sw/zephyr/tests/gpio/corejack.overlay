@@ -1,0 +1,21 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/*
+ * Pins for Zephyr's GPIO tests (tests/drivers/gpio/gpio_api_1pin and
+ * gpio_basic_api); see docs/source/zephyr_bringup.rst. Both tests drive header
+ * pins. gpio_basic_api needs a wire between GPIO 0 and 1: Pmod JA pins 1 and 2
+ * on the Arty, J8 pins 3 and 4 on the AXKU5.
+ */
+#include <zephyr/dt-bindings/gpio/gpio.h>
+
+/ {
+	gpio_api_1pin {
+		compatible = "test-gpio-external-pulldown";
+		gpios = <&gpio0 0 GPIO_ACTIVE_HIGH>;
+	};
+
+	gpio_basic_api {
+		compatible = "test-gpio-basic-api";
+		out-gpios = <&gpio0 0 GPIO_ACTIVE_HIGH>;
+		in-gpios = <&gpio0 1 GPIO_ACTIVE_HIGH>;
+	};
+};

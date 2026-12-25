@@ -284,7 +284,8 @@ The first system IP has landed:
    (``rtl/platform/soc_gpio.sv``), up to 32 pins with per-pin edge and level
    interrupts on PLIC source 3, and the first block with generated register RTL.
    Validated by ``gpio-sim`` and the ``gpio_smoke`` app. Each board connects it to
-   a header and its buttons. Next: a Zephyr driver.
+   a header and its buttons, and a Zephyr driver drives it from Zephyr apps; see
+   :doc:`zephyr_bringup`.
 
 Candidate near-term additions (planned, not yet started):
 

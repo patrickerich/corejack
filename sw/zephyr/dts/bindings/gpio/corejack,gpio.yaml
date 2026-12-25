@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: Apache-2.0
+
+description: |
+  CoreJack GPIO (rtl/platform/soc_gpio.sv). ngpios must be the NumGpio parameter
+  of the board wrapper. Without the interrupts property, the pins work but have
+  no interrupts; SERV uses it that way.
+
+compatible: "corejack,gpio"
+
+include: [gpio-controller.yaml, base.yaml]
+
+properties:
+  reg:
+    required: true
+
+  ngpios:
+    required: true
+
+  "#gpio-cells":
+    const: 2
+
+gpio-cells:
+  - pin
+  - flags

@@ -210,7 +210,8 @@ The board wrapper should provide only board-specific adaptation:
 -  JTAG/debug pin wiring or connection to the debug transport used by OpenOCD
 -  GPIO pin wiring: set ``NumGpio``, and put 8 free header pins on GPIO 0-7,
    where ``gpio_smoke`` expects them. A button that connects its pin to ground
-   or 3.3 V should be an input only, so that software cannot drive against it
+   or 3.3 V should be an input only, so that software cannot drive against it. If
+   the board has a Zephyr devicetree, set ``ngpios`` there to the same number
 -  instantiation of the generic CoreJack SoC top
 -  pass-through of the ``CoreType`` parameter into the generic SoC
 

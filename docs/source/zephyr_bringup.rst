@@ -41,10 +41,9 @@ Initial Target
    ``mtimecmp`` at ``0x02004000``
 -  Zephyr timer frequency: ``12.5 MHz``
 -  PLIC: ``0x0C000000`` (``sifive,plic-1.0.0``, machine external interrupt 11),
-   sources 1 = UART and 2 = iDMA completion; the console UART is
+   sources 1 = UART, 2 = iDMA completion and 3 = GPIO; the console UART is
    interrupt-driven through it. SERV has no external interrupt input, so its
-   devicetree disables the PLIC and its UART stays polled. The GPIO (source 3)
-   has no Zephyr driver yet.
+   devicetree disables the PLIC and its UART stays polled.
 
 The Zephyr app uses out-of-tree board and SoC definitions. This follows
 Zephyr's current hardware model, where board and SoC metadata are kept in
@@ -252,6 +251,64 @@ uses ``dma0`` directly, so it needs no overlay, and ends with
    make fpga-run-zephyr CORE=ibex BOARD=arty_a7_100t GDB_TIMEOUT=20 \
      ZEPHYR_APP=dma_stress ZEPHYR_APP_DIR=sw/zephyr/tests/dma/idma_stress
 
+GPIO
+----
+
+The GPIO is the devicetree node ``gpio0`` (``corejack,gpio``, PLIC source 3),
+driven by :repofile:`sw/zephyr/drivers/gpio/gpio_corejack.c`. The driver is
+built only into apps that set ``CONFIG_GPIO=y``. It offers the standard Zephyr
+GPIO API, with interrupts on edges and levels. :doc:`axi4_fabric` lists which
+board pin each GPIO is.
+
+The board devicetrees name the buttons and LEDs the way Zephyr's samples expect
+them, so ``samples/basic/blinky`` (Arty) and ``samples/basic/button`` run
+unchanged:
+
+-  Arty A7-100T: ``led0`` to ``led3`` are the green parts of LD0-LD3, and ``sw0``
+   to ``sw3`` are the buttons BTN0-BTN3. The switches SW0-SW3 have no alias; use
+   GPIO 12-15.
+-  AXKU5: ``sw0`` to ``sw2`` are KEY2-KEY4.
+
+Limits:
+
+-  No open-drain or open-source outputs, and no pull resistors that software can
+   change: such flags return ``-ENOTSUP``. The header pins always have a
+   pull-down.
+-  Buttons, keys and switches are inputs in hardware. Configuring them as outputs
+   succeeds but drives nothing.
+-  SERV has no external interrupt input, so enabling a pin interrupt returns
+   ``-ENOTSUP`` there. Zephyr's button sample therefore does not work on SERV.
+-  ``ngpios`` in the board devicetree must match ``NumGpio`` in the board
+   wrapper. ``make registers-check`` compares them, and the device is not ready if
+   the bitstream has another number of pins.
+
+Zephyr's own test ``tests/drivers/gpio/gpio_api_1pin`` uses ``led0``. With
+:repofile:`sw/zephyr/tests/gpio/corejack.overlay` it uses header pin GPIO 0
+instead, so it also runs on the AXKU5. Its test of single-ended outputs is
+skipped, because it needs pull resistors that software can change.
+``tests/drivers/gpio/gpio_basic_api`` uses the same overlay and needs a wire
+between GPIO 0 and GPIO 1: Pmod JA pins 1 and 2 on the Arty, J8 pins 3 and 4 on
+the AXKU5.
+
+.. code:: bash
+
+   make fpga-run-zephyr CORE=ibex BOARD=arty_a7_100t GDB_TIMEOUT=30 \
+     ZEPHYR_APP=gpio_api_1pin \
+     ZEPHYR_APP_DIR=.tools/zephyrproject/zephyr/tests/drivers/gpio/gpio_api_1pin \
+     ZEPHYR_EXTRA_ARGS="-DEXTRA_DTC_OVERLAY_FILE=$PWD/sw/zephyr/tests/gpio/corejack.overlay"
+
+:repofile:`sw/zephyr/tests/gpio/gpio_header` covers what those tests leave out:
+all eight header pins, a callback that removes the level that called it, and an
+edge during a callback. It needs no overlay, but nothing may be connected to the
+header pins:
+
+.. code:: bash
+
+   make fpga-run-zephyr CORE=ibex BOARD=arty_a7_100t GDB_TIMEOUT=20 \
+     ZEPHYR_APP=gpio_header ZEPHYR_APP_DIR=sw/zephyr/tests/gpio/gpio_header
+
+Each test ends with ``PROJECT EXECUTION SUCCESSFUL``.
+
 Current Bring-Up Limits
 -----------------------
 
@@ -260,6 +317,9 @@ following platform services must be validated or explicitly ruled out:
 
 -  automated FPGA timer-smoke acceptance coverage for every supported loading
    path
+-  SERV: threads start with interrupts masked. With Zephyr's default settings a
+   ``k_sleep`` may never return, and ``CONFIG_ASSERT=y``, which Zephyr's tests
+   set, stops the program. The demo app's settings avoid both.
 -  Zephyr flash/debug runner integration
 -  simulation acceptance path
 -  broader FPGA OpenOCD/GDB load/run acceptance path

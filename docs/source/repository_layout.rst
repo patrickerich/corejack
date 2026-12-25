@@ -128,7 +128,7 @@ Testbenches And Software
    common runtime under ``sw/c/common/`` (UART, printf, sim_ctrl, and the
    iDMA, PLIC and GPIO drivers ``dma.{c,h}`` / ``plic.{c,h}`` / ``gpio.{c,h}``).
 -  ``sw/zephyr/`` - out-of-tree Zephyr boards, SoC definitions, devicetree
-   fragments and bindings, the iDMA driver, overlays for Zephyr's own tests,
+   fragments and bindings, the iDMA and GPIO drivers, overlays for Zephyr's own tests,
    and the CoreJack Zephyr smoke app.
 
 Build Outputs (Ignored)

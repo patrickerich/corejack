@@ -192,10 +192,11 @@ The header pins use 3.3 V signals and have a pull-down in the FPGA. Buttons,
 keys and switches are inputs only, and the LEDs are outputs only. The other LEDs
 keep showing the board status.
 
-Software drives the GPIO through ``sw/c/common/gpio.h``. ``gpio_smoke`` drives
-the header pins and reads them back, so disconnect anything from them before
-running it on a board. The simulation has 20 pins and feeds each enabled output
-back to its own input.
+Bare-metal software drives the GPIO through ``sw/c/common/gpio.h``, and Zephyr
+has a driver, see :doc:`zephyr_bringup`. ``gpio_smoke`` drives the header pins
+and reads them back, so disconnect anything from them before running it on a
+board. The simulation has 20 pins and feeds each enabled output back to its own
+input.
 
 CLINT time counter
 ------------------
