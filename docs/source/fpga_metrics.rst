@@ -8,12 +8,12 @@ and flip-flops on both boards. The smallest core-clock setup margin was
 
 Each row measures the **complete SoC** after routing, including the board
 wrapper, memory, interconnect, peripherals and selected core. The ``cvw``,
-``picorv32`` and ``serv`` builds include the :doc:`UART SRAM loader <uart_sram_loader>`.
-The other builds use JTAG for software loading. Compare rows on the same board
-to see how changing the core and its integration affects the design.
-The :doc:`bench_smoke <fpga_performance>` and :doc:`CoreMark <fpga_coremark>`
-reports pair measured throughput with the LUT counts of the earlier builds
-they ran on.
+``picorv32`` and ``serv`` builds include the :doc:`UART SRAM loader
+<uart_sram_loader>`. The other builds use JTAG for software loading. Compare
+rows on the same board to see how changing the core and its integration
+affects the design. The :doc:`bench_smoke <fpga_performance>` and
+:doc:`CoreMark <fpga_coremark>` reports pair these LUT counts with measured
+throughput for each build.
 
 Device capacity
 ---------------
