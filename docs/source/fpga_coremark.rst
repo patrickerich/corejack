@@ -54,8 +54,10 @@ runs only on the AXKU5. Each **per 1k** column gives iterations/s per
 The LUT counts cover the **complete SoC**, including the board wrapper,
 memory subsystem, interconnect, peripherals and the UART SRAM loader where
 present. Compare efficiency within a board because the FPGA families differ.
-The ratio leaves out flip-flops, block RAM and DSPs. See :doc:`fpga_metrics`
-for those resources and the timing margins of the Vivado 2025.2.1 builds.
+The ratio leaves out flip-flops, block RAM and DSPs. The counts come from the
+Vivado 2025.2.1 builds of 21 December 2026 that ran the benchmark. See
+:doc:`fpga_metrics` for all resources and the timing margins of newer builds,
+which use up to 1.8% more LUTs.
 
 Measurement and validation
 --------------------------

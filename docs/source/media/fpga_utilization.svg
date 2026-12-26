@@ -3,7 +3,7 @@
   <!-- SPDX-License-Identifier: Apache-2.0 -->
   <title id="title">Peak share of device resources across supported CoreJack builds</title>
   <desc id="description">Arty A7-100T and AXKU5 respectively use up to 60.0% and 56.9% of
-    block RAM, 44.2% and 20.2% of LUTs, 18.0% and 7.6% of flip-flops, and 6.7% and 0.9%
+    block RAM, 44.7% and 20.2% of LUTs, 18.3% and 7.6% of flip-flops, and 6.7% and 0.9%
     of DSPs. Each track represents 100% of that resource on the device.</desc>
   <style>
     svg { background: #fff }
@@ -41,10 +41,10 @@
     <use href="#tracks"/>
     <text y="-9">CVA6</text><text x="250" y="-9" class="value">60.0%</text>
     <rect width="150" height="12" rx="2"/>
-    <text y="51">CVA6</text><text x="250" y="51" class="value">44.2%</text>
-    <rect y="60" width="110.5" height="12" rx="2"/>
-    <text y="111">CVA6</text><text x="250" y="111" class="value">18.0%</text>
-    <rect y="120" width="45" height="12" rx="2"/>
+    <text y="51">CVA6</text><text x="250" y="51" class="value">44.7%</text>
+    <rect y="60" width="111.75" height="12" rx="2"/>
+    <text y="111">CVA6</text><text x="250" y="111" class="value">18.3%</text>
+    <rect y="120" width="45.75" height="12" rx="2"/>
     <text y="171">CVA6</text><text x="250" y="171" class="value">6.7%</text>
     <rect y="180" width="16.75" height="12" rx="2"/>
   </g>

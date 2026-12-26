@@ -113,11 +113,11 @@ for both targets, giving ``4,096 × 25,000,000 / cycles`` iterations per second.
 It multiplies that rate by 1,000 and divides by the routed SoC LUT count
 to obtain each board's normalized result.
 
-The snapshot uses the firmware in commit ``dc5c986``, RISC-V GCC 16.1.0
-with ``-O3``, Verilator 5.052 and the Vivado 2025.2.1 builds described in
-:doc:`fpga_metrics`. All 17 bitstream manifests matched the tracked design
-inputs. The CSV retains the collector's measurement fields and omits the
-local log paths.
+The snapshot uses the firmware in commit ``dc5c986``, RISC-V GCC 16.1.0 with
+``-O3``, Verilator 5.052 and Vivado 2025.2.1 builds from 21 December 2026.
+All 17 bitstream manifests matched the tracked design inputs at that time.
+The newer builds in :doc:`fpga_metrics` use up to 1.8% more LUTs. The CSV
+retains the collector's measurement fields and omits the local log paths.
 
 After :doc:`tool setup <tooling>`, run the simulation sweep. For hardware,
 set the two UART variables to the corresponding serial devices and reuse
