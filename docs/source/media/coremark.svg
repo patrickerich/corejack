@@ -35,39 +35,39 @@
     <use href="#tracks"/>
     <rect class="rate" x="112" y="-7" width="184.74" height="14" rx="3"/>
     <text class="value" x="379" y="5">12.253</text>
-    <rect class="efficiency" x="402" y="-7" width="190.46" height="14" rx="3"/>
-    <text class="value" x="668" y="5">0.680</text>
+    <rect class="efficiency" x="402" y="-7" width="189.28" height="14" rx="3"/>
+    <text class="value" x="668" y="5">0.676</text>
   </g>
   <g transform="translate(0 93)">
     <text x="6" y="5">cv32e40x</text>
     <use href="#tracks"/>
-    <rect class="rate" x="112" y="-7" width="181.64" height="14" rx="3"/>
+    <rect class="rate" x="112" y="-7" width="181.63" height="14" rx="3"/>
     <text class="value" x="379" y="5">12.047</text>
-    <rect class="efficiency" x="402" y="-7" width="185.19" height="14" rx="3"/>
-    <text class="value" x="668" y="5">0.661</text>
+    <rect class="efficiency" x="402" y="-7" width="183.68" height="14" rx="3"/>
+    <text class="value" x="668" y="5">0.656</text>
   </g>
   <g transform="translate(0 132)">
     <text x="6" y="5">cv32e40p</text>
     <use href="#tracks"/>
-    <rect class="rate" x="112" y="-7" width="173.33" height="14" rx="3"/>
+    <rect class="rate" x="112" y="-7" width="173.32" height="14" rx="3"/>
     <text class="value" x="379" y="5">11.496</text>
-    <rect class="efficiency" x="402" y="-7" width="175.77" height="14" rx="3"/>
-    <text class="value" x="668" y="5">0.628</text>
+    <rect class="efficiency" x="402" y="-7" width="174.44" height="14" rx="3"/>
+    <text class="value" x="668" y="5">0.623</text>
   </g>
   <g transform="translate(0 171)">
     <text x="6" y="5">cv32e40s</text>
     <use href="#tracks"/>
     <rect class="rate" x="112" y="-7" width="157.00" height="14" rx="3"/>
     <text class="value" x="379" y="5">10.413</text>
-    <rect class="efficiency" x="402" y="-7" width="157.48" height="14" rx="3"/>
-    <text class="value" x="668" y="5">0.562</text>
+    <rect class="efficiency" x="402" y="-7" width="156.52" height="14" rx="3"/>
+    <text class="value" x="668" y="5">0.559</text>
   </g>
   <g transform="translate(0 210)">
     <text x="6" y="5">veer_el2</text>
     <use href="#tracks"/>
-    <rect class="rate" x="112" y="-7" width="128.81" height="14" rx="3"/>
+    <rect class="rate" x="112" y="-7" width="128.80" height="14" rx="3"/>
     <text class="value" x="379" y="5">8.543</text>
-    <rect class="efficiency" x="402" y="-7" width="54.63" height="14" rx="3"/>
+    <rect class="efficiency" x="402" y="-7" width="54.60" height="14" rx="3"/>
     <text class="value" x="668" y="5">0.195</text>
   </g>
   <g transform="translate(0 249)">
@@ -75,31 +75,31 @@
     <use href="#tracks"/>
     <rect class="rate" x="112" y="-7" width="104.56" height="14" rx="3"/>
     <text class="value" x="379" y="5">6.935</text>
-    <rect class="efficiency" x="402" y="-7" width="69.06" height="14" rx="3"/>
-    <text class="value" x="668" y="5">0.247</text>
+    <rect class="efficiency" x="402" y="-7" width="68.60" height="14" rx="3"/>
+    <text class="value" x="668" y="5">0.245</text>
   </g>
   <g transform="translate(0 288)">
     <text x="6" y="5">picorv32</text>
     <use href="#tracks"/>
     <rect class="rate" x="112" y="-7" width="91.37" height="14" rx="3"/>
     <text class="value" x="379" y="5">6.060</text>
-    <rect class="efficiency" x="402" y="-7" width="100.02" height="14" rx="3"/>
-    <text class="value" x="668" y="5">0.357</text>
+    <rect class="efficiency" x="402" y="-7" width="99.12" height="14" rx="3"/>
+    <text class="value" x="668" y="5">0.354</text>
   </g>
   <g transform="translate(0 327)">
     <text x="6" y="5">cvw</text>
     <use href="#tracks"/>
-    <rect class="rate" x="112" y="-7" width="69.62" height="14" rx="3"/>
+    <rect class="rate" x="112" y="-7" width="69.61" height="14" rx="3"/>
     <text class="value" x="379" y="5">4.617</text>
-    <rect class="efficiency" x="402" y="-7" width="68.26" height="14" rx="3"/>
-    <text class="value" x="668" y="5">0.244</text>
+    <rect class="efficiency" x="402" y="-7" width="67.20" height="14" rx="3"/>
+    <text class="value" x="668" y="5">0.240</text>
   </g>
   <g transform="translate(0 366)">
     <text x="6" y="5">serv</text>
     <use href="#tracks"/>
     <rect class="rate" x="112" y="-7" width="7.99" height="14" rx="3"/>
     <text class="value" x="379" y="5">0.530</text>
-    <rect class="efficiency" x="402" y="-7" width="9.59" height="14" rx="3"/>
+    <rect class="efficiency" x="402" y="-7" width="9.52" height="14" rx="3"/>
     <text class="value" x="668" y="5">0.034</text>
   </g>
 </svg>
