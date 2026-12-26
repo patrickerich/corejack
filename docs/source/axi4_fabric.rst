@@ -592,14 +592,13 @@ veer_el2     +19.22 ns  not supported
 
 VeeR EL2 does not reliably meet this clock on the Arty; see :doc:`veer_el2`.
 
-CORE-V-Wally on the Arty is the tightest, and the only combination whose
-whole-design WNS equals its SoC-clock WNS, which makes it the combination that
-bounds any future clock increase. Its worst path runs from the core reset
-synchronizer to the reset pins of Wally's register file, which is clocked on the
-falling edge, so it is a half-cycle path whose delay is almost all routing
-across that reset net's fan-out. Slack there varies by several ns between
-builds of near-identical RTL (+6.5 ns on 2026-09-20, +3.3 ns on 2026-09-23), so
-shortening that net is the first step if the clock is raised.
+CORE-V-Wally on the Arty has the tightest SoC-clock slack, which makes it the
+combination that bounds any future clock increase. Its worst path runs from the
+core reset synchronizer to the reset pins of Wally's register file, which is
+clocked on the falling edge, so it is a half-cycle path whose delay is almost
+all routing across that reset net's fan-out. Slack there varies by several ns
+between builds of near-identical RTL (+6.5 ns on 2026-09-20, +3.3 ns on
+2026-09-23), so shortening that net is the first step if the clock is raised.
 
 ``make fpga-bit`` writes these numbers to ``reports/timing_key.txt`` in the
 board/core build directory (under the ignored ``build/`` tree, so they are not
