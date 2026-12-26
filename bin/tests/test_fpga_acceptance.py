@@ -3,6 +3,7 @@
 
 import csv
 import os
+import pty
 import shutil
 import subprocess
 import sys
@@ -33,6 +34,11 @@ def bench(tmp_path: Path) -> Path:
     make.write_text(
         """#!/bin/bash
 set -eu
+skip_build=
+if [[ $1 == -o ]]; then
+  skip_build=$2
+  shift 2
+fi
 target=$1
 if [[ $target == fpga-pgm && -n ${REAL_MAKE:-} ]]; then
   exec "$REAL_MAKE" -n MAKE=echo "$@"
@@ -78,6 +84,25 @@ case "$target" in
   fpga-uart-load-sw)
     "$PYTHON" bin/validate_target.py --core "$CORE" --board "$BOARD" --uart-banner \\
       --variant loader --uart-app "${FAKE_APP:-$SW_APP}"
+    ;;
+  openocd)
+    echo "Examination succeed"
+    echo "Listening on port 3333 for gdb connections"
+    exec sleep 20
+    ;;
+  sw-build | zephyr-build) sleep "${BUILD_SECONDS:-0}" ;;
+  fpga-run-sw | fpga-run-zephyr)
+    # Like the real targets, build first unless told not to.
+    build=sw-build firmware=baremetal
+    if [[ $target == fpga-run-zephyr ]]; then
+      build=zephyr-build firmware=zephyr
+    fi
+    if [[ $skip_build != "$build" ]]; then
+      sleep "${BUILD_SECONDS:-0}"
+    fi
+    "$PYTHON" bin/validate_target.py --core "$CORE" --board "$BOARD" --uart-banner \\
+      --firmware "$firmware" --variant debug >&"$UART_FD"
+    sleep 0.3
     ;;
 esac
 """
@@ -208,6 +233,36 @@ def test_wrong_app_fails_even_with_a_success_banner(bench: Path) -> None:
     assert "UART capture missing expected text for CORE=cvw APP=dma_smoke" in result.stderr
     assert "==> PASS:" not in result.stdout
     assert "fpga-uart-load-sw plic_smoke" not in (bench / "calls").read_text()
+
+
+@pytest.mark.parametrize("firmware", ["baremetal", "zephyr"])
+def test_slow_build_does_not_use_up_uart_capture(bench: Path, firmware: str) -> None:
+    master, slave = pty.openpty()
+    try:
+        result = subprocess.run(
+            [
+                "bin/fpga_debug_acceptance.sh", "--board", "arty_a7_100t", "--cores", "ibex",
+                "--firmware", firmware, "--uart", os.ttyname(slave), "--uart-timeout", "1",
+                "--skip-sim", "--skip-bit", "--skip-pgm", "--skip-step",
+            ],
+            cwd=bench,
+            env={
+                "PATH": f"{bench / 'bin'}:{os.environ['PATH']}",
+                "PYTHON": sys.executable,
+                "FPGA_WORK_ROOT": str(bench),
+                "BUILD_SECONDS": "2",
+                "UART_FD": str(master),
+            },
+            pass_fds=(master,),
+            text=True,
+            capture_output=True,
+            timeout=20,
+        )
+    finally:
+        os.close(master)
+        os.close(slave)
+    assert result.returncode == 0, result.stderr
+    assert f"UART capture matched expected {firmware} banner" in result.stdout
 
 
 def test_single_app_keeps_original_log_path(bench: Path) -> None:

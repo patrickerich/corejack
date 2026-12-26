@@ -626,7 +626,9 @@ run_application() {
     needs_openocd=1
   fi
 
-  if [ "$skip_run" -ne 0 ]; then
+  # Build before the UART capture starts, so that compiling doesn't use up its
+  # timeout. The UART loader targets already build before they capture.
+  if [ "$skip_run" -ne 0 ] || [ "$needs_openocd" -eq 1 ]; then
     if [ "$firmware" = "baremetal" ]; then
       make sw-build CORE="$core" BOARD="$board" TARGET=fpga SW_APP="$app"
     else
@@ -639,10 +641,11 @@ run_application() {
 
     if [ "$skip_run" -eq 0 ]; then
       start_uart_capture "$core"
+      # -o: use the image built above instead of building it again.
       if [ "$firmware" = "baremetal" ]; then
-        make fpga-run-sw CORE="$core" BOARD="$board" SW_APP="$app" GDB_TIMEOUT="$gdb_timeout"
+        make -o sw-build fpga-run-sw CORE="$core" BOARD="$board" SW_APP="$app" GDB_TIMEOUT="$gdb_timeout"
       else
-        make fpga-run-zephyr CORE="$core" BOARD="$board" ZEPHYR_APP="$zephyr_app" GDB_TIMEOUT="$gdb_timeout"
+        make -o zephyr-build fpga-run-zephyr CORE="$core" BOARD="$board" ZEPHYR_APP="$zephyr_app" GDB_TIMEOUT="$gdb_timeout"
       fi
       stop_uart_capture
       check_uart_capture "$core" debug

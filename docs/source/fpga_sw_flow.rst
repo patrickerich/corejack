@@ -384,6 +384,8 @@ Without ``FPGA_ACCEPT_APPS``, both targets use ``SW_APP``, which defaults to
 For each core, the helper simulates the selected apps in order and builds
 one bitstream. It checks the manifest and programs that bitstream before
 each app to reset peripherals and return the UART loader to command mode.
+Firmware is built before the UART capture starts, so ``--uart-timeout`` only
+has to cover loading and running it.
 Each debug-capable core also runs the GDB step check for every app.
 Multiple apps get a default budget of 8 million simulation cycles each,
 except CoreMark, which gets 60 million.
