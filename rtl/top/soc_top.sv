@@ -11,9 +11,11 @@ module soc_top #(
   parameter logic [31:0] PlicBaseAddr = 32'h0C00_0000,
   parameter logic [31:0] UartBaseAddr = 32'h1000_0000,
   parameter logic [31:0] GpioBaseAddr = 32'h1000_1000,
+  parameter logic [31:0] SpiBaseAddr = 32'h1000_3000,
   parameter logic [31:0] RamBaseAddr = 32'h8000_0000,
   parameter int unsigned RamWords = 262144,
   parameter int unsigned NumGpio = 32,  // GPIO pins, 1 to 32
+  parameter int unsigned NumSpiCs = 1,  // SPI chip selects, 1 to 8
   parameter bit EnableUartLoader = 1'b0,
   parameter int unsigned UartLoaderClockHz = 25_000_000,
   parameter int unsigned UartLoaderBaud = 115_200,
@@ -39,6 +41,11 @@ module soc_top #(
   input  logic [NumGpio-1:0] gpio_i,
   output logic [NumGpio-1:0] gpio_o,
   output logic [NumGpio-1:0] gpio_oe_o,
+  // SPI controller. The MISO input may be asynchronous.
+  output logic spi_sck_o,
+  output logic [NumSpiCs-1:0] spi_cs_o,
+  output logic spi_mosi_o,
+  input  logic spi_miso_i,
   input  logic jtag_tck_i,
   input  logic jtag_tms_i,
   input  logic jtag_trst_ni,
@@ -103,6 +110,9 @@ module soc_top #(
     assign uart_tx_o                = 1'b1;
     assign gpio_o                   = '0;
     assign gpio_oe_o                = '0;
+    assign spi_sck_o                = 1'b0;
+    assign spi_cs_o                 = '1;
+    assign spi_mosi_o               = 1'b0;
     assign jtag_tdo_o               = 1'b0;
     assign dmactive_o               = 1'b0;
     assign debug_req_o              = 1'b0;
@@ -115,6 +125,7 @@ module soc_top #(
     localparam logic [31:0] ClintSize = 32'h0001_0000;
     localparam logic [31:0] UartSize = 32'h0000_1000;
     localparam logic [31:0] GpioSize = 32'h0000_1000;
+    localparam logic [31:0] SpiSize = 32'h0000_1000;
     localparam logic [31:0] RamSize = RamWords * 4;
     localparam logic [31:0] DmHaltAddr = DebugBaseAddr + 32'h0000_0800;
     localparam logic [31:0] DmExceptionAddr = DebugBaseAddr + 32'h0000_0810;
@@ -138,16 +149,18 @@ module soc_top #(
     // PLIC source IDs are 1-based; bit i of the source vector is ID i+1.
     // ID 1: UART. ID 2: iDMA completion interrupt, driven from the accelerator
     // socket (i_dma_socket.irq_o; see plic_irq_sources below). ID 3: GPIO.
-    localparam int unsigned PlicNumSources = 3;
+    // ID 4: SPI.
+    localparam int unsigned PlicNumSources = 4;
     // Three xbar initiators: core instruction, core data, debug SBA (CVA6
     // takes slot 0 for its non-RAM traffic and leaves slot 1 idle). The iDMA
     // is not an xbar initiator - its data path has dedicated soc_mem_ss ports
     // (see i_dma_axi_to_mem); only its CSR leg uses the fabric (APB). CVA6's
     // RAM traffic likewise bypasses the xbar (see i_cva6_axi_to_mem).
     localparam int unsigned CoreAxiPorts = 3;
-    // UART, iDMA and GPIO keep separate address windows on a shared APB target.
+    // UART, iDMA, GPIO and SPI keep separate address windows on a shared APB
+    // target.
     localparam int unsigned FabricAxiPorts = 5;
-    localparam int unsigned FabricAddrRules = 7;
+    localparam int unsigned FabricAddrRules = 8;
     // System crossbar configuration. Replaces the former single-outstanding
     // soc_axi_arbiter + soc_axi_demux pair: per-target arbitration with up to
     // MaxTrans outstanding so independent initiators no longer serialize. Cores
@@ -308,6 +321,8 @@ module soc_top #(
     soc_apb_resp_t dma_apb_rsp;
     soc_apb_req_t  gpio_apb_req;
     soc_apb_resp_t gpio_apb_rsp;
+    soc_apb_req_t  spi_apb_req;
+    soc_apb_resp_t spi_apb_rsp;
     soc_reg_req_t  plic_reg_req;
     soc_reg_rsp_t  plic_reg_rsp;
     apb_rsp_t      apb_rsp;
@@ -315,6 +330,7 @@ module soc_top #(
     logic          plic_irq;
     logic          uart_irq;
     logic          gpio_irq;
+    logic          spi_irq;
     logic [1:0]    clint_timer_irq;
     logic [63:0]   clint_mtime;
     logic [1:0]    clint_ipi;
@@ -381,7 +397,9 @@ module soc_top #(
       '{idx: 4, start_addr: {16'h0, PlicBaseAddr},
                 end_addr:   {16'h0, PlicBaseAddr} + {16'h0, PlicSize}},
       '{idx: 1, start_addr: {16'h0, GpioBaseAddr},
-                end_addr:   {16'h0, GpioBaseAddr} + {16'h0, GpioSize}}
+                end_addr:   {16'h0, GpioBaseAddr} + {16'h0, GpioSize}},
+      '{idx: 1, start_addr: {16'h0, SpiBaseAddr},
+                end_addr:   {16'h0, SpiBaseAddr} + {16'h0, SpiSize}}
     };
 
     // CVA6 and VeeR EL2 are AXI initiators themselves and share the path that
@@ -1240,12 +1258,13 @@ module soc_top #(
       assign mem_axi_rready[2]  = 1'b1;
     end
 
-    // APB port 0 is UART and port 2 GPIO. Only port 1 (iDMA) launches a copy on
-    // a read of NEXT_ID_0. The frontend decodes nine bits within the DMA window.
+    // APB port 0 is UART, port 2 GPIO and port 3 SPI. Only port 1 (iDMA)
+    // launches a copy on a read of NEXT_ID_0. The frontend decodes nine bits
+    // within the DMA window.
     soc_axi_to_apb #(
-      .NumPeripherals (3),
-      .BaseAddr       ({GpioBaseAddr, DmaBaseAddr, UartBaseAddr}),
-      .WindowSize     ({GpioSize, DmaSize, UartSize}),
+      .NumPeripherals (4),
+      .BaseAddr       ({SpiBaseAddr, GpioBaseAddr, DmaBaseAddr, UartBaseAddr}),
+      .WindowSize     ({SpiSize, GpioSize, DmaSize, UartSize}),
       .WordReadPort   (1),
       .WordReadOffset (32'h44),
       .WordReadMask   (32'h1ff),
@@ -1261,8 +1280,8 @@ module soc_top #(
       .rst_ni,
       .s_axi_req_i (target_axi_req[1]),
       .s_axi_rsp_o (target_axi_rsp[1]),
-      .m_apb_req_o ({gpio_apb_req, dma_apb_req, uart_apb_req}),
-      .m_apb_rsp_i ({gpio_apb_rsp, dma_apb_rsp, uart_apb_rsp})
+      .m_apb_req_o ({spi_apb_req, gpio_apb_req, dma_apb_req, uart_apb_req}),
+      .m_apb_rsp_i ({spi_apb_rsp, gpio_apb_rsp, dma_apb_rsp, uart_apb_rsp})
     );
 
     soc_axi_to_dm #(
@@ -1327,8 +1346,8 @@ module soc_top #(
     // Platform interrupt controller: aggregates peripheral interrupts onto
     // the one external-interrupt line every core contract provides (MEIP).
     // Source IDs: 1 = UART, 2 = iDMA transfer completion (sticky flag in the
-    // socket adapter, W1C at DMA window offset 0xF00), 3 = GPIO.
-    assign plic_irq_sources = {gpio_irq, i_dma_socket.irq_o, uart_irq};
+    // socket adapter, W1C at DMA window offset 0xF00), 3 = GPIO, 4 = SPI.
+    assign plic_irq_sources = {spi_irq, gpio_irq, i_dma_socket.irq_o, uart_irq};
 
     soc_plic #(
       .NumSources (PlicNumSources)
@@ -1518,6 +1537,22 @@ module soc_top #(
       .gpio_o,
       .gpio_oe_o,
       .irq_o     (gpio_irq)
+    );
+
+    soc_spi #(
+      .NumCs     (NumSpiCs),
+      .apb_req_t (soc_apb_req_t),
+      .apb_rsp_t (soc_apb_resp_t)
+    ) i_spi (
+      .clk_i,
+      .rst_ni,
+      .apb_req_i (spi_apb_req),
+      .apb_rsp_o (spi_apb_rsp),
+      .sck_o     (spi_sck_o),
+      .cs_o      (spi_cs_o),
+      .mosi_o    (spi_mosi_o),
+      .miso_i    (spi_miso_i),
+      .irq_o     (spi_irq)
     );
 
     always_ff @(posedge clk_i or negedge rst_ni) begin

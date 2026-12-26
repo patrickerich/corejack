@@ -24,6 +24,11 @@ parameters:
     default: 32
     paramtype: vlogparam
     description: Number of GPIO pins in the gpio-sim testbench
+  NumCs:
+    datatype: int
+    default: 1
+    paramtype: vlogparam
+    description: Number of chip selects in the spi-sim testbench
   # VeeR EL2's build switches, for the FPGA target. The simulation targets
   # pass the same three as -D options.
   RV_BUILD_AXI4:
@@ -118,6 +123,9 @@ filesets:
       - rtl/generated/soc_gpio_regs_pkg.sv
       - rtl/generated/soc_gpio_regs.sv
       - rtl/platform/soc_gpio.sv
+      - rtl/generated/soc_spi_regs_pkg.sv
+      - rtl/generated/soc_spi_regs.sv
+      - rtl/platform/soc_spi.sv
       - rtl/top/soc_top.sv
     file_type: systemVerilogSource
 
@@ -213,6 +221,19 @@ filesets:
   tb_gpio_cocotb:
     files:
       - tb/test_gpio.py : {file_type : user, copyto : .}
+
+  tb_spi_sv:
+    files:
+      - rtl/pkg/soc_bus_pkg.sv
+      - rtl/generated/soc_spi_regs_pkg.sv
+      - rtl/generated/soc_spi_regs.sv
+      - rtl/platform/soc_spi.sv
+      - tb/spi_dut.sv
+    file_type: systemVerilogSource
+
+  tb_spi_cocotb:
+    files:
+      - tb/test_spi.py : {file_type : user, copyto : .}
 
   tb_mem_ss_bench_sv:
     files:
@@ -519,6 +540,24 @@ targets:
       - tb_gpio_cocotb
       - lint_waivers
     toplevel: gpio_dut
+
+  spi-sim:
+    flow: sim
+    parameters:
+      - NumCs
+    flow_options:
+      tool: verilator
+      cocotb_module: test_spi
+      timescale: 1ns/1ps
+      verilator_options:
+        - trace_fst ? (--trace-fst --trace-structs)
+        - trace_vcd ? (--trace --trace-structs)
+    filesets:
+      - common_deps
+      - tb_spi_sv
+      - tb_spi_cocotb
+      - lint_waivers
+    toplevel: spi_dut
 
   mem-ss-bench:
     flow: sim

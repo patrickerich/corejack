@@ -133,6 +133,9 @@ module soc_dut #(
   logic [NumGpio-1:0] gpio_out;
   logic [NumGpio-1:0] gpio_oe;
 
+  // MOSI connected to MISO, as spi_smoke needs it.
+  logic spi_data;
+
   soc_top #(
     .CoreType(SocCoreType),
     .RamWords(RamWords),
@@ -151,6 +154,10 @@ module soc_dut #(
     .gpio_i(gpio_out & gpio_oe),
     .gpio_o(gpio_out),
     .gpio_oe_o(gpio_oe),
+    .spi_sck_o(),
+    .spi_cs_o(),
+    .spi_mosi_o(spi_data),
+    .spi_miso_i(spi_data),
 `ifdef DEBUG_TEST_HOOKS
     .jtag_tck_i(dbg_jtag_tck),
     .jtag_tms_i(dbg_jtag_tms),

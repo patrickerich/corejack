@@ -1,4 +1,4 @@
-add_library(common OBJECT uart.c dma.c plic.c gpio.c printf.c printf_io.c sim_ctrl.c crt0.S)
+add_library(common OBJECT uart.c dma.c plic.c gpio.c spi.c printf.c printf_io.c sim_ctrl.c crt0.S)
 # sw/common holds the generated register header, shared with Zephyr.
 target_include_directories(common
   PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/../../common"

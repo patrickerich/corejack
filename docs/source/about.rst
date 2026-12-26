@@ -176,8 +176,8 @@ Being honest about scope avoids future surprises:
    and broader regression coverage are explicit follow-up work — see
    :doc:`zephyr_bringup`.
 -  **You want a large peripheral library.** CoreJack ships exactly what
-   the platform needs (APB UART, GPIO, CLINT, PLIC, banked SRAM, debug, and the
-   iDMA system DMA). LiteX is
+   the platform needs (APB UART, GPIO, SPI, CLINT, PLIC, banked SRAM, debug, and
+   the iDMA system DMA). LiteX is
    much better suited if peripheral variety is the point.
 -  **You want generator-driven RTL.** CoreJack favours explicit,
    human-authored SystemVerilog over generators. Chipyard wins on that

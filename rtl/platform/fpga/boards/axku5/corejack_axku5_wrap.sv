@@ -52,6 +52,8 @@ module corejack_axku5_wrap #(
   logic [NumGpio-1:0] gpio_in;
   logic [NumGpio-1:0] gpio_out;
   logic [NumGpio-1:0] gpio_oe;
+  // The SPI controller has no pins yet: its data output feeds its input.
+  logic spi_data;
   soc_apb_req_t apb_req_unused;
   soc_apb_resp_t apb_rsp_unused;
 
@@ -125,6 +127,10 @@ module corejack_axku5_wrap #(
     .gpio_i                 (gpio_in),
     .gpio_o                 (gpio_out),
     .gpio_oe_o              (gpio_oe),
+    .spi_sck_o              (),
+    .spi_cs_o               (),
+    .spi_mosi_o             (spi_data),
+    .spi_miso_i             (spi_data),
     .jtag_tck_i             (jtag_tck),
     .jtag_tms_i             (jtag_tms),
     .jtag_trst_ni           (jtag_trst_n),

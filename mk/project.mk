@@ -64,12 +64,15 @@ RENDER_REGISTERS = "$(VENV_PY)" -m peakrdl raw-header rdl/corejack.rdl -I rdl --
 # Register RTL, for the blocks CoreJack owns: $(1) is the output directory. The
 # address width covers the whole 4 KiB window, so unused offsets return an error.
 REGISTER_RTL_DIR := rtl/generated
+REGISTER_RTL_BLOCKS := gpio spi
 define RENDER_REGISTER_RTL
-@"$(VENV_PY)" -m peakrdl regblock rdl/platform/gpio.rdl --module-name soc_gpio_regs \
-	--cpuif apb4-flat --default-reset arst_n --addr-width 12 --err-if-bad-addr -o "$(1)"
-@sed -i -e 's/[[:space:]]*$$//' \
-	-e '1i // SPDX-License-Identifier: Apache-2.0\n// Generated from rdl/platform/gpio.rdl by `make registers` - do not edit by hand.\n//' \
-	"$(1)/soc_gpio_regs_pkg.sv" "$(1)/soc_gpio_regs.sv"
+@set -e; for block in $(REGISTER_RTL_BLOCKS); do \
+	"$(VENV_PY)" -m peakrdl regblock "rdl/platform/$$block.rdl" --module-name "soc_$${block}_regs" \
+		--cpuif apb4-flat --default-reset arst_n --addr-width 12 --err-if-bad-addr -o "$(1)"; \
+	sed -i -e 's/[[:space:]]*$$//' \
+		-e '1i // SPDX-License-Identifier: Apache-2.0\n// Generated from rdl/platform/'"$$block"'.rdl by `make registers` - do not edit by hand.\n//' \
+		"$(1)/soc_$${block}_regs_pkg.sv" "$(1)/soc_$${block}_regs.sv"; \
+done
 endef
 
 registers: ## generate the register RTL and C header from the SystemRDL in rdl/

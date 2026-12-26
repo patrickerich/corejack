@@ -35,22 +35,24 @@ Compare those with the RTL by hand when a dependency is updated.
 Generated Register RTL
 ----------------------
 
-The GPIO registers in ``rtl/generated/`` are generated from
-:repofile:`rdl/platform/gpio.rdl` with PeakRDL-regblock. New CoreJack-owned
+The GPIO and SPI registers in ``rtl/generated/`` are generated from
+:repofile:`rdl/platform/gpio.rdl` and :repofile:`rdl/platform/spi.rdl` with
+PeakRDL-regblock. New CoreJack-owned
 peripherals start this way. All other blocks keep their own RTL, so their
-description has to be changed together with it. ``RENDER_REGISTER_RTL`` in
-:repofile:`mk/project.mk` generates the RTL; add the new block there.
+description has to be changed together with it. Add a new block to
+``REGISTER_RTL_BLOCKS`` in :repofile:`mk/project.mk`.
 
 The generated module holds the address decoding, the APB port and the plain
 read/write registers. The behavior around it is hand-written, in
-:repofile:`rtl/platform/soc_gpio.sv` for the GPIO. Do not edit the generated
-files.
+:repofile:`rtl/platform/soc_gpio.sv` and :repofile:`rtl/platform/soc_spi.sv`.
+Do not edit the generated files.
 
 Describe a register as ``external`` if hardware and software can change it in
 the same cycle and each bit has to be handled separately, such as interrupt
 flags. PeakRDL-regblock decides between hardware and software for the field as a
 whole: an event on one pin would then discard the clear of another. The GPIO
-interrupt flags are ``external`` for this reason, and ``soc_gpio`` holds them.
+interrupt flags are ``external`` for this reason, and ``soc_gpio`` holds them. So
+are registers whose access has a side effect, such as the SPI FIFOs.
 
 Using The Header
 ----------------

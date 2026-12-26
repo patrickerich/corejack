@@ -1,0 +1,139 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// SPI controller with the register layout of SiFive's SPI (FU540-C000 manual,
+// chapter 16), so that existing drivers work. `make registers` generates the
+// register RTL in rtl/generated/ from this file; rtl/platform/soc_spi.sv holds
+// the behavior.
+
+addrmap spi {
+  name = "SPI controller";
+  desc = "Register-compatible with SiFive's SPI controller, without its flash mode and its dual
+          and quad modes. A frame starts when txdata is written and puts one entry in the
+          receive FIFO. Both FIFOs hold 8 frames. A frame uses the sckdiv and fmt values of the
+          moment it starts. Use aligned 32-bit accesses. The interrupt is PLIC source 4.";
+
+  default regwidth = 32;
+  default sw = rw;
+  default hw = r;
+
+  reg {
+    name = "Serial clock divisor";
+    field { desc = "SCK frequency = core clock / (2 * (div + 1))."; } div[12] = 3;
+  } sckdiv @ 0x00;
+
+  reg {
+    name = "Serial clock mode";
+    desc = "A change takes effect while the controller asserts no chip select and sends no
+            frame.";
+    field {
+      desc = "0: data is sampled on the leading SCK edge and shifted on the trailing edge.
+              1: shifted on the leading edge and sampled on the trailing edge.";
+    } pha[0:0] = 0;
+    field { desc = "Level of SCK between frames."; } pol[1:1] = 0;
+  } sckmode @ 0x04;
+
+  // External: the build decides how many chip selects there are.
+  external reg {
+    name = "Chip select ID";
+    field { desc = "Chip select that csmode controls. An ID without a pin selects nothing."; }
+      id[3] = 0;
+  } csid @ 0x10;
+
+  external reg {
+    name = "Chip select default";
+    field {
+      desc = "Inactive level of each chip select. Resets to 1 for every chip select that the
+              build has. The other bits read 0 and ignore writes.";
+    } pins[8] = 0xFF;
+  } csdef @ 0x14;
+
+  reg {
+    name = "Chip select mode";
+    field {
+      desc = "0 (AUTO): assert the chip select for each frame. 2 (HOLD): assert it with the next
+              frame and keep it asserted. 3 (OFF): leave it at its inactive level. 1 acts as 0.
+              Changing the mode, csid or the selected bit of csdef ends a HOLD, after the frame
+              in progress.";
+    } mode[2] = 0;
+  } csmode @ 0x18;
+
+  reg {
+    name = "Delay control 0";
+    desc = "In SCK periods. The clock phase adds another half period to one of the two.";
+    field { desc = "Chip select asserted to first SCK edge."; } cssck[7:0] = 1;
+    field { desc = "Last SCK edge to chip select inactive."; } sckcs[23:16] = 1;
+  } delay0 @ 0x28;
+
+  reg {
+    name = "Delay control 1";
+    desc = "In SCK periods.";
+    field { desc = "Minimum time a chip select stays inactive."; } intercs[7:0] = 1;
+    field { desc = "Time between two frames in HOLD and OFF mode."; } interxfr[23:16] = 0;
+  } delay1 @ 0x2C;
+
+  reg {
+    name = "Frame format";
+    field { desc = "Always 0: one data line in each direction."; sw = r; hw = na; } proto[1:0] = 0;
+    field { desc = "0: most significant bit first, 1: least significant bit first."; }
+      endian[2:2] = 0;
+    field { desc = "1: do not store the received frame."; } dir[3:3] = 0;
+    field { desc = "Bits per frame, 1 to 8. Other values act as 8."; } len[19:16] = 8;
+  } fmt @ 0x40;
+
+  external reg {
+    name = "Transmit data";
+    field {
+      desc = "Writing adds a frame to the transmit FIFO, or does nothing if it is full. Reads 0.
+              A frame of fewer than 8 bits uses the upper bits if fmt.endian is 0 and the lower
+              bits if it is 1.";
+      onwrite = wuser;
+    } data[7:0] = 0;
+    field { desc = "The transmit FIFO is full."; sw = r; hw = w; } full[31:31] = 0;
+  } txdata @ 0x48;
+
+  external reg {
+    name = "Receive data";
+    default sw = r;
+    default hw = w;
+    field {
+      desc = "Reading removes the oldest frame from the receive FIFO. A frame that arrives while
+              the FIFO is full is lost. Bits are aligned as in txdata.";
+      onread = ruser;
+    } data[7:0] = 0;
+    field { desc = "The receive FIFO was empty: data is 0 and nothing was removed."; }
+      empty[31:31] = 1;
+  } rxdata @ 0x4C;
+
+  reg {
+    name = "Transmit watermark";
+    field { desc = "ip.txwm is set while the transmit FIFO holds fewer frames than this."; }
+      txmark[3] = 0;
+  } txmark @ 0x50;
+
+  reg {
+    name = "Receive watermark";
+    field { desc = "ip.rxwm is set while the receive FIFO holds more frames than this."; }
+      rxmark[3] = 0;
+  } rxmark @ 0x54;
+
+  // Drivers clear this register at start-up, so it has to exist.
+  reg {
+    name = "Flash interface control";
+    field { desc = "Always 0: there is no memory-mapped flash mode."; sw = r; hw = na; }
+      en[0:0] = 0;
+  } fctrl @ 0x60;
+
+  reg {
+    name = "Interrupt enable";
+    field { desc = "Let ip.txwm raise the interrupt."; } txwm[0:0] = 0;
+    field { desc = "Let ip.rxwm raise the interrupt."; } rxwm[1:1] = 0;
+  } ie @ 0x70;
+
+  reg {
+    name = "Interrupt pending";
+    default sw = r;
+    default hw = w;
+    field { desc = "The transmit FIFO is below its watermark."; } txwm[0:0];
+    field { desc = "The receive FIFO is above its watermark."; } rxwm[1:1];
+  } ip @ 0x74;
+};
