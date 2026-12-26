@@ -212,6 +212,8 @@ The board wrapper should provide only board-specific adaptation:
    where ``gpio_smoke`` expects them. A button that connects its pin to ground
    or 3.3 V should be an input only, so that software cannot drive against it. If
    the board has a Zephyr devicetree, set ``ngpios`` there to the same number
+-  SPI: no board has pins for it yet. Connect ``spi_mosi_o`` to ``spi_miso_i``,
+   which ``spi_smoke`` needs
 -  instantiation of the generic CoreJack SoC top
 -  pass-through of the ``CoreType`` parameter into the generic SoC
 

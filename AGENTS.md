@@ -178,7 +178,8 @@ than `ubuntu-latest`.
 | Debug module | `0x0000_0000` | `riscv-dbg`, JTAG/SBA |
 | iDMA CSR | `0x0100_0000` | APB CSR leg; IRQ status W1C at `+0xF00` |
 | CLINT | `0x0200_0000` | machine timer / software IRQ |
-| PLIC | `0x0C00_0000` | standard layout; src 1 = UART, src 2 = iDMA done, src 3 = GPIO |
+| PLIC | `0x0C00_0000` | standard layout; src 1 = UART, src 2 = iDMA done, src 3 = GPIO, src 4 = SPI |
 | UART (APB) | `0x1000_0000` | 16550, 115200 baud; sim_ctrl magic at `0x1000_2000` |
 | GPIO (APB) | `0x1000_1000` | `soc_gpio`; the board wrapper sets `NumGpio`: Arty 20, AXKU5 11 |
+| SPI (APB) | `0x1000_3000` | `soc_spi`, SiFive register layout; no board pins yet, MOSI is looped back to MISO |
 | RAM | `0x8000_0000` | banked 64-bit SRAM (`soc_mem_ss`), board-sized |

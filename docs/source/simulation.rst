@@ -98,6 +98,11 @@ Simulation Targets
      - ``gpio_dut`` / ``test_gpio``
      - no
      - :doc:`axi4_fabric`
+   * - ``make spi-sim``
+     - ``soc_spi`` against a model of an SPI device: clock modes, frame formats, chip select timing, FIFO limits, interrupts and random transfers, for each chip select count in ``SPI_SIM_CS`` (default 1, 3 and 8)
+     - ``spi_dut`` / ``test_spi``
+     - no
+     - :doc:`axi4_fabric`
    * - ``make mem-ss-bench``
      - ``soc_mem_ss`` words/cycle against active ports and banks
      - ``mem_ss_bench_dut`` / ``test_mem_ss_bench``
@@ -153,17 +158,18 @@ Simulation Targets
      - :doc:`fpga_sw_flow`
 
 ``make axi-smoke`` runs ``axi-addr-map-check``, ``axi-adapter-sim``,
-``uart-loader-sim``, ``plic-sim``, ``gpio-sim``, ``mem-ss-bench``, ``sv-tb-smoke``, ``mem-bw-bench``, ``debug-sim``,
+``uart-loader-sim``, ``plic-sim``, ``gpio-sim``, ``spi-sim``, ``mem-ss-bench``, ``sv-tb-smoke``,
+``mem-bw-bench``, ``debug-sim``,
 ``cva6-reset-sim``, ``core-reset-sim`` and ``veer-debug-sim``, then ``sim-run-sw`` for each core in ``AXI_SMOKE_CORES`` (default
 ``ibex cv32e40p cv32e40s cv32e40x cva6 serv picorv32 cvw veer_el2``). Unsupported cores are intentionally excluded;
 see :doc:`support_matrix`.
 
 The :repofile:`.github/workflows/regression.yml` workflow covers the
-``axi-smoke`` set and adds four software simulations per core. Each runner
+``axi-smoke`` set and adds five software simulations per core. Each runner
 reuses the Verilator model built for ``hello_world`` to run ``plic_smoke``,
-``irq_state_smoke``, ``gpio_smoke`` and then ``dma_smoke`` in separate steps. The
-first three apps use the default limit of one million cycles. The other two get eight million cycles
-to accommodate SERV and CVW. These commands reproduce the five checks for SERV.
+``irq_state_smoke``, ``gpio_smoke``, ``spi_smoke`` and then ``dma_smoke`` in separate steps. The
+first three apps use the default limit of one million cycles. The other three get eight million cycles
+to accommodate SERV and CVW. These commands reproduce the six checks for SERV.
 
 .. code:: bash
 
@@ -171,9 +177,10 @@ to accommodate SERV and CVW. These commands reproduce the five checks for SERV.
    make sim-run-sw CORE=serv SW_APP=plic_smoke
    make sim-run-sw CORE=serv SW_APP=irq_state_smoke
    make sim-run-sw CORE=serv SW_APP=gpio_smoke SIM_TIMEOUT_CYCLES=8000000
+   make sim-run-sw CORE=serv SW_APP=spi_smoke SIM_TIMEOUT_CYCLES=8000000
    make sim-run-sw CORE=serv SW_APP=dma_smoke SIM_TIMEOUT_CYCLES=8000000
 
-SERV and PicoRV32 exercise PLIC polling, GPIO polling and DMA transfers. Cores with an
+SERV and PicoRV32 exercise PLIC, GPIO and SPI polling and DMA transfers. Cores with an
 external interrupt input also check interrupt masking and delivery. See
 :doc:`fpga_sw_flow` for the individual software tests.
 
@@ -249,6 +256,10 @@ select (``-DCOREJACK_CORE_*``). The table lists each build in a full run.
      - ``test_gpio``
      - none
      - 14
+   * - ``spi-sim``, 3x
+     - ``test_spi``
+     - none
+     - 56
    * - ``mem-ss-bench``
      - ``test_mem_ss_bench``
      - none
@@ -325,15 +336,14 @@ The cocotb tests and testbench-only SystemVerilog live under ``tb/``:
 -  **DUT wrappers** select the toplevel for each flow: ``smoke_dut.sv`` (stub),
    ``soc_dut.sv`` (full platform, used by the software, debug, and CVA6 reset
    flows), ``axi_adapter_dut.sv``, ``uart_sram_loader_dut.sv``, ``plic_dut.sv``,
-   ``gpio_dut.sv``, and
-   ``mem_ss_bench_dut.sv``.
+   ``gpio_dut.sv``, ``spi_dut.sv``, and ``mem_ss_bench_dut.sv``.
 -  **Self-checking SystemVerilog benches** (``make sv-tb``): ``tb_mem_ss.sv`` for
    ``soc_mem_ss`` and ``tb_axi_to_mem.sv`` for ``soc_axi_to_mem`` driving
    ``soc_mem_ss``. They report PASS or FAIL themselves and exit nonzero on failure.
 -  **cocotb tests:** ``test_smoke.py``, ``test_soc_sw.py``,
    ``test_debug_integration.py``, ``test_axi_adapters.py``,
    ``test_uart_sram_loader.py``, ``test_plic.py``, ``test_gpio.py``,
-   ``test_mem_ss_bench.py``, ``test_cva6_reset_isolation.py``, and ``test_core_reset.py``.
+   ``test_spi.py``, ``test_mem_ss_bench.py``, ``test_cva6_reset_isolation.py``, and ``test_core_reset.py``.
 -  **TB-only monitors:** ``sim_ctrl_monitor.sv``, ``axi_sim_ctrl_monitor.sv``, and
    ``uart_apb_tx_monitor.sv``.
 -  **TB-only checkers:** ``obi_protocol_checker.sv``, instantiated in ``soc_dut.sv``

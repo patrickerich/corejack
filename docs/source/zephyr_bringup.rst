@@ -41,8 +41,8 @@ Initial Target
    ``mtimecmp`` at ``0x02004000``
 -  Zephyr timer frequency: ``12.5 MHz``
 -  PLIC: ``0x0C000000`` (``sifive,plic-1.0.0``, machine external interrupt 11),
-   sources 1 = UART, 2 = iDMA completion and 3 = GPIO; the console UART is
-   interrupt-driven through it. SERV has no external interrupt input, so its
+   sources 1 = UART, 2 = iDMA completion, 3 = GPIO and 4 = SPI (no Zephyr support
+   yet); the console UART is interrupt-driven through it. SERV has no external interrupt input, so its
    devicetree disables the PLIC and its UART stays polled.
 
 The Zephyr app uses out-of-tree board and SoC definitions. This follows

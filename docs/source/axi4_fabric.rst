@@ -34,12 +34,12 @@ five fabric targets:
 
 -  RAM through ``soc_axi_to_mem`` (debug SBA and any other fabric-routed RAM
    access)
--  UART, GPIO and the iDMA configuration window through one ``soc_axi_to_apb``
+-  UART, GPIO, SPI and the iDMA configuration window through one ``soc_axi_to_apb``
 -  debug module register/ROM window through ``soc_axi_to_dm``
 -  CLINT (``rtl/platform/soc_clint.sv``) through ``soc_axi_to_reg``
 -  the PLIC (``rtl/platform/soc_plic.sv``) through a second ``soc_axi_to_reg``;
    it aggregates the platform interrupt sources (UART, the iDMA
-   completion interrupt and GPIO) onto each core's machine external
+   completion interrupt, GPIO and SPI) onto each core's machine external
    interrupt line, with the standard RISC-V PLIC register layout (see
    `Platform Interrupts <#platform-interrupts>`__)
 
@@ -102,12 +102,13 @@ CLINT               ``ClintBaseAddr`` ``0x02000000`` ``0x00010000``
 PLIC                ``PlicBaseAddr``  ``0x0C000000`` ``0x00400000``
 UART                ``UartBaseAddr``  ``0x10000000`` ``0x00001000``
 GPIO                ``GpioBaseAddr``  ``0x10001000`` ``0x00001000``
+SPI                 ``SpiBaseAddr``   ``0x10003000`` ``0x00001000``
 RAM                 ``RamBaseAddr``   ``0x80000000`` ``RamWords * 4``
 =================== ================= ============== ================
 
 The decode windows exclude the upper bound (``[base, base + size)``).
 ``make axi-addr-map-check`` checks for overlaps and verifies that only UART,
-GPIO and iDMA share a crossbar target.
+GPIO, SPI and iDMA share a crossbar target.
 
 The registers inside these windows are listed in :doc:`registers`.
 
@@ -117,9 +118,9 @@ The registers inside these windows are listed in :doc:`registers`.
 Shared APB bridge
 -----------------
 
-Independent crossbar rules route the UART, iDMA and GPIO windows to target
-1. The gaps between windows still reach the crossbar's decode error slave.
-The bridge serializes accesses to the three peripherals, so a UART wait
+Independent crossbar rules route the UART, iDMA, GPIO and SPI windows to
+target 1. The gaps between windows still reach the crossbar's decode error slave.
+The bridge serializes accesses to the four peripherals, so a UART wait
 state can delay an iDMA register access. The iDMA data path continues to
 use its dedicated SRAM ports.
 
@@ -127,7 +128,7 @@ For each 32-bit transfer, ``soc_axi_to_apb`` subtracts the peripheral base
 address and selects the matching window. Only the selected peripheral sees
 ``PSEL`` and ``PENABLE`` and supplies ready, data and error responses.
 APB port 0 drives the UART, port 1 the accelerator socket's CSR
-interface and port 2 the GPIO. The iDMA adapter converts these accesses to the register bus.
+interface, port 2 the GPIO and port 3 the SPI controller. The iDMA adapter converts these accesses to the register bus.
 
 Peripheral access widths
 ------------------------
@@ -198,6 +199,40 @@ and reads them back, so disconnect anything from them before running it on a
 board. The simulation has 20 pins and feeds each enabled output back to its own
 input.
 
+SPI
+---
+
+``soc_spi`` is an SPI controller with one data line in each direction. Its
+registers have the layout of SiFive's SPI controller, so existing drivers for that
+controller can use it. It differs from SiFive's in these points:
+
+-  It has no memory-mapped flash mode and no dual or quad mode. ``FCTRL`` and
+   ``FMT.PROTO`` read 0 and ignore writes.
+-  A new clock mode in ``SCKMODE`` waits until no chip select is asserted and no
+   frame is running, so that SCK never changes level under a selected device.
+-  ``TXDATA`` and ``RXDATA`` have no atomic access. Use aligned 32-bit
+   accesses: a 64-bit read of ``TXDATA`` also removes a frame from the receive
+   FIFO.
+
+SCK runs at the SoC clock divided by ``2 * (SCKDIV + 1)``, at most half the SoC
+clock. A frame has 1 to 8 bits, and each FIFO holds 8 frames. ``NumSpiCs`` of
+``soc_top`` sets the number of chip selects, 1 to 8. Software can count them: write
+ones to ``CSDEF`` and read it back.
+
+The controller samples MISO at the SCK edge. ``soc_spi`` synchronizes the input
+with two flip-flops and delays the sampling moment by the same time, so the
+synchronizer costs no speed. The device's answer has to be back at the FPGA
+within half an SCK period.
+
+A frame that arrives while the receive FIFO is full is lost, so do not have more
+than 8 frames under way. The two watermark interrupts are combined into PLIC
+source 4. They follow the FIFO levels and need no clearing: read the receive FIFO or
+change the enables before completing the interrupt at the PLIC.
+
+No board connects the controller to pins yet. The wrappers and the simulation
+feed MOSI back to MISO, which ``spi_smoke`` uses to test it. Bare-metal software
+drives it through ``sw/c/common/spi.h``.
+
 CLINT time counter
 ------------------
 
@@ -266,6 +301,8 @@ become PLIC sources instead of per-core wiring decisions:
 +-----------+-------------------------------------------------------------------------------------+
 | 3         | GPIO (any enabled flag in ``INTR_STATE``; clear the flag before completing at the   |
 |           | PLIC)                                                                               |
++-----------+-------------------------------------------------------------------------------------+
+| 4         | SPI (a FIFO level beyond its watermark, enabled in ``IE``)                          |
 +-----------+-------------------------------------------------------------------------------------+
 
 Software drives it through ``sw/c/common/plic.h``; ``plic_smoke`` validates

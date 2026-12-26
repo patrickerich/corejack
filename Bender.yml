@@ -90,6 +90,9 @@ sources:
     - rtl/generated/soc_gpio_regs_pkg.sv
     - rtl/generated/soc_gpio_regs.sv
     - rtl/platform/soc_gpio.sv
+    - rtl/generated/soc_spi_regs_pkg.sv
+    - rtl/generated/soc_spi_regs.sv
+    - rtl/platform/soc_spi.sv
     - deps/register_interface/vendor/lowrisc_opentitan/src/prim_subreg_arb.sv
     - deps/register_interface/vendor/lowrisc_opentitan/src/prim_subreg.sv
     - deps/clint/src/clint_reg_pkg.sv

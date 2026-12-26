@@ -144,8 +144,8 @@ Software and validation flow:
 
 -  **Extend software coverage in CI.** The fast smoke workflow guards every
    PR. The :doc:`simulation` regression covers the full ``make axi-smoke`` set
-   plus ``plic_smoke``, ``gpio_smoke``, ``irq_state_smoke`` and ``dma_smoke`` on
-   all nine cores. That brings the software sweep to 45 runs using the prebuilt
+   plus ``plic_smoke``, ``gpio_smoke``, ``spi_smoke``, ``irq_state_smoke`` and
+   ``dma_smoke`` on all nine cores. That brings the software sweep to 54 runs using the prebuilt
    ``toolchain-v2`` toolchain. Candidates for further coverage include
    ``self_check``, ``timer_uart_smoke``
    and Zephyr. Vivado builds and hardware acceptance still run locally.
@@ -181,8 +181,8 @@ Platform Architecture Direction
    arbitration, multiple outstanding requests; **this is now in place**,
    having replaced the ``soc_axi_arbiter`` + ``soc_axi_demux`` pair); and a
    **peripheral subsystem** (one ``soc_axi_to_apb`` bridge shared by UART,
-   GPIO and the iDMA registers today, with CLINT, debug registers, additional
-   accelerator registers, SPI, I2C and timers planned). Memory-heavy initiators
+   GPIO, SPI and the iDMA registers today, with CLINT, debug registers, additional
+   accelerator registers, I2C and timers planned). Memory-heavy initiators
    (the RV32 CPU instruction and data paths via their native ``soc_mem_ss``
    ports, CVA6 and the iDMA via dedicated 64-bit ports, plus future
    accelerators and caches) get **two ports**: a system AXI master for
@@ -256,7 +256,7 @@ The first system IP has landed:
    M-mode subset of the RISC-V PLIC specification with the standard
    (SiFive/QEMU ``virt``) register layout at ``PlicBaseAddr``, so stock
    Zephyr/Linux PLIC drivers work unmodified. It multiplexes platform
-   interrupt sources (UART, the iDMA completion and GPIO) onto the one
+   interrupt sources (UART, the iDMA completion, GPIO and SPI) onto the one
    interrupt line every core contract provides - machine external - in
    place of the vendor-specific fast-IRQ inputs only the Ibex/CV32E40\*
    family has. A hand-written controller was chosen over vendoring
@@ -287,10 +287,17 @@ The first system IP has landed:
    Validated by ``gpio-sim`` and the ``gpio_smoke`` app. Each board connects it to
    a header and its buttons, and a Zephyr driver drives it from Zephyr apps; see
    :doc:`zephyr_bringup`.
+-  **SPI controller - in progress**: ``soc_spi`` (``rtl/platform/soc_spi.sv``) is
+   in the SoC, on PLIC source 4, with a bare-metal driver. It has SiFive's
+   register layout so that the Zephyr and Linux drivers for it can be used
+   unchanged. It was written for CoreJack because the available controllers with
+   that layout depend on their own SoC, and the others need a new driver.
+   Validated by ``spi-sim`` and the ``spi_smoke`` app. Board pins and Zephyr
+   support are the next steps.
 
 Candidate near-term additions (planned, not yet started):
 
--  **More APB peripherals**: SPI, I2C, and additional timers behind
+-  **More APB peripherals**: I2C and additional timers behind
    the existing APB peripheral path so applications have more to talk to.
 -  **User accelerators**: small fixed-function blocks driven from C
    through MMIO, exercising the descriptor-driven build flow for custom
@@ -407,7 +414,7 @@ other representations are generated from it with `PeakRDL
 top-level SoC address map instantiates one file per block.
 
 -  **CoreJack-owned blocks** may also generate their register RTL. New
-   peripherals start this way; GPIO is the first. The block's
+   peripherals start this way; GPIO and SPI are the first. The block's
    behavior stays hand-written around the generated registers. Existing
    blocks such as ``soc_plic`` keep their RTL unless there is a reason to change
    it.

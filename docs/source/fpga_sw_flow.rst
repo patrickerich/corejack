@@ -280,6 +280,18 @@ the others poll:
 
 SERV needs ``SIM_TIMEOUT_CYCLES=8000000`` for it.
 
+``spi_smoke`` sends data in all four SPI modes and expects it back, because the
+simulation and the board wrappers connect the controller's output to its input.
+It also fills the receive FIFO above its watermark and checks that the PLIC sees
+the interrupt. On cores with an external interrupt, the interrupt handler
+receives a further transfer:
+
+.. code:: bash
+
+   make sim-run-sw SW_APP=spi_smoke
+
+SERV needs ``SIM_TIMEOUT_CYCLES=8000000`` for this one too.
+
 ``timer_uart_smoke`` takes one CLINT machine-timer interrupt. On CV32E40X
 and CVW it first checks that ``rdtime`` and ``rdtimeh`` track the memory-mapped
 counter, temporarily writing a nonzero high word and then restoring it.
@@ -367,14 +379,14 @@ log and result for each core and application.
 Multiple applications per bitstream
 -----------------------------------
 
-To run the four bare-metal smoke applications on selected Arty cores,
+To run the five bare-metal smoke applications on selected Arty cores,
 set ``UART_DEV`` to the board's serial device and run the following command.
 
 .. code:: bash
 
    make fpga-accept BOARD=arty_a7_100t UART_DEV="$UART_DEV" \
      FPGA_ACCEPT_CORES="ibex cvw cva6" \
-     FPGA_ACCEPT_APPS="hello_world dma_smoke plic_smoke gpio_smoke"
+     FPGA_ACCEPT_APPS="hello_world dma_smoke plic_smoke gpio_smoke spi_smoke"
 
 Omit ``FPGA_ACCEPT_CORES`` for the board's full supported set. For one
 core, ``make fpga-debug-accept CORE=ibex`` accepts the same application list.
@@ -403,7 +415,7 @@ use the helper directly. Its ``--app`` option also accepts comma-separated names
 .. code:: bash
 
    bin/fpga_debug_acceptance.sh --board arty_a7_100t --cores ibex --uart "$UART_DEV" \
-     --app hello_world,dma_smoke,plic_smoke,gpio_smoke --skip-sim --skip-bit
+     --app hello_world,dma_smoke,plic_smoke,gpio_smoke,spi_smoke --skip-sim --skip-bit
 
 For an existing build in a custom directory, pass the same work root
 to the helper. It checks the manifest, programs the FPGA and reports
@@ -413,7 +425,7 @@ the bitstream path using that directory.
 
    FPGA_WORK_ROOT="$PWD/build/custom/arty_a7_100t/ibex" \
      bin/fpga_debug_acceptance.sh --board arty_a7_100t --cores ibex \
-       --uart "$UART_DEV" --app hello_world,dma_smoke,plic_smoke,gpio_smoke \
+       --uart "$UART_DEV" --app hello_world,dma_smoke,plic_smoke,gpio_smoke,spi_smoke \
        --skip-sim --skip-bit
 
 .. _bench-smoke-csv:

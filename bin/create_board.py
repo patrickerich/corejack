@@ -168,6 +168,7 @@ def board_wrapper(args: argparse.Namespace) -> str:
   localparam int unsigned NumGpio = 8;
   logic [NumGpio-1:0] gpio_out;
   logic [NumGpio-1:0] gpio_oe;
+  logic spi_data;
   soc_apb_req_t apb_req_unused;
   soc_apb_resp_t apb_rsp_unused;
 
@@ -243,6 +244,11 @@ def board_wrapper(args: argparse.Namespace) -> str:
     .gpio_i                 (gpio_out & gpio_oe),
     .gpio_o                 (gpio_out),
     .gpio_oe_o              (gpio_oe),
+    // TODO: connect SPI pins. Until then, feed the data output back.
+    .spi_sck_o              (),
+    .spi_cs_o               (),
+    .spi_mosi_o             (spi_data),
+    .spi_miso_i             (spi_data),
     .jtag_tck_i             (jtag_tck),
     .jtag_tms_i             (jtag_tms),
     .jtag_trst_ni           (jtag_trst_n),

@@ -33,9 +33,9 @@ def test_moved_block_is_reported(tmp_path: Path) -> None:
 
 
 def test_new_plic_source_is_reported(tmp_path: Path) -> None:
-    soc_top = edited(SOC_TOP, tmp_path, "PlicNumSources = 3", "PlicNumSources = 4")
+    soc_top = edited(SOC_TOP, tmp_path, "PlicNumSources = 4", "PlicNumSources = 5")
     errors = check_registers.check_soc_top(check_registers.load_blocks(), soc_top)
-    assert errors == ["plic: 3 sources in RDL, 4 in soc_top"]
+    assert errors == ["plic: 4 sources in RDL, 5 in soc_top"]
 
 
 def test_moved_devicetree_node_is_reported(tmp_path: Path) -> None:
