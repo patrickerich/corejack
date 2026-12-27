@@ -706,8 +706,9 @@ async def test_random(dut: HierarchyObject) -> None:
         selected = mask if cfg.csmode == OFF else mask & ~(1 << cfg.csid)
         assert set(device.cs_at_sample) == {selected}
         assert len(device.cs_edges) == {AUTO: 2 * len(frames), HOLD: 1, OFF: 0}[cfg.csmode]
-        # Release a held chip select before the next round looks at the pins.
+        # Release a held chip select before the next round looks at the pins. The gap
+        # after the last frame may still be running and ends first.
         await write(dut, CSMODE, OFF)
-        await cycles(dut, 2 * cfg.half * (cfg.sckcs + cfg.intercs) + 6)
+        await cycles(dut, 2 * cfg.half * (cfg.interxfr + cfg.sckcs + cfg.intercs) + 6)
         assert (await pins(dut))[1] == mask
     await check_received(dut, [])

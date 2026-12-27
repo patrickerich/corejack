@@ -292,8 +292,8 @@ The first system IP has landed:
    register layout so that the Zephyr and Linux drivers for it can be used
    unchanged. It was written for CoreJack because the available controllers with
    that layout depend on their own SoC, and the others need a new driver.
-   Validated by ``spi-sim`` and the ``spi_smoke`` app. Board pins and Zephyr
-   support are the next steps.
+   Validated by ``spi-sim`` and the ``spi_smoke`` app. Both boards connect it to
+   header pins. Zephyr support is the next step.
 
 Candidate near-term additions (planned, not yet started):
 

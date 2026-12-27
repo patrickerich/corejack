@@ -8,7 +8,7 @@
 #include "uart.h"
 
 /* Checks the SPI controller with MOSI connected to MISO, so that every byte
- * sent comes back. */
+ * sent comes back. A board needs a wire between the two pins. */
 
 #define MSTATUS_MIE (1u << 3)
 #define MIE_MEIE    (1u << 11)

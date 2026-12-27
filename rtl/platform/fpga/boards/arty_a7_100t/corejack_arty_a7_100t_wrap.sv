@@ -18,6 +18,10 @@ module corejack_arty_a7_100t_wrap #(
   input  logic [3:0] btn,
   input  logic [3:0] sw,
   output logic [3:0] rgb_led_g,   // green part of the RGB LEDs LD0-LD3
+  output logic       spi_cs,      // SPI: Pmod JB pins 1-4
+  output logic       spi_mosi,
+  input  logic       spi_miso,
+  output logic       spi_sck,
   output logic       uart_tx,
   input  logic       uart_rx,
   input  logic       jtag_tck,
@@ -53,8 +57,6 @@ module corejack_arty_a7_100t_wrap #(
   logic [NumGpio-1:0] gpio_in;
   logic [NumGpio-1:0] gpio_out;
   logic [NumGpio-1:0] gpio_oe;
-  // The SPI controller has no pins yet: its data output feeds its input.
-  logic spi_data;
   soc_apb_req_t apb_req_unused;
   soc_apb_resp_t apb_rsp_unused;
 
@@ -123,10 +125,10 @@ module corejack_arty_a7_100t_wrap #(
     .gpio_i                 (gpio_in),
     .gpio_o                 (gpio_out),
     .gpio_oe_o              (gpio_oe),
-    .spi_sck_o              (),
-    .spi_cs_o               (),
-    .spi_mosi_o             (spi_data),
-    .spi_miso_i             (spi_data),
+    .spi_sck_o              (spi_sck),
+    .spi_cs_o               (spi_cs),
+    .spi_mosi_o             (spi_mosi),
+    .spi_miso_i             (spi_miso),
     .jtag_tck_i             (jtag_tck),
     .jtag_tms_i             (jtag_tms),
     .jtag_trst_ni           (jtag_trst_n),
