@@ -331,8 +331,9 @@ apps that set ``CONFIG_SPI=y``. It offers the standard Zephyr SPI API, including
 the options that Zephyr's SD card driver uses: a chip select that stays asserted
 between transfers, and one that is active high. :doc:`axi4_fabric` lists the
 board pins. A device is a child node of ``spi0`` whose ``reg`` is the number of
-its chip select. The boards have only chip select 0; ``cs-gpios`` adds GPIOs as
-further chip selects.
+its chip select. The boards have chip select 0 on a header, and the AXKU5
+has its micro SD slot on chip select 1; ``cs-gpios`` adds GPIOs as further chip
+selects.
 
 The controller has SiFive's register layout, but Zephyr's driver for that layout
 (``sifive,spi0``) is not used. It keeps more frames under way than the receive
@@ -384,6 +385,21 @@ On SERV, run both tests with ``make fpga-uart-load-zephyr`` and add
 ``-DCONFIG_SYS_CLOCK_TICKS_PER_SEC=100`` to ``ZEPHYR_EXTRA_ARGS``.
 ``spi_loopback`` also needs ``-DCONFIG_SPI_IDEAL_TRANSFER_DURATION_SCALING=400``
 there, because it checks how long a transfer takes.
+
+SD card (AXKU5)
+---------------
+
+The micro SD slot is the disk ``SD``, through Zephyr's own SD card driver on
+``spi0``. :repofile:`sw/zephyr/tests/sd` reads a card and never writes to it. Ibex
+reads about 60 kB/s. The card must hold a partition table or a FAT file system:
+
+.. code:: bash
+
+   make fpga-run-zephyr CORE=ibex BOARD=axku5 GDB_TIMEOUT=20 \
+     ZEPHYR_APP=sd_read ZEPHYR_APP_DIR=sw/zephyr/tests/sd
+
+Zephyr's own test ``tests/subsys/sd/sdmmc`` overwrites the start of the card. File
+systems need an extra Zephyr module (``fatfs``), which the manifest does not fetch.
 
 Current Bring-Up Limits
 -----------------------

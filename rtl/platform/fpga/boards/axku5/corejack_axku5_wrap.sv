@@ -20,6 +20,10 @@ module corejack_axku5_wrap #(
   output logic       spi_mosi,
   input  logic       spi_miso,
   output logic       spi_sck,
+  output logic       sd_cs,       // SPI: micro SD slot J4
+  output logic       sd_mosi,
+  input  logic       sd_miso,
+  output logic       sd_sck,
   output logic       uart_tx,
   input  logic       uart_rx,
   input  logic       jtag_tck,
@@ -37,6 +41,8 @@ module corejack_axku5_wrap #(
   localparam int unsigned CoreClkHz = 25_000_000;
   // GPIO 0-7: header, 8-10: keys.
   localparam int unsigned NumGpio = 11;
+  // SPI chip select 0: header, 1: micro SD slot.
+  localparam int unsigned NumSpiCs = 2;
 
   logic clk_in_200;
   logic clk_in_200_buf;
@@ -56,6 +62,10 @@ module corejack_axku5_wrap #(
   logic [NumGpio-1:0] gpio_in;
   logic [NumGpio-1:0] gpio_out;
   logic [NumGpio-1:0] gpio_oe;
+  logic [NumSpiCs-1:0] soc_spi_cs;
+  logic soc_spi_sck;
+  logic soc_spi_mosi;
+  logic soc_spi_miso;
   soc_apb_req_t apb_req_unused;
   soc_apb_resp_t apb_rsp_unused;
 
@@ -118,6 +128,7 @@ module corejack_axku5_wrap #(
     .UartLoaderClockHz(CoreClkHz),
     .RamWords         (RamWords),
     .NumGpio          (NumGpio),
+    .NumSpiCs         (NumSpiCs),
     .MemImpl          (mem_ss_pkg::MemImplXilinx)
   ) i_soc_top (
     .clk_i                  (core_clk),
@@ -129,10 +140,10 @@ module corejack_axku5_wrap #(
     .gpio_i                 (gpio_in),
     .gpio_o                 (gpio_out),
     .gpio_oe_o              (gpio_oe),
-    .spi_sck_o              (spi_sck),
-    .spi_cs_o               (spi_cs),
-    .spi_mosi_o             (spi_mosi),
-    .spi_miso_i             (spi_miso),
+    .spi_sck_o              (soc_spi_sck),
+    .spi_cs_o               (soc_spi_cs),
+    .spi_mosi_o             (soc_spi_mosi),
+    .spi_miso_i             (soc_spi_miso),
     .jtag_tck_i             (jtag_tck),
     .jtag_tms_i             (jtag_tms),
     .jtag_trst_ni           (jtag_trst_n),
@@ -158,6 +169,15 @@ module corejack_axku5_wrap #(
 
   // The keys are inputs only: enabling them as outputs has no effect.
   assign gpio_in[10:8] = key;
+
+  // The header and the SD slot have their own pins but share the controller. MISO
+  // comes from the SD card while its chip select is low, and else from the header.
+  assign {sd_cs, spi_cs} = soc_spi_cs;
+  assign spi_sck      = soc_spi_sck;
+  assign spi_mosi     = soc_spi_mosi;
+  assign sd_sck       = soc_spi_sck;
+  assign sd_mosi      = soc_spi_mosi;
+  assign soc_spi_miso = soc_spi_cs[1] ? spi_miso : sd_miso;
 
   // Stable board status:
   // led[0]: SoC reset released,

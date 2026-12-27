@@ -292,8 +292,8 @@ The first system IP has landed:
    has SiFive's register layout, for which Linux has a driver. It was written
    for CoreJack because the available controllers with that layout depend on
    their own SoC, and the others need a new driver. Validated by ``spi-sim``
-   and the ``spi_smoke`` app. Both boards connect it to header pins; see
-   :doc:`zephyr_bringup` for Zephyr.
+   and the ``spi_smoke`` app. Both boards connect it to header pins, and
+   the AXKU5 also to its micro SD slot; see :doc:`zephyr_bringup` for Zephyr.
 
 Candidate near-term additions (planned, not yet started):
 
