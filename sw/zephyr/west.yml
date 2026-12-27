@@ -8,5 +8,9 @@ manifest:
       # Zephyr v4.4.0
       revision: 4f50f0ba8905f27b2f60123d0ee0934fda6fe134
       west-commands: scripts/west-commands.yml
+      # Modules to fetch, at the revisions that this Zephyr release pins.
+      import:
+        name-allowlist:
+          - fatfs
   self:
     path: corejack

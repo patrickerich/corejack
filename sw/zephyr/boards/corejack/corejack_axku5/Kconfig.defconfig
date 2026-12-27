@@ -1,0 +1,8 @@
+if BOARD_COREJACK_AXKU5
+
+# Zephyr's default is to format a card without a FAT file system when it is
+# mounted. That would erase, for example, a new exFAT card without asking.
+config FS_FATFS_MOUNT_MKFS
+	default n
+
+endif

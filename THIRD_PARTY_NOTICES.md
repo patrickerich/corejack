@@ -43,6 +43,13 @@ Apache-2.0 license headers. See upstream
 for the CoreMark acceptable use agreement. The CoreJack port lives in
 `sw/c/coremark/`.
 
+### Zephyr and FatFs
+
+`make zephyr-init` downloads Zephyr (Apache-2.0) and its `fatfs` module into
+`.tools/`, at the revisions pinned through `sw/zephyr/west.yml`. The module is
+FatFs by ChaN, under its own BSD-style license; see the header of its `ff.c`.
+Apps contain FatFs only when they enable `CONFIG_FAT_FILESYSTEM_ELM`.
+
 ## Bender-Managed Dependencies
 
 RTL dependencies listed in `Bender.yml` are fetched into local, gitignored
