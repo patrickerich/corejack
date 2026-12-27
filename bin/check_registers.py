@@ -37,6 +37,7 @@ DTS_NODES = {
     "dma-controller": ("idma", None),
     "timer": ("clint", "mtime_low"),
     "gpio": ("gpio", None),
+    "spi": ("spi", None),
 }
 # UART registers that share an address with another one and exist only while
 # LCR.DLAB is set; SystemRDL cannot describe them.

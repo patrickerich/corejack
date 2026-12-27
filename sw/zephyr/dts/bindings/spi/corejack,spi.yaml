@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: Apache-2.0
+
+description: |
+  CoreJack SPI controller (rtl/platform/soc_spi.sv). A device's reg is the
+  number of its chip select. The driver polls, so there is no interrupts
+  property.
+
+compatible: "corejack,spi"
+
+include: [spi-controller.yaml, base.yaml]
+
+properties:
+  reg:
+    required: true
+
+  clock-frequency:
+    required: true

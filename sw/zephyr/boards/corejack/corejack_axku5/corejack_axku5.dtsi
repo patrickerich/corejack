@@ -58,3 +58,8 @@
 	status = "okay";
 	ngpios = <11>;
 };
+
+/* J8 pins 11-14: chip select 0, SCK, MOSI and MISO. */
+&spi0 {
+	status = "okay";
+};

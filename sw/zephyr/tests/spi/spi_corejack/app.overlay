@@ -1,0 +1,7 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+#include <zephyr/dt-bindings/gpio/gpio.h>
+
+/* Header pin GPIO 0 as a chip select. */
+&spi0 {
+	cs-gpios = <&gpio0 0 GPIO_ACTIVE_LOW>;
+};
