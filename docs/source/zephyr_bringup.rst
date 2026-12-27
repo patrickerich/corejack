@@ -79,8 +79,10 @@ registers described in devicetree. The current FPGA CLINT RTC input toggles
 from the ``25 MHz`` system clock, so the machine timer increments on a ``12.5 MHz``
 timebase.
 
-The initial west manifest fetches only the Zephyr repository. Additional Zephyr
-modules should be added later only when a concrete subsystem requires them.
+The west manifest fetches the Zephyr repository and one module, ``fatfs``, for FAT
+file systems, at the revision that the Zephyr release pins. Add other modules to
+the ``name-allowlist`` in ``sw/zephyr/west.yml`` only when a concrete subsystem
+requires them. Run ``make zephyr-init`` again after a change to the manifest.
 
 Commands
 --------
@@ -416,3 +418,35 @@ following platform services must be validated or explicitly ruled out:
 Debug-capable cores use the existing FPGA debug flow to load ``zephyr.elf`` into
 SRAM and observe UART output. SERV uses the UART SRAM loader to load
 ``zephyr.bin``.
+
+Apps can also open files by name, through Zephyr's file system API and its
+``fatfs`` module. Mount the card at ``/SD:`` as ``FS_FATFS``, with
+``CONFIG_FILE_SYSTEM=y`` and ``CONFIG_FAT_FILESYSTEM_ELM=y``. Without
+``CONFIG_FS_FATFS_LFN=y``, file names have at most 8 characters and a 3-character
+extension.
+
+:repofile:`sw/zephyr/tests/sd_files` creates, reads, appends to, overwrites,
+truncates, renames and deletes a file. **It writes to the card**, but only to files
+that start with ``corejack_sd_files_test``, and deletes them again. Ibex reaches about
+35 kB/s this way, both writing and reading:
+
+.. code:: bash
+
+   make fpga-run-zephyr CORE=ibex BOARD=axku5 GDB_TIMEOUT=20 \
+     ZEPHYR_APP=sd_files ZEPHYR_APP_DIR=sw/zephyr/tests/sd_files
+
+Limits:
+
+-  The card must have a FAT12, FAT16 or FAT32 file system. New cards over 32 GB
+   normally have exFAT, which needs ``CONFIG_FS_FATFS_EXFAT=y`` (not tested).
+-  Mounting never formats a card. Zephyr's default is to format a card that has no
+   FAT file system, which would erase a new exFAT card, so the AXKU5 board files turn
+   ``CONFIG_FS_FATFS_MOUNT_MKFS`` off.
+-  The slot's power is always on, so a reset of the core does not reset the card. If
+   a program stops in the middle of a transfer, the next program may need two or
+   three attempts to start the card, as both tests do. In rare cases the card stops
+   answering altogether, until the board's power is switched off and on.
+-  A thread that uses files needs a larger stack than the default of 2 KiB for
+   ``main``: the test uses up to 1.7 KiB on Ibex and 2.2 KiB on CVA6. It sets
+   ``CONFIG_MAIN_STACK_SIZE=4096``.
+-  Files get a fixed date, because there is no real-time clock.

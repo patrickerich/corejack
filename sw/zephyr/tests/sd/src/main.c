@@ -4,6 +4,7 @@
  * Reads the SD card through Zephyr's disk API. It never writes, so the card keeps
  * its data. The driver checks the CRC of every block that the card sends.
  */
+#include <errno.h>
 #include <zephyr/kernel.h>
 #include <zephyr/storage/disk_access.h>
 #include <zephyr/sys/byteorder.h>
@@ -63,7 +64,13 @@ ZTEST(sd_read, test_end_of_card)
 
 static void *setup(void)
 {
-	zassert_ok(disk_access_init(DISK), "no card, or it does not answer");
+	int ret = -EIO;
+
+	/* A card that was reset in the middle of a transfer may refuse the first attempts. */
+	for (int i = 0; i < 5 && ret != 0; i++) {
+		ret = disk_access_init(DISK);
+	}
+	zassert_ok(ret, "no card, or it does not answer");
 	zassert_ok(disk_access_ioctl(DISK, DISK_IOCTL_GET_SECTOR_COUNT, &sector_count));
 	return NULL;
 }
