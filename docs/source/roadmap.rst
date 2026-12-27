@@ -287,13 +287,13 @@ The first system IP has landed:
    Validated by ``gpio-sim`` and the ``gpio_smoke`` app. Each board connects it to
    a header and its buttons, and a Zephyr driver drives it from Zephyr apps; see
    :doc:`zephyr_bringup`.
--  **SPI controller - in progress**: ``soc_spi`` (``rtl/platform/soc_spi.sv``) is
-   in the SoC, on PLIC source 4, with a bare-metal driver. It has SiFive's
-   register layout so that the Zephyr and Linux drivers for it can be used
-   unchanged. It was written for CoreJack because the available controllers with
-   that layout depend on their own SoC, and the others need a new driver.
-   Validated by ``spi-sim`` and the ``spi_smoke`` app. Both boards connect it to
-   header pins. Zephyr support is the next step.
+-  **SPI controller - integrated**: ``soc_spi`` (``rtl/platform/soc_spi.sv``)
+   is in the SoC, on PLIC source 4, with a bare-metal and a Zephyr driver. It
+   has SiFive's register layout, for which Linux has a driver. It was written
+   for CoreJack because the available controllers with that layout depend on
+   their own SoC, and the others need a new driver. Validated by ``spi-sim``
+   and the ``spi_smoke`` app. Both boards connect it to header pins; see
+   :doc:`zephyr_bringup` for Zephyr.
 
 Candidate near-term additions (planned, not yet started):
 

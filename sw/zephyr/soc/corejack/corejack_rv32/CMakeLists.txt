@@ -19,4 +19,11 @@ if(CONFIG_GPIO AND CONFIG_DT_HAS_COREJACK_GPIO_ENABLED)
   zephyr_sources(${CMAKE_CURRENT_LIST_DIR}/../../../drivers/gpio/gpio_corejack.c)
 endif()
 
+# CoreJack's SPI driver, built when the app enables SPI. Like Zephyr's own SPI
+# drivers, it uses the spi_context.h that is private to them.
+if(CONFIG_SPI AND CONFIG_DT_HAS_COREJACK_SPI_ENABLED)
+  zephyr_sources(${CMAKE_CURRENT_LIST_DIR}/../../../drivers/spi/spi_corejack.c)
+  zephyr_include_directories(${ZEPHYR_BASE}/drivers/spi)
+endif()
+
 set(SOC_LINKER_SCRIPT ${ZEPHYR_BASE}/include/zephyr/arch/riscv/common/linker.ld CACHE INTERNAL "")

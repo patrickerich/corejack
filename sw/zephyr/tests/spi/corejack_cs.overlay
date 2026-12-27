@@ -1,0 +1,15 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/*
+ * Use instead of corejack.overlay to let Zephyr's SPI test check the chip select
+ * too. It needs a second wire, between chip select 0 and GPIO 0: Pmod JB pin 1
+ * and Pmod JA pin 1 on the Arty, J8 pins 11 and 3 on the AXKU5. It does not work
+ * on SERV, which has no GPIO interrupts.
+ */
+#include <zephyr/dt-bindings/gpio/gpio.h>
+#include "corejack.overlay"
+
+/ {
+	zephyr,user {
+		cs-loopback-gpios = <&gpio0 0 GPIO_ACTIVE_LOW>;
+	};
+};

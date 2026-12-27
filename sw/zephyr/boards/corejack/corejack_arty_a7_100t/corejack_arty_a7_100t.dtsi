@@ -94,3 +94,8 @@
 	status = "okay";
 	ngpios = <20>;
 };
+
+/* Pmod JB pins 1-4: chip select 0, MOSI, MISO and SCK. */
+&spi0 {
+	status = "okay";
+};

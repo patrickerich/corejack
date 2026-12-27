@@ -41,9 +41,9 @@ Initial Target
    ``mtimecmp`` at ``0x02004000``
 -  Zephyr timer frequency: ``12.5 MHz``
 -  PLIC: ``0x0C000000`` (``sifive,plic-1.0.0``, machine external interrupt 11),
-   sources 1 = UART, 2 = iDMA completion, 3 = GPIO and 4 = SPI (no Zephyr support
-   yet); the console UART is interrupt-driven through it. SERV has no external interrupt input, so its
-   devicetree disables the PLIC and its UART stays polled.
+   sources 1 = UART, 2 = iDMA completion, 3 = GPIO and 4 = SPI (not used by its
+   driver); the console UART is interrupt-driven through it. SERV has no external
+   interrupt input, so its devicetree disables the PLIC and its UART stays polled.
 
 The Zephyr app uses out-of-tree board and SoC definitions. This follows
 Zephyr's current hardware model, where board and SoC metadata are kept in
@@ -321,6 +321,69 @@ header pins:
      ZEPHYR_APP=gpio_header ZEPHYR_APP_DIR=sw/zephyr/tests/gpio/gpio_header
 
 Each test ends with ``PROJECT EXECUTION SUCCESSFUL``.
+
+SPI
+---
+
+The SPI controller is the devicetree node ``spi0`` (``corejack,spi``), driven by
+:repofile:`sw/zephyr/drivers/spi/spi_corejack.c`. The driver is built only into
+apps that set ``CONFIG_SPI=y``. It offers the standard Zephyr SPI API, including
+the options that Zephyr's SD card driver uses: a chip select that stays asserted
+between transfers, and one that is active high. :doc:`axi4_fabric` lists the
+board pins. A device is a child node of ``spi0`` whose ``reg`` is the number of
+its chip select. The boards have only chip select 0; ``cs-gpios`` adds GPIOs as
+further chip selects.
+
+The controller has SiFive's register layout, but Zephyr's driver for that layout
+(``sifive,spi0``) is not used. It keeps more frames under way than the receive
+FIFO holds, so an interrupt during a transfer can lose frames, and the driver then
+waits for them forever.
+
+Limits:
+
+-  SCK is at most 12.5 MHz. A lower speed is rounded down to the next one that
+   the controller has; the lowest is about 3.1 kHz.
+-  The driver polls the controller, so a transfer keeps the calling thread busy.
+   The core limits the rate at high speeds: Ibex reaches about 88 kB/s, SERV
+   about 8 kB/s.
+-  Words have 8 bits. Other sizes, half duplex, slave mode and asynchronous
+   transfers return ``-ENOTSUP``.
+
+Zephyr's own test ``tests/drivers/spi/spi_loopback`` runs with
+:repofile:`sw/zephyr/tests/spi/corejack.overlay` and
+:repofile:`sw/zephyr/tests/spi/corejack.conf`. It needs a wire between MOSI and
+MISO: Pmod JB pins 2 and 3 on the Arty, J8 pins 13 and 14 on the AXKU5. It skips
+the word sizes that the driver does not support.
+
+.. code:: bash
+
+   make fpga-run-zephyr CORE=ibex BOARD=arty_a7_100t GDB_TIMEOUT=25 \
+     ZEPHYR_APP=spi_loopback \
+     ZEPHYR_APP_DIR=.tools/zephyrproject/zephyr/tests/drivers/spi/spi_loopback \
+     ZEPHYR_EXTRA_ARGS="-DEXTRA_DTC_OVERLAY_FILE=$PWD/sw/zephyr/tests/spi/corejack.overlay -DEXTRA_CONF_FILE=$PWD/sw/zephyr/tests/spi/corejack.conf"
+
+With a second wire, between chip select 0 and GPIO 0, the test also checks the
+chip select. Connect Pmod JB pin 1 to Pmod JA pin 1 on the Arty, or J8 pin 11 to
+pin 3 on the AXKU5, and use
+:repofile:`sw/zephyr/tests/spi/corejack_cs.overlay` instead of
+``corejack.overlay``. This does not work on SERV, which has no GPIO interrupts.
+Remove this wire before running an app that drives GPIO 0, such as
+``spi_corejack`` below or ``gpio_smoke``.
+
+:repofile:`sw/zephyr/tests/spi/spi_corejack` covers what that test leaves out:
+frames that a previous program left in the controller, long interrupts during a
+transfer, the rounding of the clock, refused settings and a GPIO as chip select.
+It needs the wire between MOSI and MISO, and nothing may be connected to GPIO 0:
+
+.. code:: bash
+
+   make fpga-run-zephyr CORE=ibex BOARD=arty_a7_100t GDB_TIMEOUT=20 \
+     ZEPHYR_APP=spi_corejack ZEPHYR_APP_DIR=sw/zephyr/tests/spi/spi_corejack
+
+On SERV, run both tests with ``make fpga-uart-load-zephyr`` and add
+``-DCONFIG_SYS_CLOCK_TICKS_PER_SEC=100`` to ``ZEPHYR_EXTRA_ARGS``.
+``spi_loopback`` also needs ``-DCONFIG_SPI_IDEAL_TRANSFER_DURATION_SCALING=400``
+there, because it checks how long a transfer takes.
 
 Current Bring-Up Limits
 -----------------------

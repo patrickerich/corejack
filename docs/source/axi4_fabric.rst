@@ -254,7 +254,8 @@ a Pmod module with that interface fits the top row of JB. The constraints
 reserve 15 ns of the half SCK period for the device and the wires at the highest
 speed, 12.5 MHz. A slower device needs a larger ``SCKDIV``.
 
-Bare-metal software drives the controller through ``sw/c/common/spi.h``.
+Bare-metal software drives the controller through ``sw/c/common/spi.h``, and
+Zephyr has a driver, see :doc:`zephyr_bringup`.
 ``spi_smoke`` expects its own data back: the simulation feeds MOSI back to MISO,
 and a board needs a wire between the two pins.
 
