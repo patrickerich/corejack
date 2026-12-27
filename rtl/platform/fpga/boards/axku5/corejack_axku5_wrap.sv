@@ -16,6 +16,10 @@ module corejack_axku5_wrap #(
   output logic [3:0] led,
   inout  wire  [7:0] gpio_header, // J8 pins 3-10; wire because it is bidirectional
   input  logic [2:0] key,         // KEY2-KEY4, low when pressed (KEY1 is the reset)
+  output logic       spi_cs,      // SPI: J8 pins 11-14
+  output logic       spi_mosi,
+  input  logic       spi_miso,
+  output logic       spi_sck,
   output logic       uart_tx,
   input  logic       uart_rx,
   input  logic       jtag_tck,
@@ -52,8 +56,6 @@ module corejack_axku5_wrap #(
   logic [NumGpio-1:0] gpio_in;
   logic [NumGpio-1:0] gpio_out;
   logic [NumGpio-1:0] gpio_oe;
-  // The SPI controller has no pins yet: its data output feeds its input.
-  logic spi_data;
   soc_apb_req_t apb_req_unused;
   soc_apb_resp_t apb_rsp_unused;
 
@@ -127,10 +129,10 @@ module corejack_axku5_wrap #(
     .gpio_i                 (gpio_in),
     .gpio_o                 (gpio_out),
     .gpio_oe_o              (gpio_oe),
-    .spi_sck_o              (),
-    .spi_cs_o               (),
-    .spi_mosi_o             (spi_data),
-    .spi_miso_i             (spi_data),
+    .spi_sck_o              (spi_sck),
+    .spi_cs_o               (spi_cs),
+    .spi_mosi_o             (spi_mosi),
+    .spi_miso_i             (spi_miso),
     .jtag_tck_i             (jtag_tck),
     .jtag_tms_i             (jtag_tms),
     .jtag_trst_ni           (jtag_trst_n),

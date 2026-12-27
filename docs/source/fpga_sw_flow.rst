@@ -280,8 +280,9 @@ the others poll:
 
 SERV needs ``SIM_TIMEOUT_CYCLES=8000000`` for it.
 
-``spi_smoke`` sends data in all four SPI modes and expects it back, because the
-simulation and the board wrappers connect the controller's output to its input.
+``spi_smoke`` sends data in all four SPI modes and expects it back. The simulation
+connects the controller's output to its input. On a board, first connect MOSI to
+MISO with a wire: Pmod JB pins 2 and 3 (Arty) or J8 pins 13 and 14 (AXKU5).
 It also fills the receive FIFO above its watermark and checks that the PLIC sees
 the interrupt. On cores with an external interrupt, the interrupt handler
 receives a further transfer:
@@ -379,8 +380,9 @@ log and result for each core and application.
 Multiple applications per bitstream
 -----------------------------------
 
-To run the five bare-metal smoke applications on selected Arty cores,
-set ``UART_DEV`` to the board's serial device and run the following command.
+To run the five bare-metal smoke applications on selected Arty cores, place the
+wire that ``spi_smoke`` needs, set ``UART_DEV`` to the board's serial device and run
+the following command.
 
 .. code:: bash
 

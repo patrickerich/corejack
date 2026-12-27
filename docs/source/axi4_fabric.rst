@@ -229,9 +229,34 @@ than 8 frames under way. The two watermark interrupts are combined into PLIC
 source 4. They follow the FIFO levels and need no clearing: read the receive FIFO or
 change the enables before completing the interrupt at the PLIC.
 
-No board connects the controller to pins yet. The wrappers and the simulation
-feed MOSI back to MISO, which ``spi_smoke`` uses to test it. Bare-metal software
-drives it through ``sw/c/common/spi.h``.
+.. list-table:: SPI pins on the boards
+   :header-rows: 1
+
+   * - Signal
+     - Arty A7-100T
+     - AXKU5
+   * - Chip select 0
+     - Pmod JB pin 1
+     - J8 pin 11
+   * - MOSI
+     - Pmod JB pin 2
+     - J8 pin 13
+   * - MISO
+     - Pmod JB pin 3
+     - J8 pin 14
+   * - SCK
+     - Pmod JB pin 4
+     - J8 pin 12
+
+The pins use 3.3 V signals; a 5 V device needs a level shifter. MISO has a
+pull-up in the FPGA. On the Arty the order is that of the Pmod SPI interface, so
+a Pmod module with that interface fits the top row of JB. The constraints
+reserve 15 ns of the half SCK period for the device and the wires at the highest
+speed, 12.5 MHz. A slower device needs a larger ``SCKDIV``.
+
+Bare-metal software drives the controller through ``sw/c/common/spi.h``.
+``spi_smoke`` expects its own data back: the simulation feeds MOSI back to MISO,
+and a board needs a wire between the two pins.
 
 CLINT time counter
 ------------------
