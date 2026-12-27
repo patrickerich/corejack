@@ -129,7 +129,7 @@ ZTEST(spi_corejack, test_refused_settings)
 		{{.frequency = 1000000, .operation = MODE | SPI_FRAME_FORMAT_TI}, -ENOTSUP},
 		{{.frequency = 0, .operation = MODE}, -EINVAL},
 		{{.frequency = 3000, .operation = MODE}, -EINVAL},
-		{{.frequency = 1000000, .operation = MODE, .slave = 1}, -EINVAL},
+		{{.frequency = 1000000, .operation = MODE, .slave = 7}, -EINVAL},
 	};
 	const struct spi_config good = {.frequency = 1000000, .operation = MODE};
 

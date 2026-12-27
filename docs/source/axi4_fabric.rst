@@ -248,6 +248,9 @@ change the enables before completing the interrupt at the PLIC.
      - Pmod JB pin 4
      - J8 pin 12
 
+On the AXKU5, chip select 1 is the micro SD slot (J4), for a card in SPI mode. The
+slot has its own FPGA pins, so a device on J8 does not disturb it.
+
 The pins use 3.3 V signals; a 5 V device needs a level shifter. MISO has a
 pull-up in the FPGA. On the Arty the order is that of the Pmod SPI interface, so
 a Pmod module with that interface fits the top row of JB. The constraints

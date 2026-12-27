@@ -50,14 +50,21 @@ set_property PACKAGE_PIN D9 [get_ports spi_miso]
 set_property PACKAGE_PIN D11 [get_ports spi_sck]
 set_property IOSTANDARD LVCMOS33 [get_ports {spi_cs spi_mosi spi_miso spi_sck}]
 set_property PULLTYPE PULLUP [get_ports spi_miso]
+# Micro SD slot J4, as SPI chip select 1.
+set_property PACKAGE_PIN AF14 [get_ports sd_cs]
+set_property PACKAGE_PIN Y13 [get_ports sd_sck]
+set_property PACKAGE_PIN AA13 [get_ports sd_mosi]
+set_property PACKAGE_PIN W13 [get_ports sd_miso]
+set_property IOSTANDARD LVCMOS33 [get_ports {sd_cs sd_mosi sd_miso sd_sck}]
+set_property PULLTYPE PULLUP [get_ports sd_miso]
 # The device's answer has to be back within half an SCK period: 40 ns at the
 # highest speed, SoC clock / 2. The FPGA uses at most 15 ns of it on the way out
 # and 10 ns on the way in, which leaves 15 ns for the device and the wires.
 # -datapath_only leaves out the clock delay, which both ways have in common.
 set_max_delay -datapath_only 15.000 \
   -from [get_clocks -include_generated_clocks sys_clk_pin] \
-  -to   [get_ports {spi_cs spi_mosi spi_sck}]
-set_max_delay -datapath_only 10.000 -from [get_ports spi_miso]
+  -to   [get_ports {spi_cs spi_mosi spi_sck sd_cs sd_mosi sd_sck}]
+set_max_delay -datapath_only 10.000 -from [get_ports {spi_miso sd_miso}]
 
 set_property PACKAGE_PIN AD15 [get_ports uart_tx]
 set_property PACKAGE_PIN AE15 [get_ports uart_rx]

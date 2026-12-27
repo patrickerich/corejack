@@ -59,7 +59,18 @@
 	ngpios = <11>;
 };
 
-/* J8 pins 11-14: chip select 0, SCK, MOSI and MISO. */
+/* J8 pins 11-14: chip select 0, SCK, MOSI and MISO. Chip select 1: micro SD slot. */
 &spi0 {
 	status = "okay";
+
+	sdhc0: sdhc@1 {
+		compatible = "zephyr,sdhc-spi-slot";
+		reg = <1>;
+		spi-max-frequency = <12500000>;
+
+		mmc {
+			compatible = "zephyr,sdmmc-disk";
+			disk-name = "SD";
+		};
+	};
 };
