@@ -166,9 +166,8 @@ see :doc:`support_matrix`.
 
 The :repofile:`.github/workflows/regression.yml` workflow covers the
 ``axi-smoke`` set and adds five software simulations per core. The simulations
-before the core sweep run on two runners at once: ``focused (blocks)`` takes those
-of single blocks, the memory benches and ``mem-bw-bench``, and ``focused (platform)``
-the debug and reset simulations. Each core has its own runner, which
+before the core sweep run in four parallel ``focused`` jobs: ``blocks``,
+``memory``, ``debug`` and ``reset``. Each core has its own runner, which
 reuses the Verilator model built for ``hello_world`` to run ``plic_smoke``,
 ``irq_state_smoke``, ``gpio_smoke``, ``spi_smoke`` and then ``dma_smoke`` in separate steps. The
 first three apps use the default limit of one million cycles. The other three get eight million cycles

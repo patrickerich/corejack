@@ -10,7 +10,7 @@ name: regression
 on:
   # PRs to main only. No schedule: nothing runs unless a pull request asks for
   # it, so CI usage stays predictable. The paths filter keeps documentation-only
-  # PRs off these eleven runners.
+  # PRs off these thirteen runners.
   pull_request:
     branches:
       - main
@@ -50,7 +50,8 @@ jobs:
           echo "matrix: $list"
 
   # The focused simulations and address-map check that precede the core sweep,
-  # split into two groups that take about equally long.
+  # split into groups that take about equally long, and no longer than the
+  # slowest core.
   focused:
     name: focused (${{ matrix.group }})
     # Pinned for setup-verilator; see smoke.yml.
@@ -63,9 +64,15 @@ jobs:
           - group: blocks
             targets: >-
               axi-addr-map-check axi-adapter-sim uart-loader-sim plic-sim
-              gpio-sim spi-sim mem-ss-bench sv-tb-smoke mem-bw-bench
-          - group: platform
-            targets: debug-sim cva6-reset-sim veer-debug-sim
+              gpio-sim spi-sim
+          - group: memory
+            targets: mem-ss-bench sv-tb-smoke mem-bw-bench
+          - group: debug
+            targets: debug-sim veer-debug-sim
+          # The Arty exercises PicoRV32's reset stack with less than the default
+          # 1 MiB.
+          - group: reset
+            targets: cva6-reset-sim core-reset-sim BOARD=arty_a7_100t
     steps:
       - name: Checkout
         uses: actions/checkout@v6
@@ -130,14 +137,6 @@ jobs:
           touch .tools/FUSESOC_IGNORE
           source ./sourceme.sh
           make ${{ matrix.targets }}
-
-      - name: Run core reset simulations
-        if: matrix.group == 'platform'
-        shell: bash
-        run: |
-          source ./sourceme.sh
-          # Exercise PicoRV32's reset stack with less than the default 1 MiB.
-          make core-reset-sim BOARD=arty_a7_100t
 
   # Keep all these apps on the same runner to reuse the core's Verilator model.
   cores:
