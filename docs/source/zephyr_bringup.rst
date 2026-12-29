@@ -135,7 +135,8 @@ SERV uses its own idle override to avoid Zephyr's default RISC-V
 ``wfi`` idle instruction. The upstream SERV Zephyr support uses the same approach
 because SERV can trap or lock up on ``wfi``.
 
-Zephyr also needs the patch under ``patches/serv/``, which ``make deps`` applies.
+Zephyr also needs the interrupt patch under ``patches/serv/``, which ``make deps``
+applies.
 Without it, reading ``mhartid`` turns the timer interrupt off, so ``k_sleep`` may
 never return, and threads can start with interrupts masked. A SERV bitstream
 built before this patch was added has both problems. ``irq_state_smoke`` checks
