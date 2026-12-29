@@ -1,7 +1,8 @@
 name: regression
 
-# Split the full `make axi-smoke` gate across machines and run the PLIC, GPIO,
-# SPI, CRC and DMA firmware on every core. See docs/source/simulation.rst for coverage.
+# Split the full `make axi-smoke` gate across machines and run the
+# self-check, timer, PLIC, GPIO, SPI, CRC and DMA firmware on every core. See
+# docs/source/simulation.rst for coverage.
 #
 # `smoke.yml` stays the fast gate on every PR (about a minute). This is the
 # heavier one, and runs only on PRs that touch the RTL, testbenches, software,
@@ -227,6 +228,18 @@ jobs:
         run: |
           source ./sourceme.sh
           make -o deps-core sim-run-sw CORE="$CORE" SW_APP=irq_state_smoke
+
+      - name: Run self_check on ${{ matrix.core }}
+        shell: bash
+        run: |
+          source ./sourceme.sh
+          make -o deps-core sim-run-sw CORE="$CORE" SW_APP=self_check
+
+      - name: Run timer_uart_smoke on ${{ matrix.core }}
+        shell: bash
+        run: |
+          source ./sourceme.sh
+          make -o deps-core sim-run-sw CORE="$CORE" SW_APP=timer_uart_smoke
 
       # SERV needs more than the default million cycles for GPIO.
       - name: Run gpio_smoke on ${{ matrix.core }}
