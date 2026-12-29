@@ -11,8 +11,8 @@ bank-owned design in place. Verified standalone and in the SoC simulation
 regressions; the ``mem-ss-bench`` throughput benchmark targets the new subsystem.
 Running at 8 banks with the outstanding depths sized so neither a port nor a bank
 caps below ~1 access/cycle. ``soc_top`` drives it with two native 32-bit CPU ports
-and seven 64-bit ports (xbar read/write, UART loader, iDMA read/write, CVA6
-read/write).**
+and nine 64-bit ports (xbar read/write, UART loader, iDMA read/write, CVA6
+read/write, accelerator read/write).**
 
 .. _1-requirements-as-specified:
 
@@ -373,6 +373,9 @@ for out-of-range addresses.
    a direct port and the crossbar's RAM target serves debug SBA. The RV32 path
    ties ports 5/6 off, as the CVA6 path ties off the 32-bit ports. ``NumBanks``
    stays at 8 against nine ports (at most seven active per core).
+-  **Two more ports for the accelerator.** Ports 7/8 serve the accelerator
+   socket: nine 64-bit ports, eleven in total and at most nine active per core.
+   ``NumBanks`` stays at 8.
 -  **Response crossbar made fair (R9/R13).** Each port used to take the
    lowest-index bank holding a result for it, so a higher-index bank could stay
    stalled behind lower banks' results. Each port now selects through its own

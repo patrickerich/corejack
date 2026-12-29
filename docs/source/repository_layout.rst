@@ -8,15 +8,15 @@ RTL
 ---
 
 -  ``rtl/top/soc_top.sv`` - generic SoC top: core region, AXI4 fabric, debug,
-   APB UART, GPIO, SPI, CLINT, PLIC, iDMA socket, banked SRAM, and the optional UART
-   SRAM loader.
--  ``rtl/pkg/platform_pkg.sv`` - shared enums (``core_type_e``, memory map style,
+   APB UART, GPIO, SPI, CLINT, PLIC, iDMA and accelerator sockets, banked SRAM, and the
+   optional UART SRAM loader.
+-  ``rtl/pkg/platform_pkg.sv`` - shared enums (``core_type_e``, ``accel_type_e``, memory map style,
    memory technology, interconnect style).
 -  ``rtl/pkg/soc_bus_pkg.sv`` - central PULP bus typedefs (``APB``, ``AXI``, ``OBI``,
    register interface) used as the default typed interfaces.
 -  ``rtl/pkg/mem_ss_pkg.sv`` - memory subsystem types.
 -  ``rtl/interfaces/`` - the accelerator socket contract (``accel_socket_if``, in
-   use by the iDMA) and an aspirational core socket sketch (``core_socket_if``,
+   use by the iDMA and the accelerator) and an aspirational core socket sketch (``core_socket_if``,
    not wired in).
 -  ``rtl/cores/`` - core adapters and the multi-core ``corejack_core_region``.
    Adapters exist for Ibex, CV32E40P, CV32E40S, CV32E40X, CVA6, SERV, PicoRV32,
@@ -44,6 +44,9 @@ RTL
    ``rtl/platform/corejack_idma_socket_adapter.sv``, its accelerator-socket
    tenant: data path on dedicated ``soc_mem_ss`` ports, config window at
    ``DmaBaseAddr`` through the crossbar.
+-  ``rtl/platform/corejack_accel_region.sv`` - selects the accelerator in the
+   accelerator socket, and ``rtl/platform/soc_crc.sv``, the CRC-32 example, also
+   around generated registers.
 -  ``rtl/platform/fpga/boards/<board>/`` - per-board wrapper and XDC.
    Currently: ``axku5/`` and ``arty_a7_100t/`` (one wrapper module plus one
    constraints file each).
@@ -68,8 +71,8 @@ Register Descriptions
    block in ``rdl/platform/`` (CoreJack RTL) and ``rdl/external/`` (dependencies).
 -  ``rdl/corejack_regs.h.mako`` - template of the generated C header
    ``sw/common/corejack_regs.h`` (``make registers``). See :doc:`registers`.
--  ``rtl/generated/`` - register RTL generated from ``gpio.rdl`` and ``spi.rdl`` in
-   ``rdl/platform/``.
+-  ``rtl/generated/`` - register RTL generated from ``crc.rdl``, ``gpio.rdl`` and
+   ``spi.rdl`` in ``rdl/platform/``.
 
 Tooling And Build Glue
 ----------------------
@@ -114,8 +117,8 @@ Testbenches And Software
 
 -  ``tb/`` - cocotb harnesses and TB-only monitors: ``soc_dut.sv``,
    ``smoke_dut.sv``, ``axi_adapter_dut.sv``, ``uart_sram_loader_dut.sv``,
-   ``plic_dut.sv``, ``gpio_dut.sv``, ``spi_dut.sv``, ``mem_ss_bench_dut.sv``,
-   ``uart_apb_tx_monitor.sv``,
+   ``plic_dut.sv``, ``gpio_dut.sv``, ``spi_dut.sv``, ``crc_dut.sv``,
+   ``mem_ss_bench_dut.sv``, ``uart_apb_tx_monitor.sv``,
    ``sim_ctrl_monitor.sv``, ``axi_sim_ctrl_monitor.sv``, the bus checkers
    ``obi_protocol_checker.sv`` and ``soc_axi_protocol_checker.sv``, the
    self-checking
@@ -123,15 +126,15 @@ Testbenches And Software
    (``make sv-tb``), plus the cocotb tests
    ``test_soc_sw.py``, ``test_smoke.py``, ``test_axi_adapters.py``,
    ``test_debug_integration.py``, ``test_uart_sram_loader.py``,
-   ``test_plic.py``, ``test_gpio.py``, ``test_spi.py``, ``test_mem_ss_bench.py``,
+   ``test_plic.py``, ``test_gpio.py``, ``test_spi.py``, ``test_crc.py``, ``test_mem_ss_bench.py``,
    ``test_cva6_reset_isolation.py``, and ``test_core_reset.py``.
 -  ``sw/c/`` - bare-metal apps (``hello_world``, ``self_check``, ``bench_smoke``,
    ``timer_uart_smoke``, ``dma_smoke``, ``plic_smoke``, ``gpio_smoke``,
-   ``spi_smoke``, ``irq_state_smoke``, ``mem_bw_smoke``) sharing
+   ``spi_smoke``, ``crc_smoke``, ``irq_state_smoke``, ``mem_bw_smoke``) sharing
    ``sw/common/link.ld.in`` (the board-RAM-sized linker template) and the
    common runtime under ``sw/c/common/`` (UART, printf, sim_ctrl, and the
-   iDMA, PLIC, GPIO and SPI drivers ``dma.{c,h}`` / ``plic.{c,h}`` / ``gpio.{c,h}`` /
-   ``spi.{c,h}``).
+   iDMA, PLIC, GPIO, SPI and CRC drivers ``dma.{c,h}`` / ``plic.{c,h}`` / ``gpio.{c,h}`` /
+   ``spi.{c,h}`` / ``crc.{c,h}``).
 -  ``sw/zephyr/`` - out-of-tree Zephyr boards, SoC definitions, devicetree
    fragments and bindings, the iDMA and GPIO drivers, overlays for Zephyr's own tests,
    and the CoreJack Zephyr smoke app.

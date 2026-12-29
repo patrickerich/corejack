@@ -48,7 +48,7 @@ against Chipyard, LiteX, Rocket Chip, OpenTitan, and Cheshire/Carfield, see
   CVW/Wally, VeeR EL2 (AXKU5 only)
 - SoC clock `25 MHz`; RAM at `0x80000000`; APB UART at `0x10000000`,
   `115200` baud
-- iDMA system DMA is the first tenant of the accelerator socket; PLIC at
+- Accelerator socket with a CRC-32 block as example; iDMA system DMA; PLIC at
   `0x0C000000`; external JTAG debug through `riscv-dbg`
 
 The descriptor-derived per-core/board status table is the

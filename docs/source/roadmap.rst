@@ -40,8 +40,8 @@ Platform pieces:
    delivery end to end. See :doc:`axi4_fabric`.
 -  The banked, interleaved 64-bit SRAM (``soc_mem_ss``) uses per-bank fair
    round-robin arbitration and is port-owned: two native 32-bit CPU ports
-   (data, instruction) plus seven 64-bit ports (xbar RAM read/write engines,
-   UART SRAM loader, iDMA read/write, CVA6 read/write), each with loss-free,
+   (data, instruction) plus nine 64-bit ports (xbar RAM read/write engines,
+   UART SRAM loader, iDMA read/write, CVA6 read/write, accelerator read/write), each with loss-free,
    in-order, multi-outstanding access across 8 interleaved banks. The
    outstanding depths are sized so neither a port nor a bank caps below
    ~1 access/cycle (``mem-ss-bench``: 0.98 for one port, 3.91 across four). The
@@ -144,8 +144,8 @@ Software and validation flow:
 
 -  **Extend software coverage in CI.** The fast smoke workflow guards every
    PR. The :doc:`simulation` regression covers the full ``make axi-smoke`` set
-   plus ``plic_smoke``, ``gpio_smoke``, ``spi_smoke``, ``irq_state_smoke`` and
-   ``dma_smoke`` on all nine cores. That brings the software sweep to 54 runs using the prebuilt
+   plus ``plic_smoke``, ``gpio_smoke``, ``spi_smoke``, ``crc_smoke``, ``irq_state_smoke``
+   and ``dma_smoke`` on all nine cores. That brings the software sweep to 63 runs using the prebuilt
    ``toolchain-v2`` toolchain. Candidates for further coverage include
    ``self_check``, ``timer_uart_smoke``
    and Zephyr. Vivado builds and hardware acceptance still run locally.
@@ -161,8 +161,8 @@ Platform Architecture Direction
 -  Keep the memory subsystem modular and multi-initiator aware. The
    ``soc_mem_ss`` per-bank fair round-robin arbiter is generic in ``NumBanks``,
    ``NumPorts32``, and ``NumPorts64``, and ``soc_top.MemNumBanks`` is a parameter
-   (default 8, matching the nine ports that can drive it - two native 32-bit and
-   seven 64-bit) - so the platform can grow
+   (default 8, against the eleven ports that can drive it - two native 32-bit and
+   nine 64-bit) - so the platform can grow
    the bank count further when a workload warrants it.
 -  Widen the AXI fabric. **Done (sim- and hardware-validated):** the
    single-outstanding ``soc_axi_arbiter`` + ``soc_axi_demux`` pair has been replaced
@@ -181,12 +181,13 @@ Platform Architecture Direction
    arbitration, multiple outstanding requests; **this is now in place**,
    having replaced the ``soc_axi_arbiter`` + ``soc_axi_demux`` pair); and a
    **peripheral subsystem** (one ``soc_axi_to_apb`` bridge shared by UART,
-   GPIO, SPI and the iDMA registers today, with CLINT, debug registers, additional
-   accelerator registers, I2C and timers planned). Memory-heavy initiators
+   GPIO, SPI, the iDMA and the accelerator registers today, with CLINT, debug
+   registers, I2C and timers planned). Memory-heavy initiators
    (the RV32 CPU instruction and data paths via their native ``soc_mem_ss``
-   ports, CVA6 and the iDMA via dedicated 64-bit ports, plus future
-   accelerators and caches) get **two ports**: a system AXI master for
-   CSR/control that lands on the xbar, and a dedicated ``soc_mem_ss`` port for
+   ports, CVA6, the iDMA and the accelerator via dedicated 64-bit ports, plus
+   future caches) get **two ports**: one on the xbar side
+   (an AXI master for a CPU, the APB registers for the iDMA and the accelerator),
+   and a dedicated ``soc_mem_ss`` port for
    the data path that bypasses the xbar entirely. This is
    the canonical pattern at CoreJack's scale - Cheshire, Carfield, and
    similar PULP-based platforms use the same shape, and it is what
@@ -244,6 +245,10 @@ the interrupt-driven ``dma_smoke`` case validates the full loop (start a
 copy, take the external interrupt, claim/ack/complete in the ISR) on
 the external-interrupt-capable cores.
 
+A second socket is free for a user's accelerator. ``corejack_accel_region`` selects
+the block in it, and a CRC-32 block is there by default; see
+:doc:`axi4_fabric`.
+
 The direction is to grow the set of integrated system IP that plugs
 into the shared AXI fabric the same way cores do, so hobbyists and IP
 developers can validate new blocks against a real CPU on real hardware
@@ -256,7 +261,7 @@ The first system IP has landed:
    M-mode subset of the RISC-V PLIC specification with the standard
    (SiFive/QEMU ``virt``) register layout at ``PlicBaseAddr``, so stock
    Zephyr/Linux PLIC drivers work unmodified. It multiplexes platform
-   interrupt sources (UART, the iDMA completion, GPIO and SPI) onto the one
+   interrupt sources (UART, the iDMA completion, GPIO, SPI and the accelerator) onto the one
    interrupt line every core contract provides - machine external - in
    place of the vendor-specific fast-IRQ inputs only the Ibex/CV32E40\*
    family has. A hand-written controller was chosen over vendoring
@@ -294,14 +299,17 @@ The first system IP has landed:
    their own SoC, and the others need a new driver. Validated by ``spi-sim``
    and the ``spi_smoke`` app. Both boards connect it to header pins, and
    the AXKU5 also to its micro SD slot; see :doc:`zephyr_bringup` for Zephyr.
+-  **Example accelerator - integrated**: ``soc_crc`` (``rtl/platform/soc_crc.sv``)
+   calculates the CRC-32 of a buffer in RAM, on PLIC source 5 and its own
+   ``soc_mem_ss`` ports. It shows what an accelerator needs in CoreJack and stays
+   small enough to read in one sitting. Validated by ``crc-sim`` and the
+   ``crc_smoke`` app. A guide for adding another accelerator and a Zephyr driver
+   are the next steps.
 
 Candidate near-term additions (planned, not yet started):
 
 -  **More APB peripherals**: I2C and additional timers behind
    the existing APB peripheral path so applications have more to talk to.
--  **User accelerators**: small fixed-function blocks driven from C
-   through MMIO, exercising the descriptor-driven build flow for custom
-   IP.
 
 Adding a new system IP follows the same pattern as adding a core: a
 small descriptor or FuseSoC plugin, a thin adapter into the AXI/APB
@@ -340,10 +348,9 @@ the layers of the interconnect itself.)
    egress leaving it - which is the opposite end from this initiator-side
    decode.) Worth doing when the initiator's data bandwidth would
    saturate the xbar's RAM-fallback path: the RV32 CPU instruction and data
-   paths already use this pattern (native 32-bit ports), CVA6 and the iDMA use
-   dedicated 64-bit ports, and accelerator data flows are the next candidates.
-   ``accel_socket_if`` already anticipates this shape with split
-   ``mem_axi_*`` and ``csr_apb_*`` ports.
+   paths already use this pattern (native 32-bit ports), CVA6, the iDMA and the
+   accelerator use dedicated 64-bit ports. ``accel_socket_if`` has this shape, with
+   its split memory and register ports.
 
 The dual-port pattern is an **optimization**, not a requirement. The
 default is single-port; you only upgrade an initiator to dual-port
@@ -364,10 +371,10 @@ mistakes.
 Memory subsystem follow-up
 ~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-**Done.** ``MemNumBanks`` is now **8** against the nine ports that drive the
+**Done.** ``MemNumBanks`` is now **8** against the eleven ports that drive the
 subsystem (CPU instruction + CPU data native 32-bit ports, the xbar RAM read +
-write engines, the UART loader, the iDMA read + write, and the CVA6 read +
-write; at most seven are active for any one core), and the outstanding depths
+write engines, the UART loader, the iDMA read + write, the CVA6 read +
+write and the accelerator read + write; at most nine are active for any one core), and the outstanding depths
 were raised so neither a port nor a bank is the throughput limiter.
 
 The bank count followed the **``MemNumBanks ≈ port count``** target rather than the
@@ -414,7 +421,7 @@ other representations are generated from it with `PeakRDL
 top-level SoC address map instantiates one file per block.
 
 -  **CoreJack-owned blocks** may also generate their register RTL. New
-   peripherals start this way; GPIO and SPI are the first. The block's
+   peripherals start this way; GPIO, SPI and the CRC accelerator do. The block's
    behavior stays hand-written around the generated registers. Existing
    blocks such as ``soc_plic`` keep their RTL unless there is a reason to change
    it.

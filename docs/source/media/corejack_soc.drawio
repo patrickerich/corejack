@@ -88,16 +88,16 @@
                 <mxCell id="axi_xbar" value="axi_xbar&#xa;(3 slv : 5 mst)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;fontStyle=1;verticalAlign=middle" parent="soctop" vertex="1">
                     <mxGeometry x="980" y="50" width="290" height="420" as="geometry"/>
                 </mxCell>
-                <mxCell id="soc_idma" value="iDMA accel socket&#xa;(soc_idma, irq -&gt; PLIC 2)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;fontStyle=1;verticalAlign=middle" parent="soctop" vertex="1">
-                    <mxGeometry x="720" y="400" width="140" height="60" as="geometry"/>
+                <mxCell id="soc_idma" value="2x accel_socket_if&#xa;soc_idma (irq 2)&#xa;corejack_accel_region (irq 5)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;fontStyle=1;verticalAlign=middle" parent="soctop" vertex="1">
+                    <mxGeometry x="705" y="400" width="155" height="60" as="geometry"/>
                 </mxCell>
-                <mxCell id="idma_axi2mem" value="soc_axi_to_mem&#xa;(iDMA leg)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;verticalAlign=middle" parent="soctop" vertex="1">
+                <mxCell id="idma_axi2mem" value="soc_axi_to_mem&#xa;(one per socket)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;verticalAlign=middle" parent="soctop" vertex="1">
                     <mxGeometry x="710" y="560" width="140" height="55" as="geometry"/>
                 </mxCell>
                 <mxCell id="axi2reg_plic" value="soc_axi_to_reg" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;fontStyle=1;verticalAlign=middle" parent="soctop" vertex="1">
                     <mxGeometry x="1380" y="550" width="180" height="60" as="geometry"/>
                 </mxCell>
-                <mxCell id="soc_plic" value="soc_plic&#xa;(1=UART, 2=iDMA, 3=GPIO, 4=SPI)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;fontStyle=1;verticalAlign=middle" parent="soctop" vertex="1">
+                <mxCell id="soc_plic" value="soc_plic&#xa;(1=UART, 2=iDMA, 3=GPIO,&#xa;4=SPI, 5=accelerator)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;fontStyle=1;verticalAlign=middle" parent="soctop" vertex="1">
                     <mxGeometry x="1640" y="550" width="200" height="60" as="geometry"/>
                 </mxCell>
                 <mxCell id="e_plic_tgt" value="0x0C000000" style="endArrow=classic;html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;fontSize=10;exitX=1;exitY=0.95;entryX=0;entryY=0.5" parent="soctop" source="axi_xbar" target="axi2reg_plic" edge="1">
@@ -119,7 +119,7 @@
                         </Array>
                     </mxGeometry>
                 </mxCell>
-                <mxCell id="e_dma_cfg" value="iDMA CSR (APB)" style="endArrow=classic;html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;fontSize=10;exitX=1;exitY=0.8;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" parent="soctop" source="axi2apb" target="soc_idma" edge="1">
+                <mxCell id="e_dma_cfg" value="iDMA and accelerator CSRs (APB)" style="endArrow=classic;html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;fontSize=10;exitX=1;exitY=0.8;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" parent="soctop" source="axi2apb" target="soc_idma" edge="1">
                     <mxGeometry relative="1" as="geometry">
                         <Array as="points">
                             <mxPoint x="1570" y="118"/>
@@ -129,7 +129,7 @@
                         <mxPoint x="790" y="480" as="targetPoint"/>
                     </mxGeometry>
                 </mxCell>
-                <mxCell id="axi2apb" value="soc_axi_to_apb&#xa;UART + iDMA + GPIO + SPI" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;verticalAlign=middle" parent="soctop" vertex="1">
+                <mxCell id="axi2apb" value="soc_axi_to_apb&#xa;UART + iDMA + GPIO + SPI&#xa;+ accelerator" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;verticalAlign=middle" parent="soctop" vertex="1">
                     <mxGeometry x="1380" y="70" width="180" height="60" as="geometry"/>
                 </mxCell>
                 <mxCell id="axi2reg_clint" value="soc_axi_to_reg" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;verticalAlign=middle" parent="soctop" vertex="1">
@@ -194,7 +194,7 @@
                 <mxCell id="e_idma_data" value="AXI" style="endArrow=classic;html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;fontSize=10;exitX=0.2857;exitY=1;entryX=0.3571;entryY=0" parent="soctop" source="soc_idma" target="idma_axi2mem" edge="1">
                     <mxGeometry relative="1" as="geometry"/>
                 </mxCell>
-                <mxCell id="e_idma_mem" value="64-bit ports 3/4" style="endArrow=classic;html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;fontSize=10;exitX=0.5;exitY=1;entryX=0.3855;entryY=0" parent="soctop" source="idma_axi2mem" target="mem_ss" edge="1">
+                <mxCell id="e_idma_mem" value="64-bit ports 3/4 and 7/8" style="endArrow=classic;html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;fontSize=10;exitX=0.5;exitY=1;entryX=0.3855;entryY=0" parent="soctop" source="idma_axi2mem" target="mem_ss" edge="1">
                     <mxGeometry relative="1" as="geometry"/>
                 </mxCell>
                 <mxCell id="e_cva6_bridge" value="" style="endArrow=classic;html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;fontSize=10;dashed=1;exitX=0.5;exitY=1;entryX=0.2444;entryY=0;" parent="soctop" source="cva6_bridge1" target="cva6_iso1" edge="1">
@@ -387,7 +387,7 @@
                         <mxPoint x="1270" y="169.48000000000002" as="sourcePoint"/>
                     </mxGeometry>
                 </mxCell>
-                <mxCell id="mem_ss" value="soc_mem_ss&#xa;(MemNumBanks=8; 2x 32-bit + 7x 64-bit ports; 0x80000000)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;fontStyle=1;verticalAlign=middle" parent="soctop" vertex="1">
+                <mxCell id="mem_ss" value="soc_mem_ss&#xa;(MemNumBanks=8; 2x 32-bit + 9x 64-bit ports; 0x80000000)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;fontStyle=1;verticalAlign=middle" parent="soctop" vertex="1">
                     <mxGeometry x="460" y="650" width="830" height="60" as="geometry"/>
                 </mxCell>
                 <mxCell id="e12" value="64-bit ports 0/1" style="endArrow=classic;html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;fontSize=10;exitX=0;exitY=0.85;entryX=1;entryY=0.5;" parent="soctop" source="axi2mem" target="mem_ss" edge="1">
@@ -434,28 +434,34 @@
                 <mxCell id="xbar" value="axi_xbar&#xa;(NoSlvPorts=3, NoMstPorts=5)&#xa;per-initiator addr decode&#xa;per-target round-robin&#xa;multiple outstanding (MaxTrans=4)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;fontStyle=1;verticalAlign=middle" parent="1" vertex="1">
                     <mxGeometry x="600" y="80" width="520" height="640" as="geometry"/>
                 </mxCell>
-                <mxCell id="i_dma" value="soc_idma AXI manager&#xa;(burst-split, single-beat)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;fontStyle=1;verticalAlign=middle" parent="1" vertex="1">
+                <mxCell id="i_dma" value="AXI managers of soc_idma&#xa;and the accelerator" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;fontStyle=1;verticalAlign=middle" parent="1" vertex="1">
                     <mxGeometry x="60" y="870" width="180" height="60" as="geometry"/>
                 </mxCell>
-                <mxCell id="ep_dma" value="iDMA socket CSR&#xa;(APB -&gt; reg, irq W1C)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=12;fontStyle=1;verticalAlign=middle" parent="1" vertex="1">
-                    <mxGeometry x="1460" y="246" width="180" height="32" as="geometry"/>
+                <mxCell id="ep_dma" value="iDMA CSR (APB -&gt; reg)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;fontStyle=1;verticalAlign=middle" parent="1" vertex="1">
+                    <mxGeometry x="1460" y="238.5" width="180" height="26" as="geometry"/>
                 </mxCell>
                 <mxCell id="ep_gpio" value="soc_gpio" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;fontStyle=1;verticalAlign=middle" parent="1" vertex="1">
-                    <mxGeometry x="1460" y="282" width="180" height="32" as="geometry"/>
+                    <mxGeometry x="1460" y="267.0" width="180" height="26" as="geometry"/>
                 </mxCell>
                 <mxCell id="ep_spi" value="soc_spi" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;fontStyle=1;verticalAlign=middle" parent="1" vertex="1">
-                    <mxGeometry x="1460" y="318" width="180" height="32" as="geometry"/>
+                    <mxGeometry x="1460" y="295.5" width="180" height="26" as="geometry"/>
+                </mxCell>
+                <mxCell id="ep_accel" value="accelerator (soc_crc)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;fontStyle=1;verticalAlign=middle" parent="1" vertex="1">
+                    <mxGeometry x="1460" y="324" width="180" height="26" as="geometry"/>
                 </mxCell>
                 <mxCell id="e_dma_in" value="AXI (single-beat)" style="endArrow=classic;html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;fontSize=10;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" parent="1" source="i_dma" target="t_dma_mem" edge="1">
                     <mxGeometry relative="1" as="geometry"></mxGeometry>
                 </mxCell>
-                <mxCell id="e_dma_ep" value="APB" style="endArrow=classic;html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;fontSize=10;exitX=1;exitY=0.37;entryX=0;entryY=0.5" parent="1" source="t_apb" target="ep_dma" edge="1">
+                <mxCell id="e_dma_ep" value="APB" style="endArrow=classic;html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;fontSize=10;exitX=1;exitY=0.296;entryX=0;entryY=0.5" parent="1" source="t_apb" target="ep_dma" edge="1">
                     <mxGeometry relative="1" as="geometry"/>
                 </mxCell>
-                <mxCell id="e_gpio_ep" value="APB" style="endArrow=classic;html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;fontSize=10;exitX=1;exitY=0.63;entryX=0;entryY=0.5" parent="1" source="t_apb" target="ep_gpio" edge="1">
+                <mxCell id="e_gpio_ep" value="APB" style="endArrow=classic;html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;fontSize=10;exitX=1;exitY=0.500;entryX=0;entryY=0.5" parent="1" source="t_apb" target="ep_gpio" edge="1">
                     <mxGeometry relative="1" as="geometry"/>
                 </mxCell>
-                <mxCell id="e_spi_ep" value="APB" style="endArrow=classic;html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;fontSize=10;exitX=1;exitY=0.885;entryX=0;entryY=0.5" parent="1" source="t_apb" target="ep_spi" edge="1">
+                <mxCell id="e_spi_ep" value="APB" style="endArrow=classic;html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;fontSize=10;exitX=1;exitY=0.704;entryX=0;entryY=0.5" parent="1" source="t_apb" target="ep_spi" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="e_accel_ep" value="APB" style="endArrow=classic;html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;fontSize=10;exitX=1;exitY=0.907;entryX=0;entryY=0.5" parent="1" source="t_apb" target="ep_accel" edge="1">
                     <mxGeometry relative="1" as="geometry"/>
                 </mxCell>
                 <mxCell id="t_plic" value="soc_axi_to_reg" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;fontStyle=1;verticalAlign=middle" parent="1" vertex="1">
@@ -486,7 +492,7 @@
                     <mxGeometry x="1460" y="120" width="180" height="60" as="geometry"/>
                 </mxCell>
                 <mxCell id="ep_apb" value="apb_uart_wrap" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;fontStyle=1;verticalAlign=middle" parent="1" vertex="1">
-                    <mxGeometry x="1460" y="210" width="180" height="32" as="geometry"/>
+                    <mxGeometry x="1460" y="210.0" width="180" height="26" as="geometry"/>
                 </mxCell>
                 <mxCell id="ep_dm" value="dm_top&#xa;DM register file" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;fontStyle=1;verticalAlign=middle" parent="1" vertex="1">
                     <mxGeometry x="1460" y="370" width="180" height="60" as="geometry"/>
@@ -494,8 +500,8 @@
                 <mxCell id="ep_clint" value="clint&#xa;mtime/mtimecmp/IPI" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;fontStyle=1;verticalAlign=middle" parent="1" vertex="1">
                     <mxGeometry x="1460" y="500" width="180" height="60" as="geometry"/>
                 </mxCell>
-                <mxCell id="am_note" value="fabric_addr_map (soc_bus_pkg::xbar_rule_t, 48-bit):&#xa;[0] RAM:   RamBaseAddr   .. +RamSize     (0x80000000)&#xa;[1] UART:  UartBaseAddr  .. +UartSize    (0x10000000)&#xa;[2] DEBUG: DebugBaseAddr .. +DebugSize   (e.g. 0x00000000 in ROM-select)&#xa;[3] CLINT: ClintBaseAddr .. +ClintSize   (0x02000000)&#xa;[1] DMA:   DmaBaseAddr   .. +DmaSize     (0x01000000)&#xa;[4] PLIC:  PlicBaseAddr  .. +PlicSize    (0x0C000000)&#xa;[1] GPIO:  GpioBaseAddr  .. +GpioSize    (0x10001000)&#xa;[1] SPI:   SpiBaseAddr   .. +SpiSize     (0x10003000)&#xa;decode miss -&gt; built-in error slave (DECERR)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#999999;fontSize=11;align=left;spacingLeft=8;spacingTop=4" parent="1" vertex="1">
-                    <mxGeometry x="60" y="1090" width="780" height="144" as="geometry"/>
+                <mxCell id="am_note" value="fabric_addr_map (soc_bus_pkg::xbar_rule_t, 48-bit):&#xa;[0] RAM:   RamBaseAddr   .. +RamSize     (0x80000000)&#xa;[1] UART:  UartBaseAddr  .. +UartSize    (0x10000000)&#xa;[2] DEBUG: DebugBaseAddr .. +DebugSize   (e.g. 0x00000000 in ROM-select)&#xa;[3] CLINT: ClintBaseAddr .. +ClintSize   (0x02000000)&#xa;[1] DMA:   DmaBaseAddr   .. +DmaSize     (0x01000000)&#xa;[4] PLIC:  PlicBaseAddr  .. +PlicSize    (0x0C000000)&#xa;[1] GPIO:  GpioBaseAddr  .. +GpioSize    (0x10001000)&#xa;[1] SPI:   SpiBaseAddr   .. +SpiSize     (0x10003000)&#xa;[1] ACCEL: AccelBaseAddr .. +AccelSize   (0x01001000)&#xa;decode miss -&gt; built-in error slave (DECERR)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#999999;fontSize=11;align=left;spacingLeft=8;spacingTop=4" parent="1" vertex="1">
+                    <mxGeometry x="60" y="1090" width="780" height="157" as="geometry"/>
                 </mxCell>
                 <mxCell id="checker_note2" value="AXI protocol checkers (sim only, in tb/soc_dut.sv):&#xa;- one soc_axi_protocol_checker on each core_axi_req[i] (xbar slave ports)&#xa;- one on each target_axi_req[i] (xbar master ports)&#xa;Single-beat invariants: len == 0, w.last == 1, payload stable while valid &amp;&amp; !ready.&#xa;&#xa;CVA6 / VeeR EL2 (CoreType = CoreCva6 or CoreVeerEl2): the core&#39;s native-AXI adapter replaces the RV32 instr/data OBI bridges; AXI[1] is tied to &#39;0 (no second initiator). For VeeR EL2, AXI[2] is driven by its own debug module." style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#82b366;fontSize=11;align=left;spacingLeft=8;spacingTop=4;dashed=1" parent="1" vertex="1">
                     <mxGeometry x="860" y="1090" width="780" height="130" as="geometry"/>
@@ -541,7 +547,7 @@
                 <mxCell id="e31" value="64-bit mem if" style="endArrow=classic;html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;exitX=1;exitY=0.5;entryX=0;entryY=0.5;fontSize=10" parent="1" source="t_mem" target="ep_mem" edge="1">
                     <mxGeometry relative="1" as="geometry"/>
                 </mxCell>
-                <mxCell id="e32" value="APB" style="endArrow=classic;html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;exitX=1;exitY=0.115;entryX=0;entryY=0.5;fontSize=10" parent="1" source="t_apb" target="ep_apb" edge="1">
+                <mxCell id="e32" value="APB" style="endArrow=classic;html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;exitX=1;exitY=0.093;entryX=0;entryY=0.5;fontSize=10" parent="1" source="t_apb" target="ep_apb" edge="1">
                     <mxGeometry relative="1" as="geometry"/>
                 </mxCell>
                 <mxCell id="e33" value="DM regs" style="endArrow=classic;html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;exitX=1;exitY=0.5;entryX=0;entryY=0.5;fontSize=10" parent="1" source="t_dm" target="ep_dm" edge="1">
@@ -600,16 +606,16 @@
                 <mxCell id="e_rv32_mem" value="2x 32-bit" style="endArrow=classic;html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;fontSize=10;exitX=1;exitY=0.5;entryX=0;entryY=0.5" parent="1" source="rv32_router" target="ep_rv32_mem" edge="1">
                     <mxGeometry relative="1" as="geometry"/>
                 </mxCell>
-        <mxCell id="t_dma_mem" value="soc_axi_to_mem&#xa;(iDMA leg, MaxOutstanding = read lat + 8)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;verticalAlign=middle" parent="1" vertex="1">
+        <mxCell id="t_dma_mem" value="soc_axi_to_mem&#xa;(one each, MaxOutstanding = read lat + 8)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;verticalAlign=middle" parent="1" vertex="1">
           <mxGeometry x="320" y="870" width="200" height="60" as="geometry"/>
         </mxCell>
-        <mxCell id="ep_dma_mem" value="soc_mem_ss ports 3/4&#xa;(dedicated; bypasses the crossbar)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;verticalAlign=middle" parent="1" vertex="1">
+        <mxCell id="ep_dma_mem" value="soc_mem_ss ports 3/4 (iDMA), 7/8 (accelerator)&#xa;(dedicated; bypasses the crossbar)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;verticalAlign=middle" parent="1" vertex="1">
           <mxGeometry x="600" y="870" width="240" height="60" as="geometry"/>
         </mxCell>
         <mxCell id="e_dma_mem" value="2x 64-bit mem if" style="endArrow=classic;html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;fontSize=10;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" parent="1" source="t_dma_mem" target="ep_dma_mem" edge="1">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="dma_note" value="RAM-window traffic never enters the xbar: the RV32 request routers, the axi_demux of CVA6 / VeeR EL2 and the iDMA each drive their own soc_mem_ss ports (bottom rows). The xbar&#39;s RAM target (port[0] -&gt; soc_mem_ss ports 0/1) serves debug SBA and any other fabric-routed RAM access. The iDMA is not an xbar initiator; only its CSR leg (xbar port[1] -&gt; soc_axi_to_apb) uses the fabric." style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=top;whiteSpace=wrap;rounded=0;fontSize=10;fontStyle=2" parent="1" vertex="1">
+        <mxCell id="dma_note" value="RAM-window traffic never enters the xbar: the RV32 request routers, the axi_demux of CVA6 / VeeR EL2, the iDMA and the accelerator each drive their own soc_mem_ss ports (bottom rows). The xbar&#39;s RAM target (port[0] -&gt; soc_mem_ss ports 0/1) serves debug SBA and any other fabric-routed RAM access. The iDMA and the accelerator are not xbar initiators; only their CSR legs (xbar port[1] -&gt; soc_axi_to_apb) use the fabric." style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=top;whiteSpace=wrap;rounded=0;fontSize=10;fontStyle=2" parent="1" vertex="1">
           <mxGeometry x="860" y="750" width="280" height="300" as="geometry"/>
         </mxCell>
 
@@ -1067,29 +1073,38 @@
                 <mxCell id="lbl_plic_bot" value="0x0C000000" style="text;html=1;strokeColor=none;fillColor=none;align=right;verticalAlign=middle;fontSize=10" parent="1" vertex="1">
                     <mxGeometry x="40" y="770" width="80" height="20" as="geometry"/>
                 </mxCell>
-                <mxCell id="c_plic" value="PLIC (PlicBaseAddr=0x0C000000, PlicSize=0x400000 = 4 MiB; standard RISC-V PLIC layout)&#xa;soc_plic, M-mode single context; sources: 1=UART, 2=iDMA transfer completion, 3=GPIO, 4=SPI. Reachable via axi_xbar port[4] -&gt; soc_axi_to_reg; see sw/c/common/plic.h." style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#d6b656;fontSize=11;align=left;spacingLeft=8;spacingTop=4" parent="1" vertex="1">
+                <mxCell id="c_plic" value="PLIC (PlicBaseAddr=0x0C000000, PlicSize=0x400000 = 4 MiB; standard RISC-V PLIC layout)&#xa;soc_plic, M-mode single context; sources: 1=UART, 2=iDMA transfer completion, 3=GPIO, 4=SPI, 5=accelerator. Reachable via axi_xbar port[4] -&gt; soc_axi_to_reg; see sw/c/common/plic.h." style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#d6b656;fontSize=11;align=left;spacingLeft=8;spacingTop=4" parent="1" vertex="1">
                     <mxGeometry x="240" y="725" width="540" height="64" as="geometry"/>
                 </mxCell>
                 <mxCell id="r_clint" value="CLINT&#xa;0x02000000-0x0200FFFF" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;fontStyle=1;verticalAlign=middle" parent="1" vertex="1">
                     <mxGeometry x="120" y="820" width="80" height="60" as="geometry"/>
                 </mxCell>
                 <mxCell id="r_unmap4" value="unmapped" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#999999;fontSize=11;dashed=1;verticalAlign=middle" parent="1" vertex="1">
-                    <mxGeometry x="120" y="880" width="80" height="20" as="geometry"/>
+                    <mxGeometry x="120" y="880" width="80" height="14" as="geometry"/>
                 </mxCell>
-                <mxCell id="r_dma" value="iDMA cfg&#xa;0x01000000-0x01000FFF" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=10" parent="1" vertex="1">
-                    <mxGeometry x="120" y="900" width="80" height="40" as="geometry"/>
+                <mxCell id="r_dma" value="iDMA cfg&#xa;0x01000000-0x01000FFF" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=8" parent="1" vertex="1">
+                    <mxGeometry x="120" y="927" width="80" height="33" as="geometry"/>
+                </mxCell>
+                <mxCell id="r_accel" value="Accelerator&#xa;0x01001000-0x01001FFF" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=8" parent="1" vertex="1">
+                    <mxGeometry x="120" y="894" width="80" height="33" as="geometry"/>
                 </mxCell>
                 <mxCell id="r_unmap5" value="unmapped" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontColor=#999999;fontSize=10" parent="1" vertex="1">
-                    <mxGeometry x="120" y="940" width="80" height="40" as="geometry"/>
+                    <mxGeometry x="120" y="960" width="80" height="20" as="geometry"/>
                 </mxCell>
                 <mxCell id="lbl_dma_top" value="0x01001000" style="text;html=1;strokeColor=none;fillColor=none;align=right;verticalAlign=middle;fontSize=10" parent="1" vertex="1">
-                    <mxGeometry x="40" y="890" width="80" height="20" as="geometry"/>
+                    <mxGeometry x="40" y="917" width="80" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="lbl_accel_top" value="0x01002000" style="text;html=1;strokeColor=none;fillColor=none;align=right;verticalAlign=middle;fontSize=10" parent="1" vertex="1">
+                    <mxGeometry x="40" y="885" width="80" height="20" as="geometry"/>
                 </mxCell>
                 <mxCell id="lbl_dma_bot" value="0x01000000" style="text;html=1;strokeColor=none;fillColor=none;align=right;verticalAlign=middle;fontSize=10" parent="1" vertex="1">
-                    <mxGeometry x="40" y="930" width="80" height="20" as="geometry"/>
+                    <mxGeometry x="40" y="950" width="80" height="20" as="geometry"/>
                 </mxCell>
                 <mxCell id="c_dma" value="iDMA config (DmaBaseAddr=0x01000000, DmaSize=0x1000 = 4 KiB)&#xa;idma_reg32_3d registers behind the accel socket (axi_xbar port[1] -&gt; soc_axi_to_apb); CoreJack irq W1C at +0xF00. Program SRC/DST/LENGTH, read NEXT_ID_0 to launch; see sw/c/common/dma.h." style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#82b366;fontSize=11;align=left;spacingLeft=8;spacingTop=4" parent="1" vertex="1">
-                    <mxGeometry x="240" y="890" width="540" height="70" as="geometry"/>
+                    <mxGeometry x="240" y="930" width="540" height="48" as="geometry"/>
+                </mxCell>
+                <mxCell id="c_accel" value="Accelerator (AccelBaseAddr=0x01001000, 4 KiB region)&#xa;The block AccelType selects, by default soc_crc; axi_xbar port[1] -&gt; soc_axi_to_apb. PLIC source 5." style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#82b366;fontSize=11;align=left;spacingLeft=8;spacingTop=4" parent="1" vertex="1">
+                    <mxGeometry x="240" y="885" width="540" height="41" as="geometry"/>
                 </mxCell>
                 <mxCell id="lbl_clint_top" value="0x02010000" style="text;html=1;align=right;verticalAlign=middle;fontSize=11" parent="1" vertex="1">
                     <mxGeometry x="40" y="810" width="80" height="20" as="geometry"/>
@@ -1288,7 +1303,7 @@
                 <mxCell id="t8_title" value="Multi-Initiator Architecture (planned endpoint - not today&#39;s wiring)" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=20;fontStyle=1" parent="1" vertex="1">
                     <mxGeometry x="75" y="20" width="1400" height="36" as="geometry"/>
                 </mxCell>
-                <mxCell id="t8_legend" value="Solid = current baseline (the axi_xbar replaced the former soc_axi_arbiter + soc_axi_demux; the CPUs and the iDMA reach RAM through direct soc_mem_ss ports).&#xa;Dashed = planned additions (accelerator, APB-wrapped peripherals).&#xa;The accel_socket_if interface already anticipates the dual-port shape: split mem_axi_* (data) and csr_apb_* (control)." style="text;html=1;strokeColor=#999999;fillColor=#FFFFFF;align=left;verticalAlign=top;whiteSpace=wrap;rounded=1;fontSize=11;spacingLeft=8;spacingTop=4" parent="1" vertex="1">
+                <mxCell id="t8_legend" value="Solid = current baseline (the axi_xbar replaced the former soc_axi_arbiter + soc_axi_demux; the CPUs, the iDMA and the accelerator reach RAM through direct soc_mem_ss ports).&#xa;Dashed = planned additions (APB-wrapped peripherals).&#xa;The iDMA and the accelerator use accel_socket_if, with separate memory (data) and register (control) ports." style="text;html=1;strokeColor=#999999;fillColor=#FFFFFF;align=left;verticalAlign=top;whiteSpace=wrap;rounded=1;fontSize=11;spacingLeft=8;spacingTop=4" parent="1" vertex="1">
                     <mxGeometry x="1535" y="20" width="620" height="64" as="geometry"/>
                 </mxCell>
                 <mxCell id="t8_cpu_instr" value="CPU instr&#xa;(fabric + direct mem port)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=12;fontStyle=1;verticalAlign=middle" parent="1" vertex="1">
@@ -1303,7 +1318,7 @@
                 <mxCell id="t8_udma" value="iDMA (integrated, dual-port)&#xa;CSR via xbar; data on&#xa;direct 64-bit ports" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=12;fontStyle=1;verticalAlign=middle;" parent="1" vertex="1">
                     <mxGeometry x="935" y="120" width="240" height="80" as="geometry"/>
                 </mxCell>
-                <mxCell id="t8_accel" value="Accelerator (planned)&#xa;via accel_socket_if&#xa;CSR (xbar) + data (direct mem port)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=12;fontStyle=1;verticalAlign=middle;dashed=1" parent="1" vertex="1">
+                <mxCell id="t8_accel" value="Accelerator (integrated, dual-port)&#xa;CSR via xbar; data on&#xa;direct 64-bit ports" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=12;fontStyle=1;verticalAlign=middle;" parent="1" vertex="1">
                     <mxGeometry x="1215" y="120" width="260" height="80" as="geometry"/>
                 </mxCell>
                 <mxCell id="t8_xbar" value="System bus: AXI crossbar (axi_xbar)&#xa;Replaced the former soc_axi_arbiter + soc_axi_demux (in place today). Per-target arbitration; multiple outstanding requests can be in flight to different targets concurrently.&#xa;In the end state the xbar exposes only ~2 slave targets: the peripheral subsystem (one APB bus) and an optional RAM-fallback path (mostly used by debug SBA)." style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=13;fontStyle=1;verticalAlign=middle;align=center;spacingLeft=20;spacingRight=20" parent="1" vertex="1">
@@ -1333,7 +1348,7 @@
                 <mxCell id="t8_apb_dm" value="dm regs (APB wrap)&#xa;planned" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=12;fontStyle=1;verticalAlign=middle;dashed=1" parent="t8_apb_subsys" vertex="1">
                     <mxGeometry x="824" y="80" width="171" height="80" as="geometry"/>
                 </mxCell>
-                <mxCell id="t8_apb_accel_csr" value="accel CSR&#xa;planned" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=12;fontStyle=1;verticalAlign=middle;dashed=1" parent="t8_apb_subsys" vertex="1">
+                <mxCell id="t8_apb_accel_csr" value="accel CSR&#xa;(current)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=12;fontStyle=1;verticalAlign=middle;" parent="t8_apb_subsys" vertex="1">
                     <mxGeometry x="1020" y="80" width="171" height="80" as="geometry"/>
                 </mxCell>
                 <mxCell id="t8_apb_future" value="future peripherals&#xa;I2C / timers / ..." style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#d6b656;fontSize=12;verticalAlign=middle;dashed=1" parent="t8_apb_subsys" vertex="1">
@@ -1363,7 +1378,7 @@
                 <mxCell id="t8_ip_cva6" value="64-bit ports:&#xa;CVA6 / VeeR EL2 read + write&#xa;(via its axi_demux)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#9673a6;fontSize=11;verticalAlign=middle" parent="t8_memss" vertex="1">
                     <mxGeometry x="1130" y="60" width="200" height="70" as="geometry"/>
                 </mxCell>
-                <mxCell id="t8_ip5" value="64-bit port:&#xa;Accel data (planned)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#9673a6;fontSize=11;verticalAlign=middle;dashed=1" parent="t8_memss" vertex="1">
+                <mxCell id="t8_ip5" value="64-bit ports:&#xa;accelerator read + write" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#9673a6;fontSize=11;verticalAlign=middle;" parent="t8_memss" vertex="1">
                     <mxGeometry x="1350" y="60" width="200" height="70" as="geometry"/>
                 </mxCell>
                 <mxCell id="t8_arb_note" value="per-bank fair round-robin (rr_arb_tree, soc_mem_ss internal; NumPorts32 / NumPorts64 are parameters)" style="text;html=1;align=center;verticalAlign=middle;whiteSpace=wrap;fontSize=11;fontStyle=2" parent="t8_memss" vertex="1">
@@ -1445,13 +1460,13 @@
                         <mxPoint as="offset"/>
                     </mxGeometry>
                 </mxCell>
-                <mxCell id="t8_e_accel_csr" value="CSR (APB master via xbar)" style="endArrow=classic;html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;exitX=0.3;exitY=1;fontSize=10;dashed=1;exitX=0.79;exitY=1;entryX=0.744;entryY=0;" parent="1" source="t8_accel" target="t8_xbar" edge="1">
+                <mxCell id="t8_e_accel_csr" value="CSR (APB target via xbar)" style="endArrow=none;startArrow=classic;html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;exitX=0.3;exitY=1;fontSize=10;exitX=0.79;exitY=1;entryX=0.744;entryY=0;" parent="1" source="t8_accel" target="t8_xbar" edge="1">
                     <mxGeometry relative="1" as="geometry">
                         <mxPoint x="1420.0000000000005" y="200" as="sourcePoint"/>
                         <mxPoint x="1420" y="299" as="targetPoint"/>
                     </mxGeometry>
                 </mxCell>
-                <mxCell id="t8_e_accel_mem" value="data (direct mem port)" style="endArrow=classic;html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;exitX=0.21;exitY=1.011;entryX=0.5;entryY=0;fontSize=10;dashed=1;exitDx=0;exitDy=0;exitPerimeter=0;" parent="1" source="t8_accel" target="t8_ip5" edge="1">
+                <mxCell id="t8_e_accel_mem" value="data (direct mem port)" style="endArrow=classic;html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;exitX=0.21;exitY=1.011;entryX=0.5;entryY=0;fontSize=10;exitDx=0;exitDy=0;exitPerimeter=0;" parent="1" source="t8_accel" target="t8_ip5" edge="1">
                     <mxGeometry x="0.1445" relative="1" as="geometry">
                         <mxPoint as="offset"/>
                         <Array as="points">

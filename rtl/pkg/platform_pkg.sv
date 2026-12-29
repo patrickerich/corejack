@@ -14,6 +14,12 @@ package platform_pkg;
     CoreVeerEl2 = 8
   } core_type_e;
 
+  // The block in the accelerator socket, see corejack_accel_region.
+  typedef enum int unsigned {
+    AccelNone = 0,
+    AccelCrc = 1
+  } accel_type_e;
+
   typedef enum logic [1:0] {
     MapLinear,
     MapInterleaved,

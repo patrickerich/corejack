@@ -145,7 +145,8 @@ than `ubuntu-latest`.
   AXI-native and share one path (`gen_cva6_core_path` in `soc_top`).
   The crossbar carries non-RAM traffic plus debug SBA; every core's RAM-window
   traffic takes a direct `soc_mem_ss` port (RV32 via the instruction/data
-  request routers, CVA6 via an `axi_demux`), and so does the iDMA data path.
+  request routers, CVA6 via an `axi_demux`), and so do the data paths of the iDMA
+  and the accelerator.
   See [AXI4 Fabric](https://patrickerich.github.io/corejack/axi4_fabric.html).
 - **Single-beat AXI invariant:** all fabric traffic is `len == 0`, checked in
   simulation by `tb/soc_axi_protocol_checker.sv` — the checker is testbench
@@ -153,8 +154,9 @@ than `ubuntu-latest`.
   hardware. The iDMA backend sits behind a burst splitter. Keep new
   initiators/targets single-beat unless the fabric is reworked.
 - **`soc_mem_ss` is port-owned and multi-outstanding.** Each port — two native
-  32-bit CPU ports (data, instruction) plus seven 64-bit ports (xbar RAM
-  read/write engines, UART SRAM loader, iDMA read/write, CVA6 read/write) —
+  32-bit CPU ports (data, instruction) plus nine 64-bit ports (xbar RAM
+  read/write engines, UART SRAM loader, iDMA read/write, CVA6 read/write,
+  accelerator read/write) —
   gets loss-free, in-order, multi-outstanding access with per-bank fair
   round-robin across
   `MemNumBanks = 8` banks, and the outstanding depths are sized so neither a port
@@ -177,8 +179,9 @@ than `ubuntu-latest`.
 | --- | --- | --- |
 | Debug module | `0x0000_0000` | `riscv-dbg`, JTAG/SBA |
 | iDMA CSR | `0x0100_0000` | APB CSR leg; IRQ status W1C at `+0xF00` |
+| Accelerator (APB) | `0x0100_1000` | the block `soc_top.AccelType` selects in `corejack_accel_region`; default `soc_crc` |
 | CLINT | `0x0200_0000` | machine timer / software IRQ |
-| PLIC | `0x0C00_0000` | standard layout; src 1 = UART, src 2 = iDMA done, src 3 = GPIO, src 4 = SPI |
+| PLIC | `0x0C00_0000` | standard layout; src 1 = UART, src 2 = iDMA done, src 3 = GPIO, src 4 = SPI, src 5 = accelerator |
 | UART (APB) | `0x1000_0000` | 16550, 115200 baud; sim_ctrl magic at `0x1000_2000` |
 | GPIO (APB) | `0x1000_1000` | `soc_gpio`; the board wrapper sets `NumGpio`: Arty 20, AXKU5 11 |
 | SPI (APB) | `0x1000_3000` | `soc_spi`, SiFive register layout; on Pmod JB (Arty), J8 pins 11-14 and the micro SD slot (AXKU5) |

@@ -26,7 +26,8 @@ an ``axi_burst_splitter`` so the platform only ever sees single-beat transfers,
 and ``axi_cut`` stages that register the DMA leg) is **not** a crossbar
 initiator. Its AXI memory manager drives its own ``soc_axi_to_mem`` into
 dedicated ``soc_mem_ss`` ports; only its configuration window is reached through
-the crossbar.
+the crossbar. The accelerator (see `Accelerator socket <#accelerator-socket>`__)
+is connected in the same way.
 
 The three AXI initiators enter a PULP ``axi_xbar`` system crossbar. The crossbar
 decodes each initiator's address independently and routes the request to one of
@@ -34,12 +35,13 @@ five fabric targets:
 
 -  RAM through ``soc_axi_to_mem`` (debug SBA and any other fabric-routed RAM
    access)
--  UART, GPIO, SPI and the iDMA configuration window through one ``soc_axi_to_apb``
+-  UART, GPIO, SPI, the iDMA configuration window and the accelerator registers
+   through one ``soc_axi_to_apb``
 -  debug module register/ROM window through ``soc_axi_to_dm``
 -  CLINT (``rtl/platform/soc_clint.sv``) through ``soc_axi_to_reg``
 -  the PLIC (``rtl/platform/soc_plic.sv``) through a second ``soc_axi_to_reg``;
    it aggregates the platform interrupt sources (UART, the iDMA
-   completion interrupt, GPIO and SPI) onto each core's machine external
+   completion interrupt, GPIO, SPI and the accelerator) onto each core's machine external
    interrupt line, with the standard RISC-V PLIC register layout (see
    `Platform Interrupts <#platform-interrupts>`__)
 
@@ -98,6 +100,7 @@ Target              Parameter         Default Base   Size
 =================== ================= ============== ================
 Debug module window ``DebugBaseAddr`` ``0x00000000`` ``0x00001000``
 iDMA configuration  ``DmaBaseAddr``   ``0x01000000`` ``0x00001000``
+Accelerator         ``AccelBaseAddr`` ``0x01001000`` ``0x00001000``
 CLINT               ``ClintBaseAddr`` ``0x02000000`` ``0x00010000``
 PLIC                ``PlicBaseAddr``  ``0x0C000000`` ``0x00400000``
 UART                ``UartBaseAddr``  ``0x10000000`` ``0x00001000``
@@ -108,7 +111,7 @@ RAM                 ``RamBaseAddr``   ``0x80000000`` ``RamWords * 4``
 
 The decode windows exclude the upper bound (``[base, base + size)``).
 ``make axi-addr-map-check`` checks for overlaps and verifies that only UART,
-GPIO, SPI and iDMA share a crossbar target.
+GPIO, SPI, iDMA and the accelerator share a crossbar target.
 
 The registers inside these windows are listed in :doc:`registers`.
 
@@ -118,17 +121,17 @@ The registers inside these windows are listed in :doc:`registers`.
 Shared APB bridge
 -----------------
 
-Independent crossbar rules route the UART, iDMA, GPIO and SPI windows to
+Independent crossbar rules route the UART, iDMA, GPIO, SPI and accelerator windows to
 target 1. The gaps between windows still reach the crossbar's decode error slave.
-The bridge serializes accesses to the four peripherals, so a UART wait
+The bridge serializes accesses to the five peripherals, so a UART wait
 state can delay an iDMA register access. The iDMA data path continues to
 use its dedicated SRAM ports.
 
 For each 32-bit transfer, ``soc_axi_to_apb`` subtracts the peripheral base
 address and selects the matching window. Only the selected peripheral sees
 ``PSEL`` and ``PENABLE`` and supplies ready, data and error responses.
-APB port 0 drives the UART, port 1 the accelerator socket's CSR
-interface, port 2 the GPIO and port 3 the SPI controller. The iDMA adapter converts these accesses to the register bus.
+APB port 0 drives the UART, port 1 the iDMA, port 2 the GPIO, port 3 the SPI
+controller and port 4 the accelerator. The iDMA adapter converts these accesses to the register bus.
 
 Peripheral access widths
 ------------------------
@@ -262,6 +265,85 @@ Zephyr has a driver, see :doc:`zephyr_bringup`.
 ``spi_smoke`` expects its own data back: the simulation feeds MOSI back to MISO,
 and a board needs a wire between the two pins.
 
+Accelerator socket
+------------------
+
+``soc_top`` has a place for one accelerator. ``corejack_accel_region``
+(``rtl/platform/corejack_accel_region.sv``) puts the block chosen by the
+``AccelType`` parameter there, as ``corejack_core_region`` does for the cores.
+The accelerator sees only the signals of ``accel_socket_if``:
+
+-  an APB port for its registers, at ``AccelBaseAddr``. Addresses start at 0
+-  a 64-bit AXI manager that reaches the RAM and nothing else, through its own
+   ``soc_axi_to_mem`` and ``soc_mem_ss`` ports 7 and 8. Reads and writes run
+   independently. Transactions have to be single-beat, and an address outside
+   the RAM gets an error response. The RAM side has 32-bit addresses: keep the
+   upper 16 bits of the AXI address at 0, because nothing checks them
+-  one level interrupt, on PLIC source 5
+-  the SoC clock and reset. A debugger that resets the core does not reset the
+   accelerator
+
+The default, ``AccelCrc``, is ``soc_crc`` (``rtl/platform/soc_crc.sv``), a small
+example that is still useful: it calculates the CRC-32 of a buffer, as used by
+Ethernet, gzip and zlib. Software writes the address, the length and a start value
+of 0, and starts it. The buffer can start and end at any byte. For data in several
+buffers, start them one after another and leave the CRC register alone in
+between. A run ends with ``done`` or, if a read failed, with ``error`` in
+``INTR_STATE``. The block reads up to one 64-bit word per cycle.
+
+Clock cycles for the CRC of 1024 bytes in ``crc_smoke``, in simulation. The software
+handles four bits at a time with a small table. The accelerator's cycles include
+writing its registers and polling for the end:
+
+.. list-table:: CRC of 1024 bytes, cycles
+   :header-rows: 1
+
+   * - Core
+     - Software
+     - Accelerator
+     - Speed-up
+   * - Ibex
+     - 86,082
+     - 336
+     - 256x
+   * - CV32E40P
+     - 74,812
+     - 308
+     - 243x
+   * - CV32E40X
+     - 74,810
+     - 308
+     - 243x
+   * - CV32E40S
+     - 74,824
+     - 344
+     - 218x
+   * - CVA6
+     - 135,310
+     - 452
+     - 299x
+   * - CVW
+     - 231,652
+     - 608
+     - 381x
+   * - PicoRV32
+     - 163,970
+     - 486
+     - 337x
+   * - VeeR EL2
+     - 116,876
+     - 348
+     - 336x
+   * - SERV
+     - 983,626
+     - 2,134
+     - 461x
+
+Bare-metal software uses it through ``sw/c/common/crc.h``. ``make crc-sim`` tests
+the block on its own and ``crc_smoke`` tests it in the SoC. With ``AccelNone`` the
+socket is empty: its address window returns bus errors and its memory ports stay
+idle.
+
 CLINT time counter
 ------------------
 
@@ -333,6 +415,8 @@ become PLIC sources instead of per-core wiring decisions:
 +-----------+-------------------------------------------------------------------------------------+
 | 4         | SPI (a FIFO level beyond its watermark, enabled in ``IE``)                          |
 +-----------+-------------------------------------------------------------------------------------+
+| 5         | Accelerator (CRC: ``done`` or ``error`` in ``INTR_STATE``, if enabled)              |
++-----------+-------------------------------------------------------------------------------------+
 
 Software drives it through ``sw/c/common/plic.h``; ``plic_smoke`` validates
 poll-mode claim/complete, threshold masking, and interrupt-driven delivery
@@ -372,8 +456,8 @@ The software testbench ``tb/soc_dut.sv`` instantiates
 target-side AXI ports of the crossbar. (There is no longer a single central
 fabric port to check: the crossbar decodes per initiator and arbitrates per
 target, so the per-initiator and per-target checkers cover the fabric ends.)
-Further instances watch the legs that bypass the crossbar: the iDMA's memory
-leg and, on CVA6, the RAM leg and the fabric side of ``soc_axi_reset_bridge``.
+Further instances watch the legs that bypass the crossbar: the memory legs of the iDMA
+and the accelerator and, on CVA6, the RAM leg and the fabric side of ``soc_axi_reset_bridge``.
 The checker guards the subset used by this platform:
 
 -  payload stability while ``valid`` is asserted and ``ready`` is low
@@ -435,8 +519,8 @@ outstanding requests lets distinct initiators reach distinct banks concurrently.
 
 The memory-heavy paths no longer reach RAM through the crossbar at all. Core
 instruction and data RAM accesses are diverted to direct ``soc_mem_ss`` ports
-ahead of their AXI bridges, as are CVA6's RAM-window traffic and the iDMA data
-path. What still reaches RAM across the crossbar is debug SBA and anything else
+ahead of their AXI bridges, as are CVA6's RAM-window traffic and the data paths
+of the iDMA and the accelerator. What still reaches RAM across the crossbar is debug SBA and anything else
 that decodes to the crossbar's RAM target, served by its read/write engines on
 ports 0 and 1.
 
@@ -456,13 +540,13 @@ The memory subsystem itself is port-owned (``soc_mem_ss`` with per-port
 ingress/egress logic), and the memory-heavy initiators do not go through the
 crossbar to reach it. The RV32 CPU data and instruction RAM accesses use
 **native 32-bit ``soc_mem_ss`` ports** (0 and 1), the iDMA uses **dedicated
-64-bit read/write ports** (3 and 4), and CVA6's RAM-window AXI traffic uses
+64-bit read/write ports** (3 and 4), CVA6's RAM-window AXI traffic uses
 **dedicated 64-bit read/write ports** (5 and 6) behind its own
-``soc_axi_to_mem``. Each reaches the banks directly with per-port
+``soc_axi_to_mem``, and so does the accelerator (7 and 8). Each reaches the banks directly with per-port
 multi-outstanding, in-order delivery. The crossbar's RAM path (``soc_axi_to_mem``
 on ports 0 and 1, split into read and write engines) carries debug SBA and any
-other fabric-routed RAM traffic. The bank count is **8** against the nine
-ports that drive the subsystem (at most seven are active for any one core,
+other fabric-routed RAM traffic. The bank count is **8** against the eleven
+ports that drive the subsystem (at most nine are active for any one core,
 since the RV32 and CVA6 paths use disjoint ports), and the per-port and
 per-bank outstanding depths are sized so ``soc_mem_ss`` sustains ~1 access/cycle
 on both. See :doc:`roadmap` for the coupling between ``MemNumBanks``
@@ -509,7 +593,7 @@ buffer is needed because ``soc_mem_ss`` returns a port's responses in order.
 Two parameters size it. ``MaxOutstanding`` bounds the transactions in flight and
 sets the depth of the narrow id FIFO. ``ReqDepth`` and ``RspDepth`` set the wide
 request and response FIFOs, which default to ``MaxOutstanding``. On the direct
-RAM legs (iDMA and CVA6) ``soc_top`` sets the queues to 2 and derives the bound
+RAM legs (iDMA, CVA6 and accelerator) ``soc_top`` sets the queues to 2 and derives the bound
 from the SRAM read latency (``mem_ss_pkg::mem_read_latency``):
 
 -  A transaction takes the read latency plus six cycles from AXI accept to AXI
@@ -560,7 +644,7 @@ jitter. ``soc_mem_ss`` never held up the copy: bank arbitration granted every
 request on both iDMA ports. On CVA6, which simulates the model slice, the same
 copy went from 3334 to 3312 cycles. The crossbar leg is given
 ``MaxOutstanding = MaxMstTrans`` instead, since the crossbar never presents more
-than that to one master port; the iDMA and CVA6 legs are not behind the
+than that to one master port; the iDMA, CVA6 and accelerator legs are not behind the
 crossbar and size theirs as above.
 
 Acceptance
@@ -624,8 +708,8 @@ closure:
 -  raise the crossbar's ``MaxMstTrans``/``MaxSlvTrans`` when a fabric-routed
    high-bandwidth initiator appears; it, rather than ``soc_axi_to_mem``, is now
    what bounds the crossbar's RAM legs
--  revisit ``MemNumBanks`` if a workload shows bank pressure; nine ports now
-   drive the subsystem against 8 banks, with at most seven active per core
+-  revisit ``MemNumBanks`` if a workload shows bank pressure; eleven ports now
+   drive the subsystem against 8 banks, with at most nine active per core
    (the bank-count vs port-count coupling; see :doc:`roadmap`)
 
 FPGA timing closure with the crossbar on the fabric path is validated at the

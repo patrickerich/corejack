@@ -9,6 +9,11 @@ parameters:
     default: 0
     paramtype: vlogparam
     description: Numeric platform_pkg::core_type_e value passed to the FPGA board wrapper
+  AccelType:
+    datatype: int
+    default: 1
+    paramtype: vlogparam
+    description: Block in the accelerator socket, see accel_type_e in rtl/pkg/platform_pkg.sv
   EnableUartLoader:
     datatype: int
     default: 0
@@ -126,6 +131,10 @@ filesets:
       - rtl/generated/soc_spi_regs_pkg.sv
       - rtl/generated/soc_spi_regs.sv
       - rtl/platform/soc_spi.sv
+      - rtl/generated/soc_crc_regs_pkg.sv
+      - rtl/generated/soc_crc_regs.sv
+      - rtl/platform/soc_crc.sv
+      - rtl/platform/corejack_accel_region.sv
       - rtl/top/soc_top.sv
     file_type: systemVerilogSource
 
@@ -244,6 +253,20 @@ filesets:
   tb_spi_cocotb:
     files:
       - tb/test_spi.py : {file_type : user, copyto : .}
+
+  tb_crc_sv:
+    files:
+      - rtl/pkg/soc_bus_pkg.sv
+      - rtl/generated/soc_crc_regs_pkg.sv
+      - rtl/generated/soc_crc_regs.sv
+      - rtl/platform/soc_crc.sv
+      - tb/soc_axi_protocol_checker.sv
+      - tb/crc_dut.sv
+    file_type: systemVerilogSource
+
+  tb_crc_cocotb:
+    files:
+      - tb/test_crc.py : {file_type : user, copyto : .}
 
   tb_mem_ss_bench_sv:
     files:
@@ -583,6 +606,23 @@ targets:
       - sim_public
     toplevel: spi_dut
 
+  crc-sim:
+    flow: sim
+    flow_options:
+      tool: verilator
+      cocotb_module: test_crc
+      timescale: 1ns/1ps
+      verilator_options:
+        - trace_fst ? (--trace-fst --trace-structs)
+        - trace_vcd ? (--trace --trace-structs)
+    filesets:
+      - common_deps
+      - tb_crc_sv
+      - tb_crc_cocotb
+      - lint_waivers
+      - sim_public
+    toplevel: crc_dut
+
   mem-ss-bench:
     flow: sim
     flow_options:
@@ -652,6 +692,7 @@ targets:
       - core_region ? (core_region_rtl)
     parameters:
       - CoreType
+      - AccelType
       - EnableUartLoader
 
   fpga:

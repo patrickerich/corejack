@@ -8,10 +8,11 @@
 #define PLIC0_BASE COREJACK_PLIC_BASE_ADDR
 
 /* Platform interrupt source IDs (PLIC source 0 is reserved by the spec). */
-#define PLIC_SRC_UART0 1u
-#define PLIC_SRC_DMA0  2u
-#define PLIC_SRC_GPIO0 3u
-#define PLIC_SRC_SPI0  4u
+#define PLIC_SRC_UART0  1u
+#define PLIC_SRC_DMA0   2u
+#define PLIC_SRC_GPIO0  3u
+#define PLIC_SRC_SPI0   4u
+#define PLIC_SRC_ACCEL0 5u
 
 /* Set the priority of a source (0 disables it; the platform implements
  * priorities 0..7). */

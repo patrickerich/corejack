@@ -1,7 +1,7 @@
 name: regression
 
 # Split the full `make axi-smoke` gate across machines and run the PLIC, GPIO,
-# SPI and DMA firmware on every core. See docs/source/simulation.rst for coverage.
+# SPI, CRC and DMA firmware on every core. See docs/source/simulation.rst for coverage.
 #
 # `smoke.yml` stays the fast gate on every PR (about a minute). This is the
 # heavier one, and runs only on PRs that touch the RTL, testbenches, software,
@@ -64,7 +64,7 @@ jobs:
           - group: blocks
             targets: >-
               axi-addr-map-check axi-adapter-sim uart-loader-sim plic-sim
-              gpio-sim spi-sim
+              gpio-sim spi-sim crc-sim
           - group: memory
             targets: mem-ss-bench sv-tb-smoke mem-bw-bench
           - group: debug
@@ -241,6 +241,13 @@ jobs:
         run: |
           source ./sourceme.sh
           make -o deps-core sim-run-sw CORE="$CORE" SW_APP=spi_smoke SIM_TIMEOUT_CYCLES=8000000
+
+      # SERV needs more than the default million cycles for the CRC.
+      - name: Run crc_smoke on ${{ matrix.core }}
+        shell: bash
+        run: |
+          source ./sourceme.sh
+          make -o deps-core sim-run-sw CORE="$CORE" SW_APP=crc_smoke SIM_TIMEOUT_CYCLES=8000000
 
       # SERV and CVW need more than the default million cycles for DMA.
       - name: Run dma_smoke on ${{ matrix.core }}

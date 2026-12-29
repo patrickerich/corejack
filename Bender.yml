@@ -93,6 +93,10 @@ sources:
     - rtl/generated/soc_spi_regs_pkg.sv
     - rtl/generated/soc_spi_regs.sv
     - rtl/platform/soc_spi.sv
+    - rtl/generated/soc_crc_regs_pkg.sv
+    - rtl/generated/soc_crc_regs.sv
+    - rtl/platform/soc_crc.sv
+    - rtl/platform/corejack_accel_region.sv
     - deps/register_interface/vendor/lowrisc_opentitan/src/prim_subreg_arb.sv
     - deps/register_interface/vendor/lowrisc_opentitan/src/prim_subreg.sv
     - deps/clint/src/clint_reg_pkg.sv
