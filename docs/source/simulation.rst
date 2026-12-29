@@ -201,14 +201,14 @@ adapter:
 
    make sim-sweep SIM_SWEEP_CORES=serv
 
-A full sweep, one run at a time, took about 61 minutes on a 16-core
-workstation with every core's model already built: SERV took about 23 of them
-and CVW about 11. If a core's model is not built yet, its first run builds it,
+A full sweep, one run at a time, took about 9 minutes on a 16-core workstation
+with every core's model already built. SERV took about 2 of them and the other
+cores about 1 each. If a core's model is not built yet, its first run builds it,
 which adds that build time.
 
 ``SIM_SWEEP_JOBS`` (default ``1``) runs that many cores at once. A core's own
 apps still run one at a time, because they share its model, so a full sweep
-with ``SIM_SWEEP_JOBS=7`` took about 24 minutes on the same workstation: as
+with ``SIM_SWEEP_JOBS=7`` took about 2 minutes on the same workstation: as
 long as SERV's runs alone. The cores running at once split ``SIM_BUILD_JOBS``
 between them for any model builds. The sweep fetches every core's dependencies
 once before the first run (output in ``build/sim/sweep/deps.log``), so the runs
@@ -309,7 +309,10 @@ Measured on four cores (``taskset -c 0-3``, matching a GitHub-hosted runner), al
    the seven-core sweep           1030s   (123-174s each)
                            total  25m14s
 
-Roughly two thirds of that is the core sweep. On a workstation with more cores
+Since then the software simulations have become much faster (see
+``SIM_INTERNALS`` under `Other Knobs <#other-knobs>`__). Building and running
+``hello_world`` on four cores now takes from 32s on Ibex to 109s on VeeR EL2,
+the slowest core to build. On a workstation with more cores
 the wall time falls, but not proportionally - see ``SIM_BUILD_JOBS`` under
 `Other Knobs <#other-knobs>`__ for why.
 
@@ -431,6 +434,15 @@ Other Knobs
    SystemVerilog ``assert`` statements, including CoreJack's own, always run:
    Verilator executes them without ``--assert``.
 
+-  ``SIM_INTERNALS`` (default ``0``) controls whether the testbench of
+   ``sim-run-sw`` can access every signal in the design. FuseSoC's Verilator
+   backend always asks for that, which makes the model many times slower:
+   ``bench_smoke`` on SERV takes about 15 minutes instead of 45 seconds. So
+   :repofile:`bin/verilator_launcher.sh` turns it off, and
+   :repofile:`tb/sw_sim_public.vlt` lists the few signals the test needs.
+   ``SIM_INTERNALS=1`` turns it back on, for the debug settings below. Checks in
+   the design and waveforms work the same either way.
+
 -  ``SIM_TIMEOUT_CYCLES`` defaults to ``60000000`` for :ref:`coremark`,
    ``8000000`` for :ref:`bench_smoke <bench-smoke-csv>` and ``1000000``
    for other single-app simulations. Make passes it to the
@@ -481,6 +493,13 @@ focused, in-test logging and expectations. The general-purpose ones are:
    * - ``COREJACK_TRACE_LIMIT``
      - cap the number of trace lines emitted
 
+The bus and UART traces need ``SIM_INTERNALS=1``, for example:
+
+.. code:: bash
+
+   COREJACK_TRACE_BUS=1 make sim-run-sw SW_APP=hello_world SIM_INTERNALS=1
+
 Additional ``COREJACK_*`` variables exist for core-specific investigation (for
 example the CV32E40X instruction-fetch contract checks and PC/memory
-watchpoints); see ``tb/test_soc_sw.py`` for the full list.
+watchpoints). They need ``SIM_INTERNALS=1`` too; see ``tb/test_soc_sw.py`` for the
+full list.

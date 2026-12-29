@@ -2,7 +2,16 @@ import os
 
 import cocotb
 from cocotb.clock import Clock
-from cocotb.triggers import FallingEdge, RisingEdge
+from cocotb.triggers import (
+    FallingEdge,
+    First,
+    ReadOnly,
+    RisingEdge,
+    SimTimeoutError,
+    with_timeout,
+)
+
+CLK_PERIOD_NS = 20
 
 
 def _get_env_int(name: str, default: int) -> int:
@@ -39,6 +48,52 @@ def _write_touches_range(addr: int, be: int, data_bytes: int, watch_lo: int, wat
     return False
 
 
+def _software_failed(status_code: int, captured: str) -> AssertionError:
+    # sim_ctrl_fail() puts its code in bits 31:1; bit 0 is the pass flag.
+    return AssertionError(
+        f"Software reported FAIL with code 0x{status_code >> 1:x}. Captured: {captured!r}"
+    )
+
+
+def _software_timed_out(captured: str) -> AssertionError:
+    return AssertionError(
+        "Timed out waiting for software to report PASS/FAIL via sim_ctrl. "
+        f"Captured: {captured!r}"
+    )
+
+
+async def _wait_for_software(dut, captured: list[str], expect_uart: str) -> None:
+    """Log UART output until the software reports its result or prints expect_uart.
+
+    Both valid signals are pulses of one cycle with at least one cycle between
+    them, so waiting for their rising edges misses nothing.
+    """
+    line_buffer = []
+    while True:
+        await First(RisingEdge(dut.sim_print_valid), RisingEdge(dut.sim_status_valid))
+        await ReadOnly()
+
+        if dut.sim_print_valid.value:
+            char = chr(int(dut.sim_print_data.value))
+            captured.append(char)
+            line_buffer.append(char)
+            if expect_uart and expect_uart in "".join(captured):
+                dut._log.info("SW emitted expected UART text: %s", expect_uart)
+                return
+            if char == "\n":
+                dut._log.info("SW: %s", "".join(line_buffer).rstrip("\n"))
+                line_buffer.clear()
+
+        if dut.sim_status_valid.value:
+            status_code = int(dut.sim_status_code.value)
+            if line_buffer:
+                dut._log.info("SW: %s", "".join(line_buffer))
+            if not dut.sim_status_pass.value:
+                raise _software_failed(status_code, "".join(captured))
+            dut._log.info("SW reported PASS with status 0x%08x", status_code)
+            return
+
+
 @cocotb.test()
 async def run_soc_software(dut):
     timeout_cycles = _get_env_int("COREJACK_TIMEOUT_CYCLES", 1000000)
@@ -63,7 +118,8 @@ async def run_soc_software(dut):
     pc_history_depth = _get_env_int("COREJACK_PC_HISTORY_DEPTH", 64)
     expect_uart = os.getenv("COREJACK_EXPECT_UART", "")
 
-    cocotb.start_soon(Clock(dut.clk_i, 20, unit="ns").start())
+    # The clock built into cocotb is much faster than one driven from Python.
+    cocotb.start_soon(Clock(dut.clk_i, CLK_PERIOD_NS, unit="ns", impl="gpi").start())
 
     dut.rst_ni.value = 0
     for _ in range(10):
@@ -71,6 +127,31 @@ async def run_soc_software(dut):
     dut.rst_ni.value = 1
 
     captured = []
+    # These settings read the design's internal signals every cycle.
+    debug = (
+        trace_bus
+        or trace_uart
+        or trace_cv32e40x_if
+        or check_cv32e40x_if
+        or trace_on_cv32e40x_mcause
+        or force_debug_cycle >= 0
+        or watch_write_addr >= 0
+        or watch_read_addr >= 0
+        or watch_pc_addr >= 0
+    )
+    if not debug:
+        try:
+            await with_timeout(
+                _wait_for_software(dut, captured, expect_uart),
+                timeout_cycles * CLK_PERIOD_NS,
+                "ns",
+            )
+        except SimTimeoutError:
+            raise _software_timed_out("".join(captured)) from None
+        return
+    if _safe_handle(dut, "i_soc_top.gen_platform") is None:
+        raise RuntimeError("The COREJACK_* debug settings need SIM_INTERNALS=1")
+
     line_buffer = []
     trace_count = 0
     trace_armed = (
@@ -576,16 +657,9 @@ async def run_soc_software(dut):
             if status_pass:
                 dut._log.info("SW reported PASS with status 0x%08x", status_code)
                 return
-            # sim_ctrl_fail() puts its code in bits 31:1; bit 0 is the pass flag.
-            raise AssertionError(
-                f"Software reported FAIL with code 0x{status_code >> 1:x}. "
-                f"Captured: {current!r}"
-            )
+            raise _software_failed(status_code, current)
 
     current = "".join(captured)
     if line_buffer:
         dut._log.info("SW: %s", "".join(line_buffer))
-    raise AssertionError(
-        "Timed out waiting for software to report PASS/FAIL via sim_ctrl. "
-        f"Captured: {current!r}"
-    )
+    raise _software_timed_out(current)
