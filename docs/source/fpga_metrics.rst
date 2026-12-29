@@ -2,9 +2,9 @@ FPGA Resource Utilization and Timing
 ====================================
 
 All **17 supported builds** routed successfully and met timing at **25 MHz**
-in the 26 December 2026 snapshot. The SERV configurations used the fewest LUTs
+in the 27 December 2026 snapshot. The SERV configurations used the fewest LUTs
 and flip-flops on both boards. The smallest core-clock setup margin was
-**7.866 ns** for CORE-V-Wally (``cvw``) on the Arty A7-100T.
+**7.465 ns** for CORE-V-Wally (``cvw``) on the Arty A7-100T.
 
 Each row measures the **complete SoC** after routing, including the board
 wrapper, memory, interconnect, peripherals and selected core. The ``cvw``,
@@ -24,8 +24,8 @@ the AXKU5 uses 273 of 480 block RAM tiles (56.9%), while the Arty uses
 81 of 135 (60.0%).
 
 .. figure:: media/fpga_utilization.svg
-   :alt: Peak BRAM, LUT, flip-flop and DSP use is 60.0%, 44.7%, 18.3% and 6.7%
-         on the Arty, and 56.9%, 20.2%, 7.6% and 0.9% on the AXKU5.
+   :alt: Peak BRAM, LUT, flip-flop and DSP use is 60.0%, 45.4%, 18.5% and 6.7%
+         on the Arty, and 56.9%, 20.4%, 7.7% and 0.9% on the AXKU5.
 
    Each bar shows the highest usage among supported builds as a fraction of
    the device total. The label names the core in that build. On the AXKU5,
@@ -71,26 +71,27 @@ Reading the timing results
 CVW has the smallest core-clock margin on each board. Its worst path goes
 from the core reset register on the rising edge to a register-file reset pin
 on the falling edge. That allows **20 ns** of the 40 ns clock period. On the
-Arty, routing alone accounts for 10.723 ns of the 11.331 ns data path delay.
+Arty, routing alone accounts for 11.511 ns of the 12.091 ns data path delay.
 Subtracting the slack from a full period would give a misleading estimate of
 maximum frequency.
 
-The smallest **design** margins are 4.429 ns for CV32E40P on the Arty and
-10.313 ns for VeeR EL2 on the AXKU5. Both paths end at the ``jtag_tdo``
-output. The same builds have 16.830 ns and 19.470 ns of **core** margin. Use
-Core WNS to compare SoC clock paths and Design WNS to check the tightest
-setup constraint anywhere in the design.
+The smallest **design** margins are 6.758 ns for CVA6 on the Arty and
+6.442 ns for VeeR EL2 on the AXKU5. Both paths run from the ``spi_miso``
+input pin to its synchronizer, which has a 10 ns delay limit. The same
+builds have 16.013 ns and 18.121 ns of **core** margin. Use Core WNS to
+compare SoC clock paths and Design WNS to check the tightest setup
+constraint anywhere in the design.
 
 Build provenance and reproduction
 ---------------------------------
 
 Vivado 2025.2.1 produced these results. All 17 manifests record commit
-``67f4e1d`` without local changes and the same hash of tracked design inputs,
+``f6746f0`` without local changes and the same hash of tracked design inputs,
 computed by :repofile:`bin/design_input_hash.sh`.
 
 .. code-block:: text
 
-   3020e9704f65d6e02d8df0c7ec7719b49e2a401426cad77626b0a8ef0fb31f97
+   af88f3476de020faedeab24b06aa1ee940abe7cae46563d106c35061fa4d2c26
 
 To reproduce a row, build the selected configuration and extract its routed
 reports. For example, the Arty CVW build uses the loader.

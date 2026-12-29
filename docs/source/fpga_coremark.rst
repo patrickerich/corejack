@@ -7,7 +7,7 @@ within 1.7% of its throughput. **SERV** used the fewest LUTs on both boards
 and completed 0.530 iterations/s.
 
 All **17 supported FPGA configurations** passed both the performance and
-validation runs on 26 December 2026. The comparison uses the performance
+validation runs on 29 December 2026. The comparison uses the performance
 seeds only. The CSV includes the timing and CRCs for both runs and a
 ``report`` field with the compiler flags and memory placement for each
 performance result.
@@ -18,8 +18,8 @@ Throughput and logic use
 ------------------------
 
 On the AXKU5, **CVA6** completed 14% more iterations per second than
-**PicoRV32**, but used 28,270 LUTs to PicoRV32's 17,117. That gave PicoRV32
-**44% more throughput per 1,000 LUTs**. On the simpler :doc:`bench_smoke
+**PicoRV32**, but used 28,654 LUTs to PicoRV32's 17,477. That gave PicoRV32
+**43% more throughput per 1,000 LUTs**. On the simpler :doc:`bench_smoke
 integer loop <fpga_performance>`, the same two builds were within 1% of each
 other on that measure.
 
@@ -41,15 +41,15 @@ runs only on the AXKU5. Each **per 1k** column gives iterations/s per
    :header: Core, Iterations/s, Arty LUTs, Arty per 1k, AXKU5 LUTs, AXKU5 per 1k
    :widths: auto
 
-   ibex, 12.253, "18,395", 0.666, "18,139", 0.676
-   cv32e40x, 12.047, "18,599", 0.648, "18,353", 0.656
-   cv32e40p, 11.496, "18,716", 0.614, "18,443", 0.623
-   cv32e40s, 10.413, "18,855", 0.552, "18,644", 0.559
-   veer_el2, 8.543, —, —, "43,830", 0.195
-   cva6, 6.935, "28,353", 0.245, "28,270", 0.245
-   picorv32, 6.060, "17,241", 0.351, "17,117", 0.354
-   cvw, 4.617, "19,341", 0.239, "19,201", 0.240
-   serv, 0.530, "15,780", 0.034, "15,710", 0.034
+   ibex, 12.253, "18,785", 0.652, "18,515", 0.662
+   cv32e40x, 12.047, "18,990", 0.634, "18,717", 0.644
+   cv32e40p, 11.496, "19,100", 0.602, "18,812", 0.611
+   cv32e40s, 10.413, "19,248", 0.541, "19,030", 0.547
+   veer_el2, 8.543, —, —, "44,207", 0.193
+   cva6, 6.935, "28,785", 0.241, "28,654", 0.242
+   picorv32, 6.060, "17,614", 0.344, "17,477", 0.347
+   cvw, 4.617, "19,742", 0.234, "19,563", 0.236
+   serv, 0.530, "16,197", 0.033, "16,078", 0.033
 
 The LUT counts cover the **complete SoC**, including the board wrapper,
 memory subsystem, interconnect, peripherals and the UART SRAM loader where
@@ -79,10 +79,10 @@ timed interval excludes calibration and UART output. The collector computes
 ``iterations × 25,000,000 / cycles``, then multiplies the unrounded rate by
 1,000 and divides by the board's SoC LUT count.
 
-Of the 16 paired runs across boards, 13 matched exactly in cycles. The other
-three, one with Ibex and two with PicoRV32, differed by one timer tick (80
-ns) over an interval of 16 to 18 seconds. Each result comes from a single
-run per seed set, so small gaps warrant repeated measurements.
+Of the 16 paired runs across boards, 15 matched exactly in cycles. The
+CV32E40P validation run differed by one timer tick (80 ns) over an interval
+of 17 seconds. Each result comes from a single run per seed set, so small
+gaps warrant repeated measurements.
 
 Reproducing the comparison
 --------------------------
