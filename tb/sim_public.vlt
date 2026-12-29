@@ -1,0 +1,58 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// The signals the cocotb tests use: the ports of the testbench tops
+// (tb/*_dut.sv), the test hooks of soc_dut, and what its tests read inside
+// soc_top. The rest of the design stays private, which makes the models smaller
+// and faster. A test that reads another signal needs a line here;
+// SIM_INTERNALS=1 makes everything accessible. test_soc_sw.py has its own,
+// shorter list in sw_sim_public.vlt.
+`verilator_config
+
+public_flat_rw -module "*_dut" -var "*_i"
+public_flat_rw -module "*_dut" -var "rst_ni"
+public_flat_rw -module "*_dut" -var "*_o"
+public_flat_rw -module "soc_dut" -var "dbg_*"
+
+public_flat_rw -module "soc_top" -var "alert_major_bus_o"
+public_flat_rw -module "soc_top" -var "core_data_addr"
+public_flat_rw -module "soc_top" -var "core_data_err"
+public_flat_rw -module "soc_top" -var "core_data_gnt"
+public_flat_rw -module "soc_top" -var "core_data_req"
+public_flat_rw -module "soc_top" -var "core_data_rvalid"
+public_flat_rw -module "soc_top" -var "core_data_wdata"
+public_flat_rw -module "soc_top" -var "core_data_we"
+public_flat_rw -module "soc_top" -var "core_instr_addr"
+public_flat_rw -module "soc_top" -var "core_instr_err"
+public_flat_rw -module "soc_top" -var "core_instr_gnt"
+public_flat_rw -module "soc_top" -var "core_instr_rdata"
+public_flat_rw -module "soc_top" -var "core_instr_req"
+public_flat_rw -module "soc_top" -var "core_instr_rvalid"
+public_flat_rw -module "soc_top" -var "core_rst_ni"
+public_flat_rw -module "soc_top" -var "cva6_isolate"
+public_flat_rw -module "soc_top" -var "cva6_isolated"
+public_flat_rw -module "soc_top" -var "data_gnt"
+public_flat_rw -module "soc_top" -var "data_req"
+public_flat_rw -module "soc_top" -var "data_rvalid"
+public_flat_rw -module "soc_top" -var "dm_device_addr"
+public_flat_rw -module "soc_top" -var "dm_device_req"
+public_flat_rw -module "soc_top" -var "dm_device_we"
+public_flat_rw -module "soc_top" -var "instr_gnt"
+public_flat_rw -module "soc_top" -var "instr_rdata"
+public_flat_rw -module "soc_top" -var "instr_req"
+public_flat_rw -module "soc_top" -var "instr_rvalid"
+public_flat_rw -module "soc_top" -var "mem_init_req"
+public_flat_rw -module "soc_top" -var "ndmreset_ack"
+public_flat_rw -module "soc_top" -var "RamWords"
+public_flat_rw -module "soc_top" -var "sba_gnt"
+public_flat_rw -module "soc_top" -var "sba_r_err"
+public_flat_rw -module "soc_top" -var "sba_r_rdata"
+public_flat_rw -module "soc_top" -var "sba_r_valid"
+public_flat_rw -module "soc_axi_reset_bridge" -var "*_held_q"
+
+// tb/soc_dut.sv forces the soc_top signals these outputs drive. If an output
+// stays private, Verilator merges it with that signal, and the module sees its
+// own output forced as well.
+public_flat_rw -module "soc_obi_mem_buffer" -var "m_*_o"
+public_flat_rw -module "dm_top" -var "ndmreset_o"
+public_flat_rw -module "dm_top" -var "debug_req_o"
+public_flat_rw -module "dm_top" -var "master_*_o"
