@@ -41,10 +41,10 @@
     <use href="#tracks"/>
     <text y="-9">CVA6</text><text x="250" y="-9" class="value">60.0%</text>
     <rect width="150" height="12" rx="2"/>
-    <text y="51">CVA6</text><text x="250" y="51" class="value">44.7%</text>
-    <rect y="60" width="111.75" height="12" rx="2"/>
-    <text y="111">CVA6</text><text x="250" y="111" class="value">18.3%</text>
-    <rect y="120" width="45.75" height="12" rx="2"/>
+    <text y="51">CVA6</text><text x="250" y="51" class="value">45.4%</text>
+    <rect y="60" width="113.5" height="12" rx="2"/>
+    <text y="111">CVA6</text><text x="250" y="111" class="value">18.5%</text>
+    <rect y="120" width="46.25" height="12" rx="2"/>
     <text y="171">CVA6</text><text x="250" y="171" class="value">6.7%</text>
     <rect y="180" width="16.75" height="12" rx="2"/>
   </g>
@@ -53,10 +53,10 @@
     <use href="#tracks"/>
     <text y="-9">CVA6</text><text x="250" y="-9" class="value">56.9%</text>
     <rect width="142.25" height="12" rx="2"/>
-    <text y="51">VeeR EL2</text><text x="250" y="51" class="value">20.2%</text>
-    <rect y="60" width="50.5" height="12" rx="2"/>
-    <text y="111">VeeR EL2</text><text x="250" y="111" class="value">7.6%</text>
-    <rect y="120" width="19" height="12" rx="2"/>
+    <text y="51">VeeR EL2</text><text x="250" y="51" class="value">20.4%</text>
+    <rect y="60" width="51" height="12" rx="2"/>
+    <text y="111">VeeR EL2</text><text x="250" y="111" class="value">7.7%</text>
+    <rect y="120" width="19.25" height="12" rx="2"/>
     <text y="171">CVA6</text><text x="250" y="171" class="value">0.9%</text>
     <rect y="180" width="2.25" height="12" rx="1"/>
   </g>
