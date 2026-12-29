@@ -400,24 +400,7 @@ reads about 60 kB/s. The card must hold a partition table or a FAT file system:
    make fpga-run-zephyr CORE=ibex BOARD=axku5 GDB_TIMEOUT=20 \
      ZEPHYR_APP=sd_read ZEPHYR_APP_DIR=sw/zephyr/tests/sd
 
-Zephyr's own test ``tests/subsys/sd/sdmmc`` overwrites the start of the card. File
-systems need an extra Zephyr module (``fatfs``), which the manifest does not fetch.
-
-Current Bring-Up Limits
------------------------
-
-This is not yet a complete RTOS platform. Before promoting Zephyr support, the
-following platform services must be validated or explicitly ruled out:
-
--  automated FPGA timer-smoke acceptance coverage for every supported loading
-   path
--  Zephyr flash/debug runner integration
--  simulation acceptance path
--  broader FPGA OpenOCD/GDB load/run acceptance path
-
-Debug-capable cores use the existing FPGA debug flow to load ``zephyr.elf`` into
-SRAM and observe UART output. SERV uses the UART SRAM loader to load
-``zephyr.bin``.
+Zephyr's own test ``tests/subsys/sd/sdmmc`` overwrites the start of the card.
 
 Apps can also open files by name, through Zephyr's file system API and its
 ``fatfs`` module. Mount the card at ``/SD:`` as ``FS_FATFS``, with
@@ -450,3 +433,19 @@ Limits:
    ``main``: the test uses up to 1.7 KiB on Ibex and 2.2 KiB on CVA6. It sets
    ``CONFIG_MAIN_STACK_SIZE=4096``.
 -  Files get a fixed date, because there is no real-time clock.
+
+Current Bring-Up Limits
+-----------------------
+
+This is not yet a complete RTOS platform. Before promoting Zephyr support, the
+following platform services must be validated or explicitly ruled out:
+
+-  automated FPGA timer-smoke acceptance coverage for every supported loading
+   path
+-  Zephyr flash/debug runner integration
+-  simulation acceptance path
+-  broader FPGA OpenOCD/GDB load/run acceptance path
+
+Debug-capable cores use the existing FPGA debug flow to load ``zephyr.elf`` into
+SRAM and observe UART output. SERV uses the UART SRAM loader to load
+``zephyr.bin``.
