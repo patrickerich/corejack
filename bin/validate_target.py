@@ -196,7 +196,7 @@ def check_uart_banner_descriptor() -> None:
                     f"{firmware}.banner contains unsupported placeholder(s): "
                     f"{', '.join(sorted(unsupported))}"
                 )
-        # sim only applies to baremetal; the Zephyr smoke app is FPGA-only.
+        # sim only applies to baremetal; the Zephyr app prints the same in simulation.
         variants = UART_VARIANTS if firmware == "baremetal" else ("debug", "loader")
         for variant in variants:
             if yaml_path_scalar(text, (firmware, "alive", variant)) is None:

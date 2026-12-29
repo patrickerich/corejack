@@ -1,0 +1,7 @@
+/*
+ * Used by make sim-run-zephyr only: the fastest baud the UART can send at 25 MHz
+ * (divisor 2), as in the bare-metal simulation builds; see SIM_UART_BAUD.
+ */
+&uart0 {
+	current-speed = <781250>;
+};

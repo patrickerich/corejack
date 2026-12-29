@@ -293,6 +293,7 @@ pass for the selected core and board:
 .. code:: bash
 
    make zephyr-build CORE=<core> BOARD=<board>
+   make sim-run-zephyr CORE=<core> BOARD=<board>
 
 Then load the resulting image through the accepted FPGA software loading flow
 for that core and capture UART output. Debug-capable cores use OpenOCD/GDB to
@@ -303,6 +304,7 @@ Expected result:
 
 -  The Zephyr board target builds with the descriptor-selected ISA and ABI.
 -  The ELF has separate executable and writable LOAD segments.
+-  The simulation prints every line that the FPGA run is checked for.
 -  The FPGA software loading flow loads the image into SRAM and starts at the
    expected entry address.
 -  UART output includes the Zephyr boot banner and CoreJack Zephyr demo message.

@@ -8,6 +8,9 @@ SIM_BENCHMARK = $(filter bench_smoke coremark,$(SW_APP))
 COREMARK_TIMEOUT_CYCLES := 60000000
 ifeq ($(SW_APP),coremark)
 SIM_TIMEOUT_CYCLES ?= $(COREMARK_TIMEOUT_CYCLES)
+else ifeq ($(SW_APP),zephyr)
+# sim-run-zephyr: SERV needs ~1.15M cycles, the other cores ~0.55M.
+SIM_TIMEOUT_CYCLES ?= 2000000
 else
 SIM_TIMEOUT_CYCLES ?= $(if $(SIM_BENCHMARK),8000000,1000000)
 endif

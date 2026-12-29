@@ -73,6 +73,12 @@ Simulation Targets
      - ``soc_dut`` / ``test_soc_sw``
      - yes
      - :doc:`fpga_sw_flow`
+   * - ``make sim-run-zephyr``
+     - build CoreJack's Zephyr app and boot it on the full platform, on a
+       Zephyr-capable ``CORE``
+     - ``soc_dut`` / ``test_soc_sw``
+     - yes, and the Zephyr workspace
+     - :doc:`zephyr_bringup`
    * - ``make debug-sim``
      - debug ROM and system-bus-access (SBA) regression
      - ``soc_dut`` / ``test_debug_integration``
@@ -191,6 +197,10 @@ checks for SERV.
    make sim-run-sw CORE=serv SW_APP=spi_smoke SIM_TIMEOUT_CYCLES=8000000
    make sim-run-sw CORE=serv SW_APP=crc_smoke SIM_TIMEOUT_CYCLES=8000000
    make sim-run-sw CORE=serv SW_APP=dma_smoke SIM_TIMEOUT_CYCLES=8000000
+
+The Ibex, CVA6 and SERV jobs then run ``sim-run-zephyr``. They cover RV32, RV64
+and the polled UART of a core without an external interrupt input. They fetch only
+the pinned Zephyr commits, not the history; see :doc:`zephyr_bringup`.
 
 SERV and PicoRV32 exercise PLIC, GPIO, SPI and accelerator polling and DMA transfers. Cores with an
 external interrupt input also check interrupt masking and delivery. See

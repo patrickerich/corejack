@@ -5,6 +5,9 @@
 
 ZEPHYR_WORKSPACE ?= $(TOOLS_DIR)/zephyrproject
 ZEPHYR_BASE ?= $(ZEPHYR_WORKSPACE)/zephyr
+# Extra west update arguments for zephyr-init. CI passes --narrow and
+# --fetch-opt=--depth=1 to fetch only the pinned commits.
+ZEPHYR_UPDATE_ARGS ?=
 # The app zephyr-build compiles: CoreJack's demo by default, or any Zephyr app
 # directory (set ZEPHYR_APP too, which names its build directory).
 ZEPHYR_APP_DIR ?= $(CURDIR)/sw/zephyr
@@ -27,7 +30,7 @@ zephyr-init: ## initialize/update project-local Zephyr workspace
 	@if [ ! -d "$(ZEPHYR_WORKSPACE)/.west" ]; then \
 		cd "$(ZEPHYR_WORKSPACE)" && "$(VENV_PY)" -m west init -l corejack; \
 	fi
-	@cd "$(ZEPHYR_WORKSPACE)" && "$(VENV_PY)" -m west update
+	@cd "$(ZEPHYR_WORKSPACE)" && "$(VENV_PY)" -m west update $(ZEPHYR_UPDATE_ARGS)
 
 zephyr-python-deps: ## install Zephyr build Python requirements into venv
 	@test -x "$(VENV_PY)" || { echo "Error: venv not found. Run: source ./sourceme.sh"; exit 1; }
@@ -71,6 +74,23 @@ zephyr-build: zephyr-check validate-target ## build Zephyr hello app for ZEPHYR_
 		-DDTS_EXTRA_CPPFLAGS="-DCOREJACK_RAM_BYTES=$(SOC_RAM_BYTES)" \
 		$(ZEPHYR_EXTRA_ARGS)
 
+# The demo app in the software simulation's model. Its image differs from the
+# FPGA's only in the UART baud. sim-run-sw loads the RAM from SW_BUILD_DIR, so
+# this splits zephyr.bin into that directory and skips sw-build. The app does not
+# write sim_ctrl: the test ends once it has printed every line that the FPGA
+# acceptance checks. The loader variant is the one without the PLIC line, and
+# lists the timer line twice, hence uniq.
+sim-run-zephyr: ZEPHYR_APP := corejack_hello-sim
+sim-run-zephyr: override ZEPHYR_EXTRA_ARGS += -DEXTRA_DTC_OVERLAY_FILE="$(CURDIR)/sw/zephyr/sim.overlay"
+sim-run-zephyr: deps-core zephyr-build ## build the Zephyr hello app and run it in the software simulation
+	@$(MAKE) --no-print-directory -o "$(ZEPHYR_BIN)" sw-force-hex SW_BUILD_DIR="$(ZEPHYR_BUILD_DIR)" FW_BIN="$(ZEPHYR_BIN)"
+	@set -o pipefail; variant=debug; \
+	$(PY) bin/validate_target.py --core "$(CORE)" --board "$(BOARD)" --flow debug --quiet >/dev/null 2>&1 || variant=loader; \
+	COREJACK_EXPECT_UART="$$($(PY) bin/validate_target.py --core "$(CORE)" --board "$(BOARD)" \
+		--uart-banner --firmware zephyr --variant "$$variant" | uniq)" || exit 1; \
+	export COREJACK_EXPECT_UART; \
+	$(MAKE) --no-print-directory -o deps-core -o sw-build sim-run-sw SW_APP=zephyr SW_BUILD_DIR="$(ZEPHYR_BUILD_DIR)"
+
 fpga-run-zephyr: validate-target zephyr-build ## build/load/run Zephyr app for GDB_TIMEOUT seconds
 	@COREJACK_GDB_ENTRY_SYMBOL="__start" \
 	 COREJACK_GDB_RUN_MODE="$(FPGA_GDB_RUN_MODE)" \
@@ -98,4 +118,4 @@ fpga-uart-load-zephyr: validate-target zephyr-build ## build/load/run Zephyr thr
 		--capture-seconds "$(UART_CAPTURE_TIMEOUT)" \
 		"$${extra_args[@]}"
 
-.PHONY: zephyr-init zephyr-python-deps zephyr-build zephyr-check fpga-run-zephyr fpga-zephyr-shell fpga-uart-load-zephyr
+.PHONY: zephyr-init zephyr-python-deps zephyr-build zephyr-check sim-run-zephyr fpga-run-zephyr fpga-zephyr-shell fpga-uart-load-zephyr
