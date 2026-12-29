@@ -139,6 +139,11 @@ filesets:
       - tb/verilator_sim_waivers.vlt
     file_type: vlt
 
+  sw_sim_public:
+    files:
+      - tb/sw_sim_public.vlt
+    file_type: vlt
+
   tb_sv:
     files:
       - tb/smoke_dut.sv
@@ -333,6 +338,9 @@ targets:
         # on by default; SIM_ASSERTS=0 passes the asserts_off flag to disable
         # them. Plain SystemVerilog asserts are not affected by this define.
         - asserts_off ? (-DASSERTS_OFF)
+        # Set by SIM_INTERNALS=1. No RTL reads the macro: it only makes the
+        # model rebuild when the setting changes.
+        - sim_internals ? (-DCOREJACK_SIM_INTERNALS)
     filesets_append:
       - core_ibex ? (core_ibex_rtl)
       - core_cv32e40p ? (core_cv32e40p_rtl)
@@ -348,6 +356,7 @@ targets:
       - tb_sw_cocotb
       - lint_waivers
       - sim_waivers
+      - sw_sim_public
     toplevel: soc_dut
 
   debug-sim:

@@ -69,4 +69,5 @@ Checking It
 
 Setting ``COREJACK_CHECK_CV32E40X_IF_CONTRACT=1`` makes ``tb/test_soc_sw.py`` fail
 if the IF stage delivers an instruction whose word was never accepted at the core
-boundary. ``COREJACK_TRACE_CV32E40X_IF=1`` logs the fetches it compares.
+boundary. ``COREJACK_TRACE_CV32E40X_IF=1`` logs the fetches it compares. Both need
+``make sim-run-sw SIM_INTERNALS=1``.

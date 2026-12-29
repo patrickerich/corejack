@@ -1,0 +1,10 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// The signals test_soc_sw.py uses. The rest of the design stays private, which
+// lets Verilator optimize it. SIM_INTERNALS=1 makes everything accessible.
+`verilator_config
+
+public_flat_rw -module "soc_dut" -var "clk_i"
+public_flat_rw -module "soc_dut" -var "rst_ni"
+public_flat_rw -module "soc_dut" -var "sim_print_*"
+public_flat_rw -module "soc_dut" -var "sim_status_*"
