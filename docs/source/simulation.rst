@@ -165,7 +165,9 @@ Simulation Targets
 see :doc:`support_matrix`.
 
 The :repofile:`.github/workflows/regression.yml` workflow covers the
-``axi-smoke`` set and adds five software simulations per core. Each runner
+``axi-smoke`` set and adds five software simulations per core. The simulations
+before the core sweep run in four parallel ``focused`` jobs: ``blocks``,
+``memory``, ``debug`` and ``reset``. Each core has its own runner, which
 reuses the Verilator model built for ``hello_world`` to run ``plic_smoke``,
 ``irq_state_smoke``, ``gpio_smoke``, ``spi_smoke`` and then ``dma_smoke`` in separate steps. The
 first three apps use the default limit of one million cycles. The other three get eight million cycles
@@ -243,7 +245,7 @@ select (``-DCOREJACK_CORE_*``). The table lists each build in a full run.
    * - ``axi-adapter-sim``
      - ``test_axi_adapters``
      - none
-     - 19
+     - 21
    * - ``uart-loader-sim``
      - ``test_uart_sram_loader``
      - none
@@ -293,26 +295,18 @@ select (``-DCOREJACK_CORE_*``). The table lists each build in a full run.
      - one per ``AXI_SMOKE_CORES`` entry
      - 1 each
 
-That is **26 simulations and 82 cocotb tests**. The four ``sv-tb`` runs report
+That is **32 simulations and 294 cocotb tests**. The four ``sv-tb`` runs report
 PASS or FAIL themselves. The counts differ because a testbench
 file holds one or more ``@cocotb.test()`` functions and they all share the one
-model that simulation built - ``test_axi_adapters.py`` alone contributes 19. Tests
+model that simulation built - ``test_axi_adapters.py`` alone contributes 21. Tests
 are therefore nearly free to add; simulations are not.
 
-Measured on four cores (``taskset -c 0-3``, matching a GitHub-hosted runner), all
-35 passing, before the ``sv-tb`` runs were added (each builds and runs in about
-10 seconds on a 16-core workstation):
-
-::
-
-   the seven focused simulations   467s
-   the seven-core sweep           1030s   (123-174s each)
-                           total  25m14s
-
-Since then the software simulations have become much faster (see
-``SIM_INTERNALS`` under `Other Knobs <#other-knobs>`__). Building and running
-``hello_world`` on four cores now takes from 32s on Ibex to 109s on VeeR EL2,
-the slowest core to build. On a workstation with more cores
+Most of the time goes into building the models. Measured on four cores
+(``taskset -c 0-3``, matching a GitHub-hosted runner), ``cva6-reset-sim`` takes
+about 20 seconds and ``veer-debug-sim``, the slowest of these builds, about 70.
+Building and running ``hello_world`` takes from 32s on Ibex to 109s on VeeR EL2.
+With every signal accessible the models are much larger and slower; see ``SIM_INTERNALS`` under
+`Other Knobs <#other-knobs>`__. On a workstation with more cores
 the wall time falls, but not proportionally - see ``SIM_BUILD_JOBS`` under
 `Other Knobs <#other-knobs>`__ for why.
 
@@ -434,14 +428,17 @@ Other Knobs
    SystemVerilog ``assert`` statements, including CoreJack's own, always run:
    Verilator executes them without ``--assert``.
 
--  ``SIM_INTERNALS`` (default ``0``) controls whether the testbench of
-   ``sim-run-sw`` can access every signal in the design. FuseSoC's Verilator
-   backend always asks for that, which makes the model many times slower:
+-  ``SIM_INTERNALS`` (default ``0``) controls whether a cocotb testbench can
+   access every signal in the design. FuseSoC's Verilator backend always asks
+   for that, which makes the model larger and many times slower:
    ``bench_smoke`` on SERV takes about 15 minutes instead of 45 seconds. So
-   :repofile:`bin/verilator_launcher.sh` turns it off, and
-   :repofile:`tb/sw_sim_public.vlt` lists the few signals the test needs.
-   ``SIM_INTERNALS=1`` turns it back on, for the debug settings below. Checks in
-   the design and waveforms work the same either way.
+   :repofile:`bin/verilator_launcher.sh` turns it off, and two files list the
+   signals the tests need: :repofile:`tb/sw_sim_public.vlt` for ``sim-run-sw``
+   and :repofile:`tb/sim_public.vlt` for the other cocotb targets. A test that
+   reads another internal signal stops with "contains no child object named ..."
+   until the signal is added there. ``SIM_INTERNALS=1`` makes every signal
+   accessible again, for the debug settings below or while writing a test. Checks
+   in the design and waveforms work the same either way.
 
 -  ``SIM_TIMEOUT_CYCLES`` defaults to ``60000000`` for :ref:`coremark`,
    ``8000000`` for :ref:`bench_smoke <bench-smoke-csv>` and ``1000000``

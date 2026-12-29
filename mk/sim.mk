@@ -38,10 +38,12 @@ SIM_WAVE_FILE  ?=
 # turns them off (FuseSoC flag asserts_off). Plain SystemVerilog asserts
 # always run.
 SIM_ASSERTS    ?= 1
-# sim-run-sw keeps the design's internal signals private, because the model runs
+# The cocotb targets keep the design's internal signals private, except those in
+# tb/sim_public.vlt and tb/sw_sim_public.vlt, because the model builds and runs
 # many times faster that way. SIM_INTERNALS=1 makes them accessible, as the
 # COREJACK_* debug settings of tb/test_soc_sw.py need.
 SIM_INTERNALS  ?= 0
+SIM_LAUNCHER   := $(if $(filter 1,$(SIM_INTERNALS)),,$(CURDIR)/bin/verilator_launcher.sh)
 # sv-tb: which self-checking SystemVerilog bench to run, and whether it uses
 # the Xilinx SRAM slice (1) or the simulation model (0).
 TB             ?=
@@ -71,6 +73,10 @@ SIM_MAKE_OPTIONS ?= --make_options=-j$(SIM_BUILD_JOBS)
 
 SIM_ASSERT_FUSESOC_FLAGS := $(if $(filter 0,$(SIM_ASSERTS)),--flag asserts_off,)
 SIM_INTERNALS_FUSESOC_FLAGS := $(if $(filter 1,$(SIM_INTERNALS)),--flag sim_internals,)
+
+sim-run-sw debug-sim cva6-reset-sim core-reset-sim veer-debug-sim axi-adapter-sim \
+uart-loader-sim plic-sim gpio-sim-pins spi-sim-cs mem-ss-bench smoke: \
+	export EDALIZE_LAUNCHER := $(SIM_LAUNCHER)
 
 # Queued fetches with FPGA SRAM latency, then the cores without bus-error inputs.
 CORE_RESET_SIM_CORES := ibex serv picorv32 cv32e40p cvw
@@ -118,7 +124,6 @@ sim-run-sw: deps-core sw-build ## build TARGET=sim SW_APP and run cocotb softwar
 	PATH="$(CURDIR)/.venv/bin:$$PATH" VIRTUAL_ENV="$(CURDIR)/.venv" \
 		COREJACK_TIMEOUT_CYCLES='$(SIM_TIMEOUT_CYCLES)' \
 		CCACHE_DISABLE=1 \
-		EDALIZE_LAUNCHER='$(if $(filter 1,$(SIM_INTERNALS)),,$(CURDIR)/bin/verilator_launcher.sh)' \
 		COCOTB_RESULTS_FILE="$$results" \
 		fusesoc --cores-root . run --target "$(SIM_FUSESOC_TARGET)" --tool verilator --work-root "$(SIM_FUSESOC_WORK_ROOT)" $(FUSESOC_FLAG_ARGS) $(SIM_TRACE_FUSESOC_FLAGS) $(SIM_ASSERT_FUSESOC_FLAGS) $(SIM_INTERNALS_FUSESOC_FLAGS) corejack:corejack:platform $(SIM_MAKE_OPTIONS) --run_options="$$run_options" \
 		$(if $(SIM_BENCHMARK),2>&1 | tee "$(SIM_BENCH_LOG).log") && \

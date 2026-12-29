@@ -144,6 +144,11 @@ filesets:
       - tb/sw_sim_public.vlt
     file_type: vlt
 
+  sim_public:
+    files:
+      - tb/sim_public.vlt
+    file_type: vlt
+
   tb_sv:
     files:
       - tb/smoke_dut.sv
@@ -300,6 +305,7 @@ targets:
       - tb_sv
       - tb_cocotb
       - lint_waivers
+      - sim_public
     toplevel: smoke_dut
 
   sw-sim:
@@ -384,6 +390,7 @@ targets:
       - tb_debug_cocotb
       - lint_waivers
       - sim_waivers
+      - sim_public
     toplevel: soc_dut
 
   # CVA6 reset isolation. Deliberately separate from debug-sim: that target
@@ -412,6 +419,7 @@ targets:
       - tb_cva6_reset_cocotb
       - lint_waivers
       - sim_waivers
+      - sim_public
     toplevel: soc_dut
 
   # VeeR EL2 debug through the JTAG pins. Separate from debug-sim for the same
@@ -442,6 +450,7 @@ targets:
       - tb_veer_el2_debug_cocotb
       - lint_waivers
       - sim_waivers
+      - sim_public
     toplevel: soc_dut
 
   # Core-only reset on the split OBI path. Ibex queues multiple fetches and
@@ -481,6 +490,7 @@ targets:
       - tb_core_reset_cocotb
       - lint_waivers
       - sim_waivers
+      - sim_public
     toplevel: soc_dut
 
   axi-adapter-sim:
@@ -498,6 +508,7 @@ targets:
       - tb_axi_adapter_sv
       - tb_axi_adapter_cocotb
       - lint_waivers
+      - sim_public
     toplevel: axi_adapter_dut
 
   uart-loader-sim:
@@ -514,6 +525,7 @@ targets:
       - tb_uart_loader_sv
       - tb_uart_loader_cocotb
       - lint_waivers
+      - sim_public
     toplevel: uart_sram_loader_dut
 
   plic-sim:
@@ -530,6 +542,7 @@ targets:
       - tb_plic_sv
       - tb_plic_cocotb
       - lint_waivers
+      - sim_public
     toplevel: plic_dut
 
   gpio-sim:
@@ -548,6 +561,7 @@ targets:
       - tb_gpio_sv
       - tb_gpio_cocotb
       - lint_waivers
+      - sim_public
     toplevel: gpio_dut
 
   spi-sim:
@@ -566,6 +580,7 @@ targets:
       - tb_spi_sv
       - tb_spi_cocotb
       - lint_waivers
+      - sim_public
     toplevel: spi_dut
 
   mem-ss-bench:
@@ -582,6 +597,7 @@ targets:
       - tb_mem_ss_bench_sv
       - tb_mem_ss_bench_cocotb
       - lint_waivers
+      - sim_public
     toplevel: mem_ss_bench_dut
 
   # Self-checking SystemVerilog benches (make sv-tb TB=<bench>). The bench

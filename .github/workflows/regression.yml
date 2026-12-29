@@ -10,7 +10,7 @@ name: regression
 on:
   # PRs to main only. No schedule: nothing runs unless a pull request asks for
   # it, so CI usage stays predictable. The paths filter keeps documentation-only
-  # PRs off these ten runners.
+  # PRs off these thirteen runners.
   pull_request:
     branches:
       - main
@@ -49,11 +49,30 @@ jobs:
           echo "cores=$(printf '%s' "$list" | jq -Rc 'split(" ")')" >> "$GITHUB_OUTPUT"
           echo "matrix: $list"
 
-  # The focused simulations and address-map check that precede the core sweep.
+  # The focused simulations and address-map check that precede the core sweep,
+  # split into groups that take about equally long, and no longer than the
+  # slowest core.
   focused:
+    name: focused (${{ matrix.group }})
     # Pinned for setup-verilator; see smoke.yml.
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - group: blocks
+            targets: >-
+              axi-addr-map-check axi-adapter-sim uart-loader-sim plic-sim
+              gpio-sim spi-sim
+          - group: memory
+            targets: mem-ss-bench sv-tb-smoke mem-bw-bench
+          - group: debug
+            targets: debug-sim veer-debug-sim
+          # The Arty exercises PicoRV32's reset stack with less than the default
+          # 1 MiB.
+          - group: reset
+            targets: cva6-reset-sim core-reset-sim BOARD=arty_a7_100t
     steps:
       - name: Checkout
         uses: actions/checkout@v6
@@ -117,11 +136,7 @@ jobs:
         run: |
           touch .tools/FUSESOC_IGNORE
           source ./sourceme.sh
-          make axi-addr-map-check axi-adapter-sim uart-loader-sim plic-sim \
-               gpio-sim spi-sim mem-ss-bench sv-tb-smoke mem-bw-bench debug-sim \
-               cva6-reset-sim veer-debug-sim
-          # Exercise PicoRV32's reset stack with less than the default 1 MiB.
-          make core-reset-sim BOARD=arty_a7_100t
+          make ${{ matrix.targets }}
 
   # Keep all these apps on the same runner to reuse the core's Verilator model.
   cores:
