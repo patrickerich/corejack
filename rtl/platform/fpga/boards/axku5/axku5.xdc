@@ -66,6 +66,22 @@ set_max_delay -datapath_only 15.000 \
   -to   [get_ports {spi_cs spi_mosi spi_sck sd_cs sd_mosi sd_sck}]
 set_max_delay -datapath_only 10.000 -from [get_ports {spi_miso sd_miso}]
 
+# I2C. The controller synchronizes its inputs, and the bus is slow, so the ports
+# have no timing requirement. The weak pull-ups keep an unconnected pair high.
+# 0: J8 pins 15 (SCL) and 16 (SDA).
+set_property PACKAGE_PIN F9 [get_ports {i2c_scl[0]}]
+set_property PACKAGE_PIN F10 [get_ports {i2c_sda[0]}]
+# 1: EEPROM and real-time clock, shared with the camera connector.
+set_property PACKAGE_PIN AB14 [get_ports {i2c_scl[1]}]
+set_property PACKAGE_PIN AA14 [get_ports {i2c_sda[1]}]
+# 2: temperature sensor.
+set_property PACKAGE_PIN Y15 [get_ports {i2c_scl[2]}]
+set_property PACKAGE_PIN AA15 [get_ports {i2c_sda[2]}]
+set_property IOSTANDARD LVCMOS33 [get_ports {i2c_scl[*] i2c_sda[*]}]
+set_property PULLTYPE PULLUP [get_ports {i2c_scl[*] i2c_sda[*]}]
+set_false_path -from [get_ports {i2c_scl[*] i2c_sda[*]}]
+set_false_path -to [get_ports {i2c_scl[*] i2c_sda[*]}]
+
 set_property PACKAGE_PIN AD15 [get_ports uart_tx]
 set_property PACKAGE_PIN AE15 [get_ports uart_rx]
 set_property IOSTANDARD LVCMOS33 [get_ports uart_tx]

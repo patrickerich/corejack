@@ -297,12 +297,14 @@ The first system IP has landed:
    their own SoC, and the others need a new driver. Validated by ``spi-sim``
    and the ``spi_smoke`` app. Both boards connect it to header pins, and
    the AXKU5 also to its micro SD slot; see :doc:`zephyr_bringup` for Zephyr.
--  **I2C controller - integrated, not on board pins yet**: ``soc_i2c``
+-  **I2C controller - integrated**: ``soc_i2c``
    (``rtl/platform/soc_i2c.sv``) is in the SoC, on PLIC source 6, with a bare-metal
    driver. It has the register layout of the OpenCores controller, for which Linux
    has a driver. It was written for CoreJack so that its timing follows
    the I2C specification at each speed and its lines are filtered. Validated by
-   ``i2c-sim`` and the ``i2c_smoke`` app. Board pins and a Zephyr driver come next.
+   ``i2c-sim`` and the ``i2c_smoke`` app. The Arty connects it to header J3, and the
+   AXKU5 to its EEPROM, real-time clock, temperature sensor and header J8. A Zephyr
+   driver comes next.
 -  **Example accelerator - integrated**: ``soc_crc`` (``rtl/platform/soc_crc.sv``)
    calculates the CRC-32 of a buffer in RAM, on PLIC source 5 and its own
    ``soc_mem_ss`` ports. It shows what an accelerator needs in CoreJack and stays

@@ -77,6 +77,17 @@ set_max_delay -datapath_only 15.000 \
   -to   [get_ports {spi_cs spi_mosi spi_sck}]
 set_max_delay -datapath_only 10.000 -from [get_ports spi_miso]
 
+# I2C. Header J3, marked SCL and SDA. The pull-ups on the board connect to
+# two FPGA pins, which the wrapper drives high. The controller synchronizes its
+# inputs, and the bus is slow, so the ports have no timing requirement.
+set_property PACKAGE_PIN L18 [get_ports i2c_scl]
+set_property PACKAGE_PIN M18 [get_ports i2c_sda]
+set_property PACKAGE_PIN A14 [get_ports i2c_scl_pup]
+set_property PACKAGE_PIN A13 [get_ports i2c_sda_pup]
+set_property IOSTANDARD LVCMOS33 [get_ports {i2c_scl i2c_sda i2c_scl_pup i2c_sda_pup}]
+set_false_path -from [get_ports {i2c_scl i2c_sda}]
+set_false_path -to [get_ports {i2c_scl i2c_sda i2c_scl_pup i2c_sda_pup}]
+
 # USB-UART bridge. uart_rxd_out is the FPGA TX; uart_txd_in is the FPGA RX.
 set_property PACKAGE_PIN D10 [get_ports uart_tx]
 set_property PACKAGE_PIN A9 [get_ports uart_rx]

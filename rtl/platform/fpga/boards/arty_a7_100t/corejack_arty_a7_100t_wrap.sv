@@ -22,6 +22,10 @@ module corejack_arty_a7_100t_wrap #(
   output logic       spi_mosi,
   input  logic       spi_miso,
   output logic       spi_sck,
+  inout  wire        i2c_scl,     // I2C: header J3; wire because they are bidirectional
+  inout  wire        i2c_sda,
+  output logic       i2c_scl_pup, // the board's I2C pull-ups connect to these pins
+  output logic       i2c_sda_pup,
   output logic       uart_tx,
   input  logic       uart_rx,
   input  logic       jtag_tck,
@@ -57,8 +61,9 @@ module corejack_arty_a7_100t_wrap #(
   logic [NumGpio-1:0] gpio_in;
   logic [NumGpio-1:0] gpio_out;
   logic [NumGpio-1:0] gpio_oe;
-  // The I2C controller has no pins yet: it sees its own lines, with pull-ups.
+  logic i2c_scl_in;
   logic i2c_scl_oe;
+  logic i2c_sda_in;
   logic i2c_sda_oe;
   soc_apb_req_t apb_req_unused;
   soc_apb_resp_t apb_rsp_unused;
@@ -132,9 +137,9 @@ module corejack_arty_a7_100t_wrap #(
     .spi_cs_o               (spi_cs),
     .spi_mosi_o             (spi_mosi),
     .spi_miso_i             (spi_miso),
-    .i2c_scl_i              (!i2c_scl_oe),
+    .i2c_scl_i              (i2c_scl_in),
     .i2c_scl_oe_o           (i2c_scl_oe),
-    .i2c_sda_i              (!i2c_sda_oe),
+    .i2c_sda_i              (i2c_sda_in),
     .i2c_sda_oe_o           (i2c_sda_oe),
     .jtag_tck_i             (jtag_tck),
     .jtag_tms_i             (jtag_tms),
@@ -166,6 +171,22 @@ module corejack_arty_a7_100t_wrap #(
   // The LEDs are outputs only and read back their own level.
   assign rgb_led_g      = gpio_out[19:16] & gpio_oe[19:16];
   assign gpio_in[19:16] = rgb_led_g;
+
+  // I2C lines are open-drain: pull them low or let go.
+  IOBUF i_i2c_scl_iobuf (
+    .I  (1'b0),
+    .O  (i2c_scl_in),
+    .T  (~i2c_scl_oe),
+    .IO (i2c_scl)
+  );
+  IOBUF i_i2c_sda_iobuf (
+    .I  (1'b0),
+    .O  (i2c_sda_in),
+    .T  (~i2c_sda_oe),
+    .IO (i2c_sda)
+  );
+  assign i2c_scl_pup = 1'b1;
+  assign i2c_sda_pup = 1'b1;
 
   // Stable board status (matches the AXKU5 mapping):
   // led[0]: SoC reset released,

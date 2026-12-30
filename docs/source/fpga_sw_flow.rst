@@ -306,13 +306,23 @@ at the PLIC and, on cores with an external interrupt, with an interrupt handler:
 SERV needs ``SIM_TIMEOUT_CYCLES=8000000`` here as well.
 
 ``i2c_smoke`` addresses an I2C device that is not there and expects no answer. Then it
-sends the clock pulses that free a stuck device. In simulation it also writes to a small memory on the bus and reads it back at 100 and
-400 kHz. The end of a command is checked at the PLIC and, on cores with an external
-interrupt, with an interrupt handler:
+sends the clock pulses that free a stuck device. The end of a command is checked at the
+PLIC and, on cores with an external interrupt, with an interrupt handler:
 
 .. code:: bash
 
    make sim-run-sw SW_APP=i2c_smoke
+
+Its data transfers depend on what is on the bus:
+
+-  In simulation, it writes to a small memory and reads it back at 100 and 400 kHz.
+-  On a board, it first prints the addresses of all devices that answer.
+-  On the AXKU5, it reads the temperature sensor and the EEPROM at both speeds. It
+   also changes a volatile register of the sensor and restores it. The EEPROM is never
+   written.
+-  On the Arty, connect ``SCL`` of header J3 to Pmod JA pin 1 and ``SDA`` to JA pin 2. The
+   app then plays an I2C device itself through GPIO 0 and 1, at 1 kHz. Without the
+   wires it skips this part.
 
 ``timer_uart_smoke`` takes one CLINT machine-timer interrupt. On CV32E40X
 and CVW it first checks that ``rdtime`` and ``rdtimeh`` track the memory-mapped

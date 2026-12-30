@@ -1231,13 +1231,13 @@
                     <mxGeometry x="540" y="200" width="200" height="60" as="geometry"/>
                 </mxCell>
                 <mxCell id="b_soctop" value="i_soc_top : soc_top&#xa;(EnablePlatform=1, MemImpl=Xilinx,&#xa;CoreType=parameter, NumGpio=11, NumSpiCs=2)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontSize=13;fontStyle=1;verticalAlign=middle" parent="1" vertex="1">
-                    <mxGeometry x="1000" y="280" width="380" height="520" as="geometry"/>
+                    <mxGeometry x="1000" y="280" width="380" height="580" as="geometry"/>
                 </mxCell>
                 <mxCell id="led_concat" value="led &lt;= alert_major_bus ? 4&#39;b1110 :&#xa;{core_sleep, debug_req, dmactive, rst_ni_raw}" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;verticalAlign=middle" parent="1" vertex="1">
                     <mxGeometry x="1000" y="200" width="380" height="40" as="geometry"/>
                 </mxCell>
                 <mxCell id="apbtie" value="apb_req_unused = 0&#xa;(soc_top external APB tied)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#999999;fontSize=11;dashed=1;verticalAlign=middle" parent="1" vertex="1">
-                    <mxGeometry x="1000" y="840" width="380" height="50" as="geometry"/>
+                    <mxGeometry x="1000" y="900" width="380" height="50" as="geometry"/>
                 </mxCell>
                 <mxCell id="be1" value="" style="endArrow=classic;html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;exitX=1;exitY=0.5;entryX=0;entryY=0.5;fontSize=10" parent="1" source="b_clk" target="ibufds" edge="1">
                     <mxGeometry relative="1" as="geometry"/>
@@ -1251,7 +1251,7 @@
                 <mxCell id="be4" value="CLKOUT0" style="endArrow=classic;html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;exitX=1;exitY=0.5;entryX=0;entryY=0.5;fontSize=10" parent="1" source="pll" target="bufg2" edge="1">
                     <mxGeometry relative="1" as="geometry"/>
                 </mxCell>
-                <mxCell id="be5" value="core_clk" style="endArrow=classic;html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;exitX=1;exitY=0.5;entryX=0;entryY=0.2;fontSize=10" parent="1" source="bufg2" target="b_soctop" edge="1">
+                <mxCell id="be5" value="core_clk" style="endArrow=classic;html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;exitX=1;exitY=0.5;entryX=0;entryY=0.1793;fontSize=10" parent="1" source="bufg2" target="b_soctop" edge="1">
                     <mxGeometry relative="1" as="geometry"/>
                 </mxCell>
                 <mxCell id="be6" value="LOCKED" style="endArrow=classic;html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;exitX=0.5;exitY=1;entryX=0.5;entryY=0;fontSize=10" parent="1" source="pll" target="rstff" edge="1">
@@ -1260,7 +1260,7 @@
                 <mxCell id="be7" value="sys_rst_n" style="endArrow=classic;html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;exitX=1;exitY=0.5;entryX=0;entryY=0.7;fontSize=10" parent="1" source="b_rst" target="rstff" edge="1">
                     <mxGeometry relative="1" as="geometry"/>
                 </mxCell>
-                <mxCell id="be8" value="rst_ni_raw" style="endArrow=classic;html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;entryX=0;entryY=0.2923;fontSize=10;exitX=0.999;exitY=0.666;exitDx=0;exitDy=0;exitPerimeter=0;" parent="1" source="rstff" target="b_soctop" edge="1">
+                <mxCell id="be8" value="rst_ni_raw" style="endArrow=classic;html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;entryX=0;entryY=0.2621;fontSize=10;exitX=0.999;exitY=0.666;exitDx=0;exitDy=0;exitPerimeter=0;" parent="1" source="rstff" target="b_soctop" edge="1">
                     <mxGeometry relative="1" as="geometry">
                         <mxPoint x="790" y="240" as="sourcePoint"/>
                         <Array as="points">
@@ -1269,22 +1269,22 @@
                         </Array>
                     </mxGeometry>
                 </mxCell>
-                <mxCell id="be9" value="jtag tck/tms/trst_n/tdi" style="endArrow=classic;html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;exitX=1;exitY=0.5;entryX=0;entryY=0.4385;fontSize=10" parent="1" source="b_jtag" target="b_soctop" edge="1">
+                <mxCell id="be9" value="jtag tck/tms/trst_n/tdi" style="endArrow=classic;html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;exitX=1;exitY=0.5;entryX=0;entryY=0.3931;fontSize=10" parent="1" source="b_jtag" target="b_soctop" edge="1">
                     <mxGeometry relative="1" as="geometry"/>
                 </mxCell>
-                <mxCell id="be11" value="uart_rx" style="endArrow=classic;html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;exitX=1;exitY=0.5;entryX=0;entryY=0.6212;fontSize=10" parent="1" source="b_uart_rx" target="b_soctop" edge="1">
+                <mxCell id="be11" value="uart_rx" style="endArrow=classic;html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;exitX=1;exitY=0.5;entryX=0;entryY=0.5569;fontSize=10" parent="1" source="b_uart_rx" target="b_soctop" edge="1">
                     <mxGeometry relative="1" as="geometry"/>
                 </mxCell>
-                <mxCell id="be12" value="uart_tx" style="endArrow=classic;html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;exitX=1;exitY=0.6212;entryX=0;entryY=0.5;fontSize=10" parent="1" source="b_soctop" target="b_uart_tx" edge="1">
+                <mxCell id="be12" value="uart_tx" style="endArrow=classic;html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;exitX=1;exitY=0.5569;entryX=0;entryY=0.5;fontSize=10" parent="1" source="b_soctop" target="b_uart_tx" edge="1">
                     <mxGeometry relative="1" as="geometry"/>
                 </mxCell>
-                <mxCell id="be13" value="jtag_tdo" style="endArrow=classic;html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;exitX=1;exitY=0.4385;entryX=0;entryY=0.5;fontSize=10" parent="1" source="b_soctop" target="b_jtag_tdo" edge="1">
+                <mxCell id="be13" value="jtag_tdo" style="endArrow=classic;html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;exitX=1;exitY=0.3931;entryX=0;entryY=0.5;fontSize=10" parent="1" source="b_soctop" target="b_jtag_tdo" edge="1">
                     <mxGeometry relative="1" as="geometry"/>
                 </mxCell>
-                <mxCell id="be_key" value="gpio[10:8] (inputs)" style="endArrow=classic;html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;fontSize=10;exitX=1;exitY=0.5;entryX=0;entryY=0.5308;" parent="1" source="b_key" target="b_soctop" edge="1">
+                <mxCell id="be_key" value="gpio[10:8] (inputs)" style="endArrow=classic;html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;fontSize=10;exitX=1;exitY=0.5;entryX=0;entryY=0.4759;" parent="1" source="b_key" target="b_soctop" edge="1">
                     <mxGeometry relative="1" as="geometry"/>
                 </mxCell>
-                <mxCell id="be_gpio" value="gpio[7:0] (IOBUF)" style="endArrow=classic;html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;fontSize=10;startArrow=classic;exitX=1;exitY=0.5308;entryX=0;entryY=0.5;" parent="1" source="b_soctop" target="b_gpio" edge="1">
+                <mxCell id="be_gpio" value="gpio[7:0] (IOBUF)" style="endArrow=classic;html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;fontSize=10;startArrow=classic;exitX=1;exitY=0.4759;entryX=0;entryY=0.5;" parent="1" source="b_soctop" target="b_gpio" edge="1">
                     <mxGeometry relative="1" as="geometry"/>
                 </mxCell>
                 <mxCell id="be14" value="dmactive, debug_req, core_sleep, alert_major_bus" style="endArrow=classic;html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;exitX=0.5;exitY=0;entryX=0.5;entryY=1;fontSize=10" parent="1" source="b_soctop" target="led_concat" edge="1">
@@ -1324,13 +1324,19 @@
                 <mxCell id="be_sd_miso" value="sd_miso" style="endArrow=classic;html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;exitX=1;exitY=0.5;entryX=0;entryY=0.875;fontSize=10" parent="1" source="b_sd_miso" target="miso_mux" edge="1">
                     <mxGeometry relative="1" as="geometry"/>
                 </mxCell>
-                <mxCell id="be_miso" value="soc_spi_miso" style="endArrow=classic;html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;exitX=1;exitY=0.5;entryX=0;entryY=0.8077;fontSize=10" parent="1" source="miso_mux" target="b_soctop" edge="1">
+                <mxCell id="be_miso" value="soc_spi_miso" style="endArrow=classic;html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;exitX=1;exitY=0.5;entryX=0;entryY=0.7241;fontSize=10" parent="1" source="miso_mux" target="b_soctop" edge="1">
                     <mxGeometry relative="1" as="geometry"/>
                 </mxCell>
-                <mxCell id="be_spi" value="SPI, CS 0" style="endArrow=classic;html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;exitX=1;exitY=0.75;entryX=0;entryY=0.5;fontSize=10" parent="1" source="b_soctop" target="b_spi" edge="1">
+                <mxCell id="be_spi" value="SPI, CS 0" style="endArrow=classic;html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;exitX=1;exitY=0.6724;entryX=0;entryY=0.5;fontSize=10" parent="1" source="b_soctop" target="b_spi" edge="1">
                     <mxGeometry relative="1" as="geometry"/>
                 </mxCell>
-                <mxCell id="be_sd" value="SPI, CS 1" style="endArrow=classic;html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;exitX=1;exitY=0.8654;entryX=0;entryY=0.5;fontSize=10" parent="1" source="b_soctop" target="b_sd" edge="1">
+                <mxCell id="be_sd" value="SPI, CS 1" style="endArrow=classic;html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;exitX=1;exitY=0.7759;entryX=0;entryY=0.5;fontSize=10" parent="1" source="b_soctop" target="b_sd" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="b_i2c" value="i2c_scl / sda [2:0]&#xa;(J8, EEPROM, sensor)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontSize=11" parent="1" vertex="1">
+                    <mxGeometry x="1500" y="770" width="150" height="40" as="geometry"/>
+                </mxCell>
+                <mxCell id="be_i2c" value="I2C (IOBUF)" style="endArrow=classic;html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;startArrow=classic;exitX=1;exitY=0.8793;entryX=0;entryY=0.5;fontSize=10" parent="1" source="b_soctop" target="b_i2c" edge="1">
                     <mxGeometry relative="1" as="geometry"/>
                 </mxCell>
             </root>
