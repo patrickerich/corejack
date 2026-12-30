@@ -1,6 +1,6 @@
 CAPI=2:
 
-name: corejack:cores:cva6:0.5.0
+name: corejack:cores:cva6:0.6.0
 description: CVA6 RTL and CoreJack adapter used by the CoreJack platform
 
 filesets:
