@@ -24,6 +24,11 @@
 	#address-cells = <2>;
 	#size-cells = <2>;
 
+	/* Zephyr's own crc32_ieee() then uses the accelerator. */
+	chosen {
+		zephyr,crc = &crc0;
+	};
+
 	flash0: flash@80000000 {
 		compatible = "soc-nv-flash";
 		reg = <0x0 COREJACK_RAM_BASE 0x0 COREJACK_FLASH_BYTES>;
@@ -112,6 +117,18 @@
 			interrupts = <2 1>;
 			#dma-cells = <1>;
 			dma-channels = <4>;
+			status = "okay";
+		};
+
+		/*
+		 * rtl/platform/soc_crc.sv in the accelerator socket. Disable it for a
+		 * bitstream with another accelerator, or none. The driver is
+		 * sw/zephyr/drivers/crc/crc_corejack.c. It polls, so the
+		 * accelerator's PLIC source 5 is not described here.
+		 */
+		crc0: crc@1001000 {
+			compatible = "corejack,crc";
+			reg = <0x0 0x01001000 0x0 0x1000>;
 			status = "okay";
 		};
 

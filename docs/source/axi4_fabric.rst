@@ -340,7 +340,8 @@ writing its registers and polling for the end:
      - 2,134
      - 461x
 
-Bare-metal software uses it through ``sw/c/common/crc.h``. ``make crc-sim`` tests
+Bare-metal software uses it through ``sw/c/common/crc.h``, and Zephyr has a driver, see
+:doc:`zephyr_bringup`. ``make crc-sim`` tests
 the block on its own and ``crc_smoke`` tests it in the SoC. With ``AccelNone`` the
 socket is empty: its address window returns bus errors and its memory ports stay
 idle.

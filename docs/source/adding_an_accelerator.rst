@@ -146,6 +146,23 @@ your own addresses. Points to watch:
 -  In an interrupt handler, clear or disable the interrupt in your block before
    ``plic_complete``. Otherwise it comes again at once.
 
+Zephyr expects the CRC block in the socket. Disable it in a devicetree overlay:
+
+.. code:: dts
+
+   &crc0 {
+     status = "disabled";
+   };
+
+   / {
+     chosen {
+       /delete-property/ zephyr,crc;
+     };
+   };
+
+For a Zephyr driver of your own, copy ``sw/zephyr/drivers/crc/crc_corejack.c``, its
+binding and its node; :doc:`zephyr_bringup` describes it.
+
 A test program is a directory ``sw/c/<block>_smoke/`` with a ``main.c``; there is no list
 to add it to. Compare the result with software, include an error case, and
 call ``sim_ctrl_pass`` or ``sim_ctrl_fail`` at the end. To use it with the FPGA acceptance

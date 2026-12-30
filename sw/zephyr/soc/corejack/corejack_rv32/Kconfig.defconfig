@@ -19,6 +19,10 @@ config NUM_IRQS
 config UART_INTERRUPT_DRIVEN
 	default y if PLIC
 
+# What CoreJack's CRC driver can calculate; Zephyr's software does the rest.
+config CRC_DRIVER_HAS_CRC32_IEEE
+	default y if DT_HAS_COREJACK_CRC_ENABLED
+
 # Settings a board's defconfig would normally carry. Zephyr reads one defconfig
 # per board target and never merges them, so they are defaults here instead of
 # a copy per core and board.

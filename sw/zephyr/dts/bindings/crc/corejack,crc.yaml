@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: Apache-2.0
+
+description: |
+  CoreJack CRC-32 accelerator (rtl/platform/soc_crc.sv), the default block in the
+  accelerator socket. The driver polls, so there is no interrupts property.
+
+compatible: "corejack,crc"
+
+include: base.yaml
+
+properties:
+  reg:
+    required: true
