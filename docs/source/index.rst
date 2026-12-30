@@ -46,6 +46,8 @@ Adding Hardware
 -  :doc:`Board porting guide <board_porting>` - add an FPGA board wrapper,
    constraints, board descriptor, and board FuseSoC core. Includes the
    ``make new-board`` scaffold flow.
+-  :doc:`Adding an accelerator <adding_an_accelerator>` - put your own block in the
+   accelerator socket, with the CRC-32 block as the example.
 -  :doc:`AXI4 fabric <axi4_fabric>` - current system fabric structure.
 -  :doc:`AXI4 fabric migration <axi4_fabric_migration>` - historical migration
    notes and design rationale for moving to an AXI4-native fabric.
@@ -119,6 +121,7 @@ Core-Specific Notes
 
    core_porting
    board_porting
+   adding_an_accelerator
    axi4_fabric
    axi4_fabric_migration
    mem_ss_redesign
