@@ -41,8 +41,8 @@ Initial Target
    ``mtimecmp`` at ``0x02004000``
 -  Zephyr timer frequency: ``12.5 MHz``
 -  PLIC: ``0x0C000000`` (``sifive,plic-1.0.0``, machine external interrupt 11),
-   sources 1 = UART, 2 = iDMA completion, 3 = GPIO, 4 = SPI (not used by its
-   driver) and 5 = accelerator (no driver yet); the console UART is interrupt-driven through it. SERV has no external
+   sources 1 = UART, 2 = iDMA completion, 3 = GPIO, 4 = SPI and
+   5 = accelerator (neither used by its driver); the console UART is interrupt-driven through it. SERV has no external
    interrupt input, so its devicetree disables the PLIC and its UART stays polled.
 
 The Zephyr app uses out-of-tree board and SoC definitions. This follows
@@ -210,6 +210,10 @@ CI runs it on Ibex, CVA6 and SERV. Its workspace holds only the pinned commits:
 .. code:: bash
 
    make zephyr-init ZEPHYR_UPDATE_ARGS="--narrow --fetch-opt=--depth=1"
+
+With ``ZEPHYR_APP`` and ``ZEPHYR_APP_DIR`` the same command runs a Zephyr test that
+needs nothing outside the SoC, such as the one for the `CRC <#crc>`__ driver. It
+passes when the test prints ``PROJECT EXECUTION SUCCESSFUL``.
 
 Zephyr Shell
 ------------
@@ -419,6 +423,50 @@ On SERV, run both tests with ``make fpga-uart-load-zephyr`` and add
 ``-DCONFIG_SYS_CLOCK_TICKS_PER_SEC=100`` to ``ZEPHYR_EXTRA_ARGS``.
 ``spi_loopback`` also needs ``-DCONFIG_SPI_IDEAL_TRANSFER_DURATION_SCALING=400``
 there, because it checks how long a transfer takes.
+
+CRC
+---
+
+The CRC-32 accelerator is the devicetree node ``crc0`` (``corejack,crc``), driven by
+:repofile:`sw/zephyr/drivers/crc/crc_corejack.c`. It is also the chosen device
+``zephyr,crc``. An app only has to set ``CONFIG_CRC=y``: Zephyr's own ``crc32_ieee()`` and
+``crc32_ieee_update()`` then use the accelerator, and all other CRC functions stay
+software.
+
+A call has a fixed cost, mainly for the driver's lock, so the accelerator is faster
+from about 16 bytes on Ibex and 24 bytes on CVA6. In simulation, 1024 bytes take
+1,858 cycles instead of 93,408 on Ibex, and 2,514 instead of 124,124 on CVA6.
+
+Limits:
+
+-  The driver calculates ``CRC32_IEEE`` with both reverse flags, which is the CRC of
+   Ethernet, gzip and zlib. Other settings return an error.
+-  The buffer must be in RAM. Otherwise ``crc_update`` returns ``-EIO``, but
+   ``crc32_ieee()`` cannot report an error and returns 0.
+-  The driver waits for a mutex, so do not call these functions from an interrupt
+   handler. Zephyr's software versions do allow that.
+-  It polls, so a calculation keeps the calling thread busy.
+-  For a bitstream with another accelerator, or none, disable ``crc0`` and delete the
+   chosen ``zephyr,crc`` in a devicetree overlay.
+
+Unlike Zephyr's other CRC drivers, this one does not stay locked between ``crc_begin``
+and ``crc_finish``. Several calculations can be under way at the same time.
+
+:repofile:`sw/zephyr/tests/crc/crc_corejack` tests the driver and ``crc32_ieee()``, in
+simulation or on a board:
+
+.. code:: bash
+
+   make sim-run-zephyr CORE=ibex SIM_TIMEOUT_CYCLES=5000000 \
+     ZEPHYR_APP=crc_corejack ZEPHYR_APP_DIR=sw/zephyr/tests/crc/crc_corejack
+   make fpga-run-zephyr CORE=ibex BOARD=arty_a7_100t GDB_TIMEOUT=20 \
+     ZEPHYR_APP=crc_corejack ZEPHYR_APP_DIR=sw/zephyr/tests/crc/crc_corejack
+
+On SERV, add ``-DCONFIG_SYS_CLOCK_TICKS_PER_SEC=100`` to ``ZEPHYR_EXTRA_ARGS``. In
+simulation it also needs ``SIM_TIMEOUT_CYCLES=30000000``.
+
+Of Zephyr's own ``tests/drivers/crc``, only ``test_crc_32_ieee`` fits this driver: the others are
+skipped, or need CRC-32C and fail.
 
 SD card (AXKU5)
 ---------------

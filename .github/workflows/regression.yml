@@ -285,3 +285,12 @@ jobs:
         run: |
           source ./sourceme.sh
           make -o deps-core sim-run-zephyr CORE="$CORE"
+
+      # SERV would need some 26 million cycles.
+      - name: Test the Zephyr CRC driver on ${{ matrix.core }}
+        if: contains(fromJSON('["ibex", "cva6"]'), matrix.core)
+        shell: bash
+        run: |
+          source ./sourceme.sh
+          make -o deps-core sim-run-zephyr CORE="$CORE" SIM_TIMEOUT_CYCLES=5000000 \
+            ZEPHYR_APP=crc_corejack ZEPHYR_APP_DIR=sw/zephyr/tests/crc/crc_corejack

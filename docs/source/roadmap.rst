@@ -301,8 +301,8 @@ The first system IP has landed:
    calculates the CRC-32 of a buffer in RAM, on PLIC source 5 and its own
    ``soc_mem_ss`` ports. It shows what an accelerator needs in CoreJack and stays
    small enough to read in one sitting. Validated by ``crc-sim`` and the
-   ``crc_smoke`` app. :doc:`adding_an_accelerator` uses it as the example. A Zephyr
-   driver is the next step.
+   ``crc_smoke`` app. :doc:`adding_an_accelerator` uses it as the example. With
+   the Zephyr driver, Zephyr's own ``crc32_ieee()`` uses it; see :doc:`zephyr_bringup`.
 
 Candidate near-term additions (planned, not yet started):
 

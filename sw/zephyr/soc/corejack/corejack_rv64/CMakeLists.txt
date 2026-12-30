@@ -24,4 +24,9 @@ if(CONFIG_SPI AND CONFIG_DT_HAS_COREJACK_SPI_ENABLED)
   zephyr_include_directories(${ZEPHYR_BASE}/drivers/spi)
 endif()
 
+# CoreJack's CRC driver, built when the app enables CRC.
+if(CONFIG_CRC_DRIVER AND CONFIG_DT_HAS_COREJACK_CRC_ENABLED)
+  zephyr_sources(${CMAKE_CURRENT_LIST_DIR}/../../../drivers/crc/crc_corejack.c)
+endif()
+
 set(SOC_LINKER_SCRIPT ${ZEPHYR_BASE}/include/zephyr/arch/riscv/common/linker.ld CACHE INTERNAL "")

@@ -80,14 +80,17 @@ zephyr-build: zephyr-check validate-target ## build Zephyr hello app for ZEPHYR_
 # write sim_ctrl: the test ends once it has printed every line that the FPGA
 # acceptance checks. The loader variant is the one without the PLIC line, and
 # lists the timer line twice, hence uniq.
+# With ZEPHYR_APP and ZEPHYR_APP_DIR it runs a Zephyr test instead, which ends with
+# ztest's line for success.
 sim-run-zephyr: ZEPHYR_APP := corejack_hello-sim
 sim-run-zephyr: override ZEPHYR_EXTRA_ARGS += -DEXTRA_DTC_OVERLAY_FILE="$(CURDIR)/sw/zephyr/sim.overlay"
-sim-run-zephyr: deps-core zephyr-build ## build the Zephyr hello app and run it in the software simulation
+sim-run-zephyr: deps-core zephyr-build ## build the Zephyr hello app, or a test in ZEPHYR_APP_DIR, and run it in simulation
 	@$(MAKE) --no-print-directory -o "$(ZEPHYR_BIN)" sw-force-hex SW_BUILD_DIR="$(ZEPHYR_BUILD_DIR)" FW_BIN="$(ZEPHYR_BIN)"
 	@set -o pipefail; variant=debug; \
 	$(PY) bin/validate_target.py --core "$(CORE)" --board "$(BOARD)" --flow debug --quiet >/dev/null 2>&1 || variant=loader; \
 	COREJACK_EXPECT_UART="$$($(PY) bin/validate_target.py --core "$(CORE)" --board "$(BOARD)" \
 		--uart-banner --firmware zephyr --variant "$$variant" | uniq)" || exit 1; \
+	if [ "$(origin ZEPHYR_APP_DIR)" != file ]; then COREJACK_EXPECT_UART="PROJECT EXECUTION SUCCESSFUL"; fi; \
 	export COREJACK_EXPECT_UART; \
 	$(MAKE) --no-print-directory -o deps-core -o sw-build sim-run-sw SW_APP=zephyr SW_BUILD_DIR="$(ZEPHYR_BUILD_DIR)"
 

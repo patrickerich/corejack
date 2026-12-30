@@ -136,7 +136,7 @@ Testbenches And Software
    iDMA, PLIC, GPIO, SPI and CRC drivers ``dma.{c,h}`` / ``plic.{c,h}`` / ``gpio.{c,h}`` /
    ``spi.{c,h}`` / ``crc.{c,h}``).
 -  ``sw/zephyr/`` - out-of-tree Zephyr boards, SoC definitions, devicetree
-   fragments and bindings, the iDMA and GPIO drivers, overlays for Zephyr's own tests,
+   fragments and bindings, the iDMA, GPIO, SPI and CRC drivers, overlays for Zephyr's own tests,
    and the CoreJack Zephyr smoke app.
 
 Build Outputs (Ignored)
