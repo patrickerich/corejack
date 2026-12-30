@@ -1,6 +1,6 @@
 CAPI=2:
 
-name: corejack:common:deps:0.5.0
+name: corejack:common:deps:0.6.0
 description: Shared dependency RTL used by the CoreJack platform
 
 filesets:
