@@ -38,9 +38,8 @@ Who It's For
    through a small test app, and exercise it both in simulation and on
    hardware. The same FPGA flow then doubles as a stage for turning
    that IP into a working application, not just a unit test. The
-   accelerator socket is a validated contract: the iDMA system DMA is
-   its first tenant (AXI memory, APB CSR, and PLIC-routed interrupt legs
-   exercised in simulation and on hardware) - see
+   accelerator socket is a validated contract, with a small CRC-32
+   accelerator as a working example - see
    :ref:`system-ip-and-accelerator-expansion`.
 -  Researchers and educators who want a SystemVerilog-only platform that
    is small enough to read end-to-end in an afternoon.
@@ -176,8 +175,8 @@ Being honest about scope avoids future surprises:
    and broader regression coverage are explicit follow-up work — see
    :doc:`zephyr_bringup`.
 -  **You want a large peripheral library.** CoreJack ships exactly what
-   the platform needs (APB UART, GPIO, SPI, CLINT, PLIC, banked SRAM, debug, and
-   the iDMA system DMA). LiteX is
+   the platform needs (APB UART, GPIO, SPI, CLINT, PLIC, banked SRAM, debug, the
+   iDMA system DMA and an example accelerator). LiteX is
    much better suited if peripheral variety is the point.
 -  **You want generator-driven RTL.** CoreJack favours explicit,
    human-authored SystemVerilog over generators. Chipyard wins on that

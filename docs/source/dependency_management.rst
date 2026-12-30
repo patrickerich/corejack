@@ -143,8 +143,9 @@ Dependency Classes
    upstream repository and exact revision are recorded in ``Bender.yml`` under
    ``vendor_package``. This is used when a core can be pinned and fetched, but its
    upstream package metadata is not cleanly consumable as a normal Bender
-   dependency in this repository. ``make deps-serv`` also applies the interrupt
-   fix under ``patches/serv/`` to the SERV checkout.
+   dependency in this repository. ``make deps-serv`` also applies the patches
+   under ``patches/serv/`` to the SERV checkout: an interrupt fix, and ``fence`` as
+   a no-op (upstream SERV runs it as a load from a meaningless address).
 -  **Project-local dependency ``.core`` files** are thin FuseSoC wrappers around
    shared or optional dependency filelists. They keep ``corejack.core`` from
    directly listing dependency-internal ``deps/...`` paths. ``corejack_common.core``

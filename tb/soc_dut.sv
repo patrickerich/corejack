@@ -335,12 +335,19 @@ module soc_dut #(
 `endif
 `undef _COREJACK_AXI_CORE_PATH
 
-  // The iDMA's memory leg bypasses the crossbar as well.
+  // The memory legs of the iDMA and the accelerator bypass the crossbar as well.
   soc_axi_protocol_checker i_dma_mem_axi_checker (
     .clk_i(clk_i),
     .rst_ni(rst_ni),
     .req_i(i_soc_top.gen_platform.i_dma_socket.mem_req),
     .rsp_i(i_soc_top.gen_platform.i_dma_socket.mem_rsp)
+  );
+
+  soc_axi_protocol_checker i_accel_mem_axi_checker (
+    .clk_i(clk_i),
+    .rst_ni(rst_ni),
+    .req_i(i_soc_top.gen_platform.i_accel_socket.mem_req),
+    .rsp_i(i_soc_top.gen_platform.i_accel_socket.mem_rsp)
   );
 
 `ifdef DEBUG_TEST_HOOKS

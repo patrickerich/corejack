@@ -41,8 +41,8 @@ Initial Target
    ``mtimecmp`` at ``0x02004000``
 -  Zephyr timer frequency: ``12.5 MHz``
 -  PLIC: ``0x0C000000`` (``sifive,plic-1.0.0``, machine external interrupt 11),
-   sources 1 = UART, 2 = iDMA completion, 3 = GPIO and 4 = SPI (not used by its
-   driver); the console UART is interrupt-driven through it. SERV has no external
+   sources 1 = UART, 2 = iDMA completion, 3 = GPIO, 4 = SPI (not used by its
+   driver) and 5 = accelerator (no driver yet); the console UART is interrupt-driven through it. SERV has no external
    interrupt input, so its devicetree disables the PLIC and its UART stays polled.
 
 The Zephyr app uses out-of-tree board and SoC definitions. This follows
@@ -135,7 +135,8 @@ SERV uses its own idle override to avoid Zephyr's default RISC-V
 ``wfi`` idle instruction. The upstream SERV Zephyr support uses the same approach
 because SERV can trap or lock up on ``wfi``.
 
-Zephyr also needs the patch under ``patches/serv/``, which ``make deps`` applies.
+Zephyr also needs the interrupt patch under ``patches/serv/``, which ``make deps``
+applies.
 Without it, reading ``mhartid`` turns the timer interrupt off, so ``k_sleep`` may
 never return, and threads can start with interrupts masked. A SERV bitstream
 built before this patch was added has both problems. ``irq_state_smoke`` checks

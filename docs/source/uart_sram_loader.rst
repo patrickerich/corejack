@@ -120,9 +120,10 @@ SRAM Write Path
 ---------------
 
 The loader connects to ``soc_mem_ss`` through a generic 64-bit port, identical to
-every other port. In ``soc_top`` the seven 64-bit ports are the xbar RAM read
+every other port. In ``soc_top`` the nine 64-bit ports are the xbar RAM read
 engine (0) and write engine (1), the UART SRAM loader (2), the iDMA read (3)
-and write (4) engines, and the CVA6 read (5) and write (6) engines; the two
+and write (4) engines, the CVA6 read (5) and write (6) engines, and the
+accelerator read (7) and write (8) engines; the two
 native 32-bit ports carry the RV32 CPU data and instruction RAM accesses.
 
 The loader accepts absolute SoC addresses. For the current memory map, the SRAM

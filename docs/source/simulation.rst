@@ -103,6 +103,11 @@ Simulation Targets
      - ``spi_dut`` / ``test_spi``
      - no
      - :doc:`axi4_fabric`
+   * - ``make crc-sim``
+     - ``soc_crc`` against a memory model with random delays: every alignment, random and split buffers, read errors, register writes while busy, reset during a run, interrupts and throughput
+     - ``crc_dut`` / ``test_crc``
+     - no
+     - :doc:`axi4_fabric`
    * - ``make mem-ss-bench``
      - ``soc_mem_ss`` words/cycle against active ports and banks
      - ``mem_ss_bench_dut`` / ``test_mem_ss_bench``
@@ -158,20 +163,21 @@ Simulation Targets
      - :doc:`fpga_sw_flow`
 
 ``make axi-smoke`` runs ``axi-addr-map-check``, ``axi-adapter-sim``,
-``uart-loader-sim``, ``plic-sim``, ``gpio-sim``, ``spi-sim``, ``mem-ss-bench``, ``sv-tb-smoke``,
-``mem-bw-bench``, ``debug-sim``,
+``uart-loader-sim``, ``plic-sim``, ``gpio-sim``, ``spi-sim``, ``crc-sim``, ``mem-ss-bench``,
+``sv-tb-smoke``, ``mem-bw-bench``, ``debug-sim``,
 ``cva6-reset-sim``, ``core-reset-sim`` and ``veer-debug-sim``, then ``sim-run-sw`` for each core in ``AXI_SMOKE_CORES`` (default
 ``ibex cv32e40p cv32e40s cv32e40x cva6 serv picorv32 cvw veer_el2``). Unsupported cores are intentionally excluded;
 see :doc:`support_matrix`.
 
 The :repofile:`.github/workflows/regression.yml` workflow covers the
-``axi-smoke`` set and adds five software simulations per core. The simulations
+``axi-smoke`` set and adds six software simulations per core. The simulations
 before the core sweep run in four parallel ``focused`` jobs: ``blocks``,
 ``memory``, ``debug`` and ``reset``. Each core has its own runner, which
 reuses the Verilator model built for ``hello_world`` to run ``plic_smoke``,
-``irq_state_smoke``, ``gpio_smoke``, ``spi_smoke`` and then ``dma_smoke`` in separate steps. The
-first three apps use the default limit of one million cycles. The other three get eight million cycles
-to accommodate SERV and CVW. These commands reproduce the six checks for SERV.
+``irq_state_smoke``, ``gpio_smoke``, ``spi_smoke``, ``crc_smoke`` and then ``dma_smoke`` in
+separate steps. The first three apps use the default limit of one million cycles. The other
+four get eight million cycles to accommodate SERV and CVW. These commands reproduce the seven
+checks for SERV.
 
 .. code:: bash
 
@@ -180,9 +186,10 @@ to accommodate SERV and CVW. These commands reproduce the six checks for SERV.
    make sim-run-sw CORE=serv SW_APP=irq_state_smoke
    make sim-run-sw CORE=serv SW_APP=gpio_smoke SIM_TIMEOUT_CYCLES=8000000
    make sim-run-sw CORE=serv SW_APP=spi_smoke SIM_TIMEOUT_CYCLES=8000000
+   make sim-run-sw CORE=serv SW_APP=crc_smoke SIM_TIMEOUT_CYCLES=8000000
    make sim-run-sw CORE=serv SW_APP=dma_smoke SIM_TIMEOUT_CYCLES=8000000
 
-SERV and PicoRV32 exercise PLIC, GPIO and SPI polling and DMA transfers. Cores with an
+SERV and PicoRV32 exercise PLIC, GPIO, SPI and accelerator polling and DMA transfers. Cores with an
 external interrupt input also check interrupt masking and delivery. See
 :doc:`fpga_sw_flow` for the individual software tests.
 
@@ -262,6 +269,10 @@ select (``-DCOREJACK_CORE_*``). The table lists each build in a full run.
      - ``test_spi``
      - none
      - 56
+   * - ``crc-sim``
+     - ``test_crc``
+     - none
+     - 13
    * - ``mem-ss-bench``
      - ``test_mem_ss_bench``
      - none
@@ -295,7 +306,7 @@ select (``-DCOREJACK_CORE_*``). The table lists each build in a full run.
      - one per ``AXI_SMOKE_CORES`` entry
      - 1 each
 
-That is **32 simulations and 294 cocotb tests**. The four ``sv-tb`` runs report
+That is **33 simulations and 307 cocotb tests**. The four ``sv-tb`` runs report
 PASS or FAIL themselves. The counts differ because a testbench
 file holds one or more ``@cocotb.test()`` functions and they all share the one
 model that simulation built - ``test_axi_adapters.py`` alone contributes 21. Tests

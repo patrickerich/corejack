@@ -24,6 +24,7 @@ ROOT = Path(__file__).resolve().parents[1]
 WINDOWS = {
     "debug_mem": "Debug",
     "idma": "Dma",
+    "crc": "Accel",
     "clint": "Clint",
     "plic": "Plic",
     "uart": "Uart",

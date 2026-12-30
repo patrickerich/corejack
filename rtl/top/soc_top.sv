@@ -2,12 +2,14 @@
 //
 module soc_top #(
   parameter int unsigned CoreType = platform_pkg::CoreIbex,
+  parameter int unsigned AccelType = platform_pkg::AccelCrc,
   parameter type apb_req_t = soc_bus_pkg::soc_apb_req_t,
   parameter type apb_rsp_t = soc_bus_pkg::soc_apb_resp_t,
   parameter bit EnablePlatform = 1'b0,
   parameter logic [31:0] DebugBaseAddr = 32'h0000_0000,
   parameter logic [31:0] ClintBaseAddr = 32'h0200_0000,
   parameter logic [31:0] DmaBaseAddr = 32'h0100_0000,
+  parameter logic [31:0] AccelBaseAddr = 32'h0100_1000,
   parameter logic [31:0] PlicBaseAddr = 32'h0C00_0000,
   parameter logic [31:0] UartBaseAddr = 32'h1000_0000,
   parameter logic [31:0] GpioBaseAddr = 32'h1000_1000,
@@ -22,8 +24,8 @@ module soc_top #(
   parameter string MemInitPath = "",
   parameter mem_ss_pkg::mem_impl_e MemImpl = mem_ss_pkg::MemImplModel,
   // SRAM banking is a designer's choice. The default of 8 is sized against the
-  // ports that drive soc_mem_ss (two native 32-bit CPU ports plus seven 64-bit
-  // ports; at most seven are active for any one core because the RV32 and CVA6
+  // ports that drive soc_mem_ss (two native 32-bit CPU ports plus nine 64-bit
+  // ports; at most nine are active for any one core because the RV32 and CVA6
   // paths use disjoint ports), so concurrent streams rarely collide on a bank;
   // soc_mem_ss is generic over NumBanks. The value itself lives in mem_ss_pkg
   // because the software build reads it from there to split the bank_<n>.hex
@@ -130,37 +132,40 @@ module soc_top #(
     localparam logic [31:0] DmHaltAddr = DebugBaseAddr + 32'h0000_0800;
     localparam logic [31:0] DmExceptionAddr = DebugBaseAddr + 32'h0000_0810;
     localparam logic [31:0] DmRomBaseSelect = 32'h0000_1000;
-    // soc_mem_ss has two symmetric port groups. The seven 64-bit ports are:
+    // soc_mem_ss has two symmetric port groups. The nine 64-bit ports are:
     // 0 = xbar RAM read engine, 1 = xbar RAM write engine (independent so a read
     // and a write hit different banks the same cycle), 2 = optional UART SRAM
     // loader, 3/4 = iDMA dedicated read/write engines, 5/6 = CVA6 dedicated
     // read/write engines (its RAM-window AXI traffic, routed off the core port
-    // ahead of the xbar). The two 32-bit ports are the RV32 core's data (0) and
-    // instruction (1) direct RAM ports, routed off the data/instruction OBI and
-    // connected natively (no 32->64 bridge), so the memory subsystem performs
-    // the lane select. Each core path drives only its own ports: the RV32 path
-    // leaves 64-bit ports 5/6 idle, the CVA6 path leaves the 32-bit ports idle.
-    localparam int unsigned MemInitPorts = 7;   // 64-bit ports only
+    // ahead of the xbar), 7/8 = accelerator dedicated read/write engines. The
+    // two 32-bit ports are the RV32 core's data (0) and instruction (1) direct
+    // RAM ports, routed off the data/instruction OBI and connected natively (no
+    // 32->64 bridge), so the memory subsystem performs the lane select. Each
+    // core path drives only its own ports: the RV32 path leaves 64-bit ports
+    // 5/6 idle, the CVA6 path leaves the 32-bit ports idle.
+    localparam int unsigned MemInitPorts = 9;   // 64-bit ports only
     localparam int unsigned MemPorts32   = 2;   // native 32-bit CPU ports
     localparam logic [31:0] DmaSize = 32'h0000_1000;
+    localparam logic [31:0] AccelSize = 32'h0000_1000;
     // The PLIC window spans the full standard layout (context block at
     // +0x200000), hence 4 MiB.
     localparam logic [31:0] PlicSize = 32'h0040_0000;
     // PLIC source IDs are 1-based; bit i of the source vector is ID i+1.
     // ID 1: UART. ID 2: iDMA completion interrupt, driven from the accelerator
     // socket (i_dma_socket.irq_o; see plic_irq_sources below). ID 3: GPIO.
-    // ID 4: SPI.
-    localparam int unsigned PlicNumSources = 4;
+    // ID 4: SPI. ID 5: accelerator.
+    localparam int unsigned PlicNumSources = 5;
     // Three xbar initiators: core instruction, core data, debug SBA (CVA6
     // takes slot 0 for its non-RAM traffic and leaves slot 1 idle). The iDMA
     // is not an xbar initiator - its data path has dedicated soc_mem_ss ports
-    // (see i_dma_axi_to_mem); only its CSR leg uses the fabric (APB). CVA6's
+    // (see i_dma_axi_to_mem); only its CSR leg uses the fabric (APB). The
+    // accelerator is connected the same way (see i_accel_axi_to_mem). CVA6's
     // RAM traffic likewise bypasses the xbar (see i_cva6_axi_to_mem).
     localparam int unsigned CoreAxiPorts = 3;
-    // UART, iDMA, GPIO and SPI keep separate address windows on a shared APB
-    // target.
+    // UART, iDMA, GPIO, SPI and the accelerator keep separate address windows on
+    // a shared APB target.
     localparam int unsigned FabricAxiPorts = 5;
-    localparam int unsigned FabricAddrRules = 8;
+    localparam int unsigned FabricAddrRules = 9;
     // System crossbar configuration. Replaces the former single-outstanding
     // soc_axi_arbiter + soc_axi_demux pair: per-target arbitration with up to
     // MaxTrans outstanding so independent initiators no longer serialize. Cores
@@ -189,7 +194,7 @@ module soc_top #(
     localparam int unsigned MemBytesPerWord = MemDataWidth / 8;
     localparam int unsigned MemWords = RamWords / 2;
     // In-flight bound for the soc_axi_to_mem bridges on the direct RAM legs
-    // (iDMA and CVA6); mem_ss_pkg records how it is derived. Their request and
+    // (iDMA, CVA6 and accelerator); mem_ss_pkg records how it is derived. Their request and
     // response FIFOs are mem_ss_pkg::MemBridgeQueueDepth deep.
     localparam int unsigned MemBridgeOutstanding = mem_bridge_outstanding(MemImpl);
     localparam dm::hartinfo_t HartInfo = '{
@@ -323,6 +328,8 @@ module soc_top #(
     soc_apb_resp_t gpio_apb_rsp;
     soc_apb_req_t  spi_apb_req;
     soc_apb_resp_t spi_apb_rsp;
+    soc_apb_req_t  accel_apb_req;
+    soc_apb_resp_t accel_apb_rsp;
     soc_reg_req_t  plic_reg_req;
     soc_reg_rsp_t  plic_reg_rsp;
     apb_rsp_t      apb_rsp;
@@ -399,7 +406,9 @@ module soc_top #(
       '{idx: 1, start_addr: {16'h0, GpioBaseAddr},
                 end_addr:   {16'h0, GpioBaseAddr} + {16'h0, GpioSize}},
       '{idx: 1, start_addr: {16'h0, SpiBaseAddr},
-                end_addr:   {16'h0, SpiBaseAddr} + {16'h0, SpiSize}}
+                end_addr:   {16'h0, SpiBaseAddr} + {16'h0, SpiSize}},
+      '{idx: 1, start_addr: {16'h0, AccelBaseAddr},
+                end_addr:   {16'h0, AccelBaseAddr} + {16'h0, AccelSize}}
     };
 
     // CVA6 and VeeR EL2 are AXI initiators themselves and share the path that
@@ -1143,11 +1152,71 @@ module soc_top #(
       .mem_wr_err_i    (mem_init_err[4])
     );
 
+    // User accelerator, selected by AccelType. It has its own socket, wired like
+    // the iDMA's: registers on the shared APB bridge, interrupt on PLIC source 5
+    // and a direct RAM path to init ports 7/8. Unlike the iDMA it does not have
+    // to check its addresses: soc_mem_ss answers one outside the RAM with an
+    // error.
+    accel_socket_if #(
+      .mem_axi_req_t (soc_axi_req_t),
+      .mem_axi_rsp_t (soc_axi_resp_t),
+      .csr_apb_req_t (soc_apb_req_t),
+      .csr_apb_rsp_t (soc_apb_resp_t)
+    ) i_accel_socket ();
+
+    assign i_accel_socket.clk      = clk_i;
+    assign i_accel_socket.rst_n    = rst_ni;
+    assign i_accel_socket.power_en = 1'b1;
+    assign i_accel_socket.isolate  = 1'b0;
+    assign i_accel_socket.retain   = 1'b0;
+    assign i_accel_socket.clk_en   = 1'b1;
+    assign i_accel_socket.csr_req  = accel_apb_req;
+    assign accel_apb_rsp           = i_accel_socket.csr_rsp;
+
+    corejack_accel_region #(
+      .AccelType      (AccelType),
+      .MemOutstanding (MemBridgeOutstanding)
+    ) i_accel_region (
+      .sock (i_accel_socket.accel)
+    );
+
+    soc_axi_to_mem #(
+      .AddrWidth      (32),
+      .DataWidth      (MemDataWidth),
+      .MaxOutstanding (MemBridgeOutstanding),
+      .ReqDepth       (MemBridgeQueueDepth),
+      .RspDepth       (MemBridgeQueueDepth)
+    ) i_accel_axi_to_mem (
+      .clk_i,
+      .rst_ni,
+      .s_axi_req_i     (i_accel_socket.mem_req),
+      .s_axi_rsp_o     (i_accel_socket.mem_rsp),
+      .mem_rd_req_o    (mem_init_req[7]),
+      .mem_rd_we_o     (mem_init_we[7]),
+      .mem_rd_addr_o   (mem_init_addr[7]),
+      .mem_rd_wdata_o  (mem_init_wdata[7]),
+      .mem_rd_be_o     (mem_init_be[7]),
+      .mem_rd_gnt_i    (mem_init_gnt[7]),
+      .mem_rd_rvalid_i (mem_init_rvalid[7]),
+      .mem_rd_rready_o (mem_axi_rready[7]),
+      .mem_rd_rdata_i  (mem_init_rdata[7]),
+      .mem_rd_err_i    (mem_init_err[7]),
+      .mem_wr_req_o    (mem_init_req[8]),
+      .mem_wr_we_o     (mem_init_we[8]),
+      .mem_wr_addr_o   (mem_init_addr[8]),
+      .mem_wr_wdata_o  (mem_init_wdata[8]),
+      .mem_wr_be_o     (mem_init_be[8]),
+      .mem_wr_gnt_i    (mem_init_gnt[8]),
+      .mem_wr_rvalid_i (mem_init_rvalid[8]),
+      .mem_wr_rready_o (mem_axi_rready[8]),
+      .mem_wr_err_i    (mem_init_err[8])
+    );
+
     // System crossbar: the three initiators (core instruction, core data,
     // debug SBA) decode per port and arbitrate per target. Decode misses land
     // on the xbar's built-in error slave (no explicit default master port).
-    // Neither the iDMA data path nor CVA6's RAM traffic comes through here -
-    // both have dedicated soc_mem_ss ports; slot 0 carries CVA6's non-RAM
+    // The data paths of the iDMA and the accelerator and CVA6's RAM traffic do
+    // not come through here: they have dedicated soc_mem_ss ports. Slot 0 carries CVA6's non-RAM
     // traffic. The RAM target below therefore serves debug SBA and any
     // fabric-routed RAM access.
     axi_xbar #(
@@ -1258,13 +1327,13 @@ module soc_top #(
       assign mem_axi_rready[2]  = 1'b1;
     end
 
-    // APB port 0 is UART, port 2 GPIO and port 3 SPI. Only port 1 (iDMA)
-    // launches a copy on a read of NEXT_ID_0. The frontend decodes nine bits
+    // APB port 0 is UART, port 2 GPIO, port 3 SPI and port 4 the accelerator.
+    // Only port 1 (iDMA) launches a copy on a read of NEXT_ID_0. The frontend decodes nine bits
     // within the DMA window.
     soc_axi_to_apb #(
-      .NumPeripherals (4),
-      .BaseAddr       ({SpiBaseAddr, GpioBaseAddr, DmaBaseAddr, UartBaseAddr}),
-      .WindowSize     ({SpiSize, GpioSize, DmaSize, UartSize}),
+      .NumPeripherals (5),
+      .BaseAddr       ({AccelBaseAddr, SpiBaseAddr, GpioBaseAddr, DmaBaseAddr, UartBaseAddr}),
+      .WindowSize     ({AccelSize, SpiSize, GpioSize, DmaSize, UartSize}),
       .WordReadPort   (1),
       .WordReadOffset (32'h44),
       .WordReadMask   (32'h1ff),
@@ -1280,8 +1349,8 @@ module soc_top #(
       .rst_ni,
       .s_axi_req_i (target_axi_req[1]),
       .s_axi_rsp_o (target_axi_rsp[1]),
-      .m_apb_req_o ({spi_apb_req, gpio_apb_req, dma_apb_req, uart_apb_req}),
-      .m_apb_rsp_i ({spi_apb_rsp, gpio_apb_rsp, dma_apb_rsp, uart_apb_rsp})
+      .m_apb_req_o ({accel_apb_req, spi_apb_req, gpio_apb_req, dma_apb_req, uart_apb_req}),
+      .m_apb_rsp_i ({accel_apb_rsp, spi_apb_rsp, gpio_apb_rsp, dma_apb_rsp, uart_apb_rsp})
     );
 
     soc_axi_to_dm #(
@@ -1346,8 +1415,10 @@ module soc_top #(
     // Platform interrupt controller: aggregates peripheral interrupts onto
     // the one external-interrupt line every core contract provides (MEIP).
     // Source IDs: 1 = UART, 2 = iDMA transfer completion (sticky flag in the
-    // socket adapter, W1C at DMA window offset 0xF00), 3 = GPIO, 4 = SPI.
-    assign plic_irq_sources = {spi_irq, gpio_irq, i_dma_socket.irq_o, uart_irq};
+    // socket adapter, W1C at DMA window offset 0xF00), 3 = GPIO, 4 = SPI,
+    // 5 = accelerator.
+    assign plic_irq_sources = {i_accel_socket.irq_o, spi_irq, gpio_irq,
+                               i_dma_socket.irq_o, uart_irq};
 
     soc_plic #(
       .NumSources (PlicNumSources)
@@ -1378,7 +1449,7 @@ module soc_top #(
       .addr32_i(mem32_addr), .wdata32_i(mem32_wdata), .be32_i(mem32_be),
       .rvalid32_o(mem32_rvalid), .rready32_i(mem32_rready),
       .rdata32_o(mem32_rdata), .err32_o(mem32_err),
-      // 64-bit ports (xbar R/W, loader, iDMA R/W, CVA6 R/W).
+      // 64-bit ports (xbar R/W, loader, iDMA R/W, CVA6 R/W, accelerator R/W).
       .req64_i(mem_init_req), .gnt64_o(mem_init_gnt), .we64_i(mem_init_we),
       .addr64_i(mem_init_addr), .wdata64_i(mem_init_wdata), .be64_i(mem_init_be),
       .rvalid64_o(mem_init_rvalid), .rready64_i(mem_axi_rready),

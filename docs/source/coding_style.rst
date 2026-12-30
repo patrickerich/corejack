@@ -24,7 +24,7 @@ indentation defaults. It is not a complete formatter or lint policy.
 
 ``make lint-rtl`` runs Verilator's lint (``--lint-only -Wall``) over the
 elaborated ``soc_top``, once per core in ``AXI_SMOKE_CORES``, configured as the
-board wrappers build it. This is the semantic check - widths, latches,
+board wrappers build it, and once more on Ibex with an empty accelerator socket. This is the semantic check - widths, latches,
 undriven and multiply-driven signals, implicit nets, incomplete ``case``
 statements - that a per-file style linter cannot do, because it needs the whole
 design. Any warning that is not waived fails it, and ``smoke.yml`` runs it on

@@ -1,0 +1,65 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// CRC-32 accelerator. `make registers` generates the register RTL in
+// rtl/generated/ from this file; rtl/platform/soc_crc.sv holds the behavior.
+
+addrmap crc {
+  name = "CRC-32 accelerator";
+  desc = "Reads a buffer from RAM and calculates its CRC-32 as used by Ethernet, gzip and
+          zlib (IEEE 802.3). To calculate it over several buffers, start them one after another
+          and leave crc alone in between. The interrupt is PLIC source 5.";
+
+  default regwidth = 32;
+  default sw = rw;
+  default hw = r;
+
+  reg {
+    name = "Source address";
+    field { desc = "First byte of the buffer, at any alignment. Ignores writes while busy.";
+      swwel; } addr[32] = 0;
+  } src @ 0x00;
+
+  reg {
+    name = "Length";
+    field { desc = "Number of bytes. Ignores writes while busy."; swwel; } bytes[32] = 0;
+  } length @ 0x04;
+
+  reg {
+    name = "CRC";
+    field {
+      desc = "Write 0 to begin a new CRC. After a run it holds the CRC of all bytes since then,
+              or no useful value if the run ended with an error. Ignores writes while busy.";
+      hw = rw; we; swwel;
+    } value[32] = 0;
+  } crc @ 0x08;
+
+  reg {
+    name = "Control";
+    field {
+      desc = "Write 1 to start. Ignores writes while busy. Reads 0.";
+      singlepulse; swwel;
+    } start[0:0] = 0;
+  } ctrl @ 0x0C;
+
+  reg {
+    name = "Status";
+    field { desc = "1 while a run is in progress."; sw = r; hw = w; } busy[0:0];
+  } status @ 0x10;
+
+  reg {
+    name = "Interrupt state";
+    desc = "Set at the end of a run, also while intr_enable is clear. Write 1 to clear. An event
+            in the same cycle wins.";
+    default onwrite = woclr;
+    default hwset;
+    default precedence = hw;
+    field { desc = "The whole buffer was read."; } done[0:0] = 0;
+    field { desc = "A read failed, for example because the buffer is not in RAM."; } error[1:1] = 0;
+  } intr_state @ 0x14;
+
+  reg {
+    name = "Interrupt enable";
+    field { desc = "Let intr_state.done raise the interrupt."; } done[0:0] = 0;
+    field { desc = "Let intr_state.error raise the interrupt."; } error[1:1] = 0;
+  } intr_enable @ 0x18;
+};
