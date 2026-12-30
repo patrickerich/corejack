@@ -78,7 +78,7 @@ SIM_ASSERT_FUSESOC_FLAGS := $(if $(filter 0,$(SIM_ASSERTS)),--flag asserts_off,)
 SIM_INTERNALS_FUSESOC_FLAGS := $(if $(filter 1,$(SIM_INTERNALS)),--flag sim_internals,)
 
 sim-run-sw debug-sim cva6-reset-sim core-reset-sim veer-debug-sim axi-adapter-sim \
-uart-loader-sim plic-sim gpio-sim-pins spi-sim-cs crc-sim mem-ss-bench smoke: \
+uart-loader-sim plic-sim gpio-sim-pins spi-sim-cs i2c-sim crc-sim mem-ss-bench smoke: \
 	export EDALIZE_LAUNCHER := $(SIM_LAUNCHER)
 
 # Queued fetches with FPGA SRAM latency, then the cores without bus-error inputs.
@@ -307,6 +307,22 @@ spi-sim-cs:
 		fusesoc --cores-root . run --clean --target spi-sim --tool verilator $(SIM_TRACE_FUSESOC_FLAGS) $(SIM_ASSERT_FUSESOC_FLAGS) corejack:corejack:platform $(SIM_MAKE_OPTIONS) "$${extra_args[@]}" && \
 	$(call sim_check_results,$$results)
 
+i2c-sim: deps-base ## run soc_i2c regression against a model of the bus and its devices
+	@wave_file="$(SIM_WAVE_FILE)"; \
+	if [ -z "$$wave_file" ]; then wave_file="$(SIM_WAVE_DIR)/i2c-sim.$(SIM_WAVE_FORMAT)"; fi; \
+	extra_args=(); \
+	if [ "$(SIM_WAVES)" = "1" ]; then \
+		mkdir -p "$$(dirname "$$wave_file")"; \
+		echo "Waveform: $$wave_file"; \
+		extra_args+=(--run_options="--trace --trace-file $$wave_file"); \
+	fi; \
+	results="$(SIM_RESULTS_DIR)/i2c-sim.xml"; \
+	mkdir -p "$(SIM_RESULTS_DIR)"; rm -f "$$results"; \
+	PATH="$(CURDIR)/.venv/bin:$$PATH" VIRTUAL_ENV="$(CURDIR)/.venv" CCACHE_DISABLE=1 \
+		COCOTB_RESULTS_FILE="$$results" \
+		fusesoc --cores-root . run --clean --target i2c-sim --tool verilator $(SIM_TRACE_FUSESOC_FLAGS) $(SIM_ASSERT_FUSESOC_FLAGS) corejack:corejack:platform $(SIM_MAKE_OPTIONS) "$${extra_args[@]}" && \
+	$(call sim_check_results,$$results)
+
 crc-sim: deps-base ## run soc_crc regression against a memory model
 	@wave_file="$(SIM_WAVE_FILE)"; \
 	if [ -z "$$wave_file" ]; then wave_file="$(SIM_WAVE_DIR)/crc-sim.$(SIM_WAVE_FORMAT)"; fi; \
@@ -373,7 +389,7 @@ sv-tb-smoke: ## run the SV benches in the axi-smoke set
 axi-addr-map-check: ## check AXI fabric address windows for overlap
 	@$(PY) bin/check_axi_addr_map.py
 
-axi-smoke: axi-addr-map-check axi-adapter-sim uart-loader-sim plic-sim gpio-sim spi-sim crc-sim mem-ss-bench sv-tb-smoke mem-bw-bench debug-sim cva6-reset-sim core-reset-sim veer-debug-sim ## run AXI fabric regressions and supported-core SW sims
+axi-smoke: axi-addr-map-check axi-adapter-sim uart-loader-sim plic-sim gpio-sim spi-sim i2c-sim crc-sim mem-ss-bench sv-tb-smoke mem-bw-bench debug-sim cva6-reset-sim core-reset-sim veer-debug-sim ## run AXI fabric regressions and supported-core SW sims
 	@for core in $(AXI_SMOKE_CORES); do \
 		echo "AXI smoke: sim-run-sw CORE=$$core"; \
 		$(MAKE) sim-run-sw CORE="$$core" SW_APP=hello_world SIM_TIMEOUT_CYCLES="$(SIM_TIMEOUT_CYCLES)" || exit 1; \
@@ -473,4 +489,4 @@ smoke: deps-base ## run FuseSoC cocotb+Verilator smoke target
 		fusesoc --cores-root . run --clean --target smoke --tool verilator $(SIM_TRACE_FUSESOC_FLAGS) $(SIM_ASSERT_FUSESOC_FLAGS) corejack:corejack:platform $(SIM_MAKE_OPTIONS) "$${extra_args[@]}" && \
 	$(call sim_check_results,$$results)
 
-.PHONY: sim-run-sw debug-sim cva6-reset-sim core-reset-sim veer-debug-sim axi-adapter-sim uart-loader-sim plic-sim gpio-sim gpio-sim-pins spi-sim spi-sim-cs crc-sim mem-ss-bench mem-bw-bench sv-tb sv-tb-smoke axi-addr-map-check axi-smoke sim-sweep sim-sweep-core smoke
+.PHONY: sim-run-sw debug-sim cva6-reset-sim core-reset-sim veer-debug-sim axi-adapter-sim uart-loader-sim plic-sim gpio-sim gpio-sim-pins spi-sim spi-sim-cs i2c-sim crc-sim mem-ss-bench mem-bw-bench sv-tb sv-tb-smoke axi-addr-map-check axi-smoke sim-sweep sim-sweep-core smoke

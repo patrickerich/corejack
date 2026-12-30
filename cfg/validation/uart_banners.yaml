@@ -1,7 +1,7 @@
 # Expected smoke-test UART output — single source of truth.
 #
 # These strings mirror what the firmware actually prints:
-#   sw/c/{hello_world,dma_smoke,plic_smoke,gpio_smoke,spi_smoke,crc_smoke,bench_smoke}/main.c   (baremetal)
+#   sw/c/{hello_world,dma_smoke,plic_smoke,gpio_smoke,spi_smoke,crc_smoke,i2c_smoke,bench_smoke}/main.c   (baremetal)
 #   sw/c/coremark/core_portme.c   (baremetal)
 #   sw/zephyr/src/main.c      (zephyr)
 # Keep this file and those sources in step; nothing else may hardcode the text.
@@ -46,6 +46,7 @@ baremetal:
     gpio_smoke: "GPIO case events: OK"
     spi_smoke: "SPI case events: OK"
     crc_smoke: "CRC accelerator is alive."
+    i2c_smoke: "I2C controller is alive."
   alive:
     sim: "UART and sim_ctrl path are alive."
     debug: "UART and JTAG debug path are alive."

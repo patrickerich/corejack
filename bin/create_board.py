@@ -169,6 +169,8 @@ def board_wrapper(args: argparse.Namespace) -> str:
   logic [NumGpio-1:0] gpio_out;
   logic [NumGpio-1:0] gpio_oe;
   logic spi_data;
+  logic i2c_scl_oe;
+  logic i2c_sda_oe;
   soc_apb_req_t apb_req_unused;
   soc_apb_resp_t apb_rsp_unused;
 
@@ -249,6 +251,12 @@ def board_wrapper(args: argparse.Namespace) -> str:
     .spi_cs_o               (),
     .spi_mosi_o             (spi_data),
     .spi_miso_i             (spi_data),
+    // TODO: connect I2C pins. Until then, feed the lines back, as pads with
+    // pull-ups would.
+    .i2c_scl_i              (!i2c_scl_oe),
+    .i2c_scl_oe_o           (i2c_scl_oe),
+    .i2c_sda_i              (!i2c_sda_oe),
+    .i2c_sda_oe_o           (i2c_sda_oe),
     .jtag_tck_i             (jtag_tck),
     .jtag_tms_i             (jtag_tms),
     .jtag_trst_ni           (jtag_trst_n),

@@ -1,0 +1,103 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// I2C controller with the register layout of the OpenCores I2C controller, which
+// SiFive's I2C uses as well, so that existing drivers work. `make registers`
+// generates the register RTL in rtl/generated/ from this file;
+// rtl/platform/soc_i2c.sv holds the behavior.
+
+addrmap i2c {
+  name = "I2C controller";
+  desc = "Register-compatible with the OpenCores I2C controller, 32 bits apart. It is a
+          controller only and never answers as a target. Software sends and receives one byte
+          per command. The interrupt is PLIC source 6.";
+
+  default regwidth = 32;
+  default sw = rw;
+  default hw = r;
+
+  reg {
+    name = "Clock prescaler, low byte";
+    desc = "SCL frequency = core clock / (5 * (prescaler + 1)), less the time SCL needs to rise
+            and to pass the input filter. Values below 3 act as 3. Change it only while
+            control.enable is 0.";
+    field { desc = "Bits 7 to 0 of the prescaler."; } prescale[8] = 0xFF;
+  } prescale_low @ 0x00;
+
+  reg {
+    name = "Clock prescaler, high byte";
+    field { desc = "Bits 15 to 8 of the prescaler."; } prescale[8] = 0xFF;
+  } prescale_high @ 0x04;
+
+  reg {
+    name = "Control";
+    field { desc = "Let status.interrupt raise the interrupt."; } interrupt_enable[6:6] = 0;
+    field {
+      desc = "Enable the controller. Clearing it ends a command at any point, releases both
+              lines and clears every status bit except nack and interrupt.";
+    } enable[7:7] = 0;
+  } control @ 0x08;
+
+  // Two registers at one address: a read returns rxdata, a write goes to txdata.
+  reg {
+    name = "Receive data";
+    field {
+      desc = "The byte received by a read command. Valid from the end of that command until the next
+              one starts.";
+      sw = r; hw = w;
+    } data[8];
+  } rxdata @ 0x0C;
+
+  reg {
+    name = "Transmit data";
+    field {
+      desc = "The byte that the next write command sends: data, or an address in bits 7 to 1 with
+              the direction in bit 0 (1 to read).";
+      sw = w;
+    } data[8] = 0;
+  } txdata @ 0x0C;
+
+  // Two registers at one address as well.
+  reg {
+    name = "Status";
+    default sw = r;
+    default hw = w;
+    field {
+      desc = "A command has ended, or arbitration was lost. Stays set until
+              command.clear_interrupt.";
+    } interrupt[0:0];
+    field { desc = "A command is waiting or running."; } in_progress[1:1];
+    field {
+      desc = "The controller released SDA but it stayed low, or it lost the bus in another way.
+              The command has ended and both lines are released. Cleared by the next start.";
+    } arbitration_lost[5:5];
+    field { desc = "Between a START and a STOP on the bus, also those of another controller."; }
+      busy[6:6];
+    field { desc = "The last byte sent was not acknowledged."; } nack[7:7];
+  } status @ 0x10;
+
+  external reg {
+    name = "Command";
+    desc = "The bits of one write are carried out in the order START, byte, STOP. SCL stays low
+            after a command without stop. While a command is in progress, only stop and
+            clear_interrupt have an effect. All but clear_interrupt need control.enable.";
+    default sw = w;
+    field { desc = "Clear status.interrupt."; } clear_interrupt[0:0] = 0;
+    field { desc = "Answer the byte of this read command with NACK instead of ACK."; }
+      nack[3:3] = 0;
+    field {
+      desc = "Send txdata. Without a START of its own on the bus, the controller sends nothing and
+              reports arbitration_lost.";
+    } write[4:4] = 0;
+    field {
+      desc = "Receive a byte. On a bus that is not busy this also works without a START: with nack
+              it frees a target that still holds SDA low. Do not combine it with write.";
+    } read[5:5] = 0;
+    field {
+      desc = "Send a STOP, after the byte in progress if there is one. It ends a start that is
+              still waiting for the bus.";
+    } stop[6:6] = 0;
+    field {
+      desc = "Send a START, or a repeated START. The first one waits until the bus is free.";
+    } start[7:7] = 0;
+  } command @ 0x10;
+};

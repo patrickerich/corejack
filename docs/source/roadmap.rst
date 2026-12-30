@@ -145,8 +145,8 @@ Software and validation flow:
 -  **Extend software coverage in CI.** The fast smoke workflow guards every
    PR. The :doc:`simulation` regression covers the full ``make axi-smoke`` set
    plus ``plic_smoke``, ``irq_state_smoke``, ``self_check``, ``timer_uart_smoke``,
-   ``gpio_smoke``, ``spi_smoke``, ``crc_smoke`` and ``dma_smoke`` on all nine cores.
-   That brings the software sweep to 81 runs using the prebuilt ``toolchain-v2``
+   ``gpio_smoke``, ``spi_smoke``, ``crc_smoke``, ``i2c_smoke`` and ``dma_smoke`` on all
+   nine cores. That brings the software sweep to 90 runs using the prebuilt ``toolchain-v2``
    toolchain. Zephyr boots on Ibex, CVA6 and SERV. Vivado builds and hardware
    acceptance still run locally.
 
@@ -181,8 +181,8 @@ Platform Architecture Direction
    arbitration, multiple outstanding requests; **this is now in place**,
    having replaced the ``soc_axi_arbiter`` + ``soc_axi_demux`` pair); and a
    **peripheral subsystem** (one ``soc_axi_to_apb`` bridge shared by UART,
-   GPIO, SPI, the iDMA and the accelerator registers today, with CLINT, debug
-   registers, I2C and timers planned). Memory-heavy initiators
+   GPIO, SPI, I2C, the iDMA and the accelerator registers today, with CLINT, debug
+   registers and timers planned). Memory-heavy initiators
    (the RV32 CPU instruction and data paths via their native ``soc_mem_ss``
    ports, CVA6, the iDMA and the accelerator via dedicated 64-bit ports, plus
    future caches) get **two ports**: one on the xbar side
@@ -259,7 +259,7 @@ The first system IP has landed:
    M-mode subset of the RISC-V PLIC specification with the standard
    (SiFive/QEMU ``virt``) register layout at ``PlicBaseAddr``, so stock
    Zephyr/Linux PLIC drivers work unmodified. It multiplexes platform
-   interrupt sources (UART, the iDMA completion, GPIO, SPI and the accelerator) onto the one
+   interrupt sources (UART, the iDMA completion, GPIO, SPI, I2C and the accelerator) onto the one
    interrupt line every core contract provides - machine external - in
    place of the vendor-specific fast-IRQ inputs only the Ibex/CV32E40\*
    family has. A hand-written controller was chosen over vendoring
@@ -297,6 +297,12 @@ The first system IP has landed:
    their own SoC, and the others need a new driver. Validated by ``spi-sim``
    and the ``spi_smoke`` app. Both boards connect it to header pins, and
    the AXKU5 also to its micro SD slot; see :doc:`zephyr_bringup` for Zephyr.
+-  **I2C controller - integrated, not on board pins yet**: ``soc_i2c``
+   (``rtl/platform/soc_i2c.sv``) is in the SoC, on PLIC source 6, with a bare-metal
+   driver. It has the register layout of the OpenCores controller, for which Linux
+   has a driver. It was written for CoreJack so that its timing follows
+   the I2C specification at each speed and its lines are filtered. Validated by
+   ``i2c-sim`` and the ``i2c_smoke`` app. Board pins and a Zephyr driver come next.
 -  **Example accelerator - integrated**: ``soc_crc`` (``rtl/platform/soc_crc.sv``)
    calculates the CRC-32 of a buffer in RAM, on PLIC source 5 and its own
    ``soc_mem_ss`` ports. It shows what an accelerator needs in CoreJack and stays
@@ -306,7 +312,7 @@ The first system IP has landed:
 
 Candidate near-term additions (planned, not yet started):
 
--  **More APB peripherals**: I2C and additional timers behind
+-  **More APB peripherals**: additional timers behind
    the existing APB peripheral path so applications have more to talk to.
 
 Adding a new system IP follows the same pattern as adding a core: a
@@ -419,7 +425,7 @@ other representations are generated from it with `PeakRDL
 top-level SoC address map instantiates one file per block.
 
 -  **CoreJack-owned blocks** may also generate their register RTL. New
-   peripherals start this way; GPIO, SPI and the CRC accelerator do. The block's
+   peripherals start this way; GPIO, SPI, I2C and the CRC accelerator do. The block's
    behavior stays hand-written around the generated registers. Existing
    blocks such as ``soc_plic`` keep their RTL unless there is a reason to change
    it.

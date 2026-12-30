@@ -114,6 +114,11 @@ Simulation Targets
      - ``crc_dut`` / ``test_crc``
      - no
      - :doc:`axi4_fabric`
+   * - ``make i2c-sim``
+     - ``soc_i2c`` against a model of the bus with targets and a second controller: the times of the I2C specification at 100 and 400 kHz, clock stretching, glitches, arbitration, a stuck or disturbed bus, reset, interrupts, the register accesses of the Linux and Zephyr drivers and random transfers
+     - ``i2c_dut`` / ``test_i2c``
+     - no
+     - :doc:`axi4_fabric`
    * - ``make mem-ss-bench``
      - ``soc_mem_ss`` words/cycle against active ports and banks
      - ``mem_ss_bench_dut`` / ``test_mem_ss_bench``
@@ -169,22 +174,21 @@ Simulation Targets
      - :doc:`fpga_sw_flow`
 
 ``make axi-smoke`` runs ``axi-addr-map-check``, ``axi-adapter-sim``,
-``uart-loader-sim``, ``plic-sim``, ``gpio-sim``, ``spi-sim``, ``crc-sim``, ``mem-ss-bench``,
-``sv-tb-smoke``, ``mem-bw-bench``, ``debug-sim``,
+``uart-loader-sim``, ``plic-sim``, ``gpio-sim``, ``spi-sim``, ``crc-sim``, ``i2c-sim``,
+``mem-ss-bench``, ``sv-tb-smoke``, ``mem-bw-bench``, ``debug-sim``,
 ``cva6-reset-sim``, ``core-reset-sim`` and ``veer-debug-sim``, then ``sim-run-sw`` for each core in ``AXI_SMOKE_CORES`` (default
 ``ibex cv32e40p cv32e40s cv32e40x cva6 serv picorv32 cvw veer_el2``). Unsupported cores are intentionally excluded;
 see :doc:`support_matrix`.
 
 The :repofile:`.github/workflows/regression.yml` workflow covers the
-``axi-smoke`` set and adds eight software simulations per core. The simulations
+``axi-smoke`` set and adds nine software simulations per core. The simulations
 before the core sweep run in four parallel ``focused`` jobs: ``blocks``,
 ``memory``, ``debug`` and ``reset``. Each core has its own runner, which
 reuses the Verilator model built for ``hello_world`` to run ``plic_smoke``,
 ``irq_state_smoke``, ``self_check``, ``timer_uart_smoke``, ``gpio_smoke``,
-``spi_smoke``, ``crc_smoke`` and then ``dma_smoke`` in separate steps. The first
-five apps use the default limit of one million cycles. The other four get eight
-million cycles to accommodate SERV and CVW. These commands reproduce the nine
-checks for SERV.
+``spi_smoke``, ``crc_smoke``, ``i2c_smoke`` and then ``dma_smoke`` in separate steps. GPIO,
+SPI, CRC and DMA get eight million cycles to accommodate SERV and CVW; the other apps
+use the default limit of one million. These commands reproduce the ten checks for SERV.
 
 .. code:: bash
 
@@ -196,6 +200,7 @@ checks for SERV.
    make sim-run-sw CORE=serv SW_APP=gpio_smoke SIM_TIMEOUT_CYCLES=8000000
    make sim-run-sw CORE=serv SW_APP=spi_smoke SIM_TIMEOUT_CYCLES=8000000
    make sim-run-sw CORE=serv SW_APP=crc_smoke SIM_TIMEOUT_CYCLES=8000000
+   make sim-run-sw CORE=serv SW_APP=i2c_smoke
    make sim-run-sw CORE=serv SW_APP=dma_smoke SIM_TIMEOUT_CYCLES=8000000
 
 The Ibex, CVA6 and SERV jobs then run ``sim-run-zephyr``. They cover RV32, RV64
@@ -203,7 +208,7 @@ and the polled UART of a core without an external interrupt input. They fetch on
 the pinned Zephyr commits, not the history; see :doc:`zephyr_bringup`. Ibex and CVA6
 also run the test of the Zephyr CRC driver.
 
-SERV and PicoRV32 exercise PLIC, GPIO, SPI and accelerator polling and DMA transfers. Cores with an
+SERV and PicoRV32 exercise PLIC, GPIO, SPI, accelerator and I2C polling and DMA transfers. Cores with an
 external interrupt input also check interrupt masking and delivery. See
 :doc:`fpga_sw_flow` for the individual software tests.
 
@@ -287,6 +292,10 @@ select (``-DCOREJACK_CORE_*``). The table lists each build in a full run.
      - ``test_crc``
      - none
      - 13
+   * - ``i2c-sim``
+     - ``test_i2c``
+     - none
+     - 37
    * - ``mem-ss-bench``
      - ``test_mem_ss_bench``
      - none
@@ -320,7 +329,7 @@ select (``-DCOREJACK_CORE_*``). The table lists each build in a full run.
      - one per ``AXI_SMOKE_CORES`` entry
      - 1 each
 
-That is **33 simulations and 307 cocotb tests**. The four ``sv-tb`` runs report
+That is **34 simulations and 344 cocotb tests**. The four ``sv-tb`` runs report
 PASS or FAIL themselves. The counts differ because a testbench
 file holds one or more ``@cocotb.test()`` functions and they all share the one
 model that simulation built - ``test_axi_adapters.py`` alone contributes 21. Tests
@@ -358,16 +367,17 @@ The cocotb tests and testbench-only SystemVerilog live under ``tb/``:
 -  **DUT wrappers** select the toplevel for each flow: ``smoke_dut.sv`` (stub),
    ``soc_dut.sv`` (full platform, used by the software, debug, and CVA6 reset
    flows), ``axi_adapter_dut.sv``, ``uart_sram_loader_dut.sv``, ``plic_dut.sv``,
-   ``gpio_dut.sv``, ``spi_dut.sv``, and ``mem_ss_bench_dut.sv``.
+   ``gpio_dut.sv``, ``spi_dut.sv``, ``crc_dut.sv``, ``i2c_dut.sv``, and ``mem_ss_bench_dut.sv``.
 -  **Self-checking SystemVerilog benches** (``make sv-tb``): ``tb_mem_ss.sv`` for
    ``soc_mem_ss`` and ``tb_axi_to_mem.sv`` for ``soc_axi_to_mem`` driving
    ``soc_mem_ss``. They report PASS or FAIL themselves and exit nonzero on failure.
 -  **cocotb tests:** ``test_smoke.py``, ``test_soc_sw.py``,
    ``test_debug_integration.py``, ``test_axi_adapters.py``,
    ``test_uart_sram_loader.py``, ``test_plic.py``, ``test_gpio.py``,
-   ``test_spi.py``, ``test_mem_ss_bench.py``, ``test_cva6_reset_isolation.py``, and ``test_core_reset.py``.
+   ``test_spi.py``, ``test_crc.py``, ``test_i2c.py``, ``test_mem_ss_bench.py``, ``test_cva6_reset_isolation.py``, and ``test_core_reset.py``.
 -  **TB-only monitors:** ``sim_ctrl_monitor.sv``, ``axi_sim_ctrl_monitor.sv``, and
    ``uart_apb_tx_monitor.sv``.
+-  **TB-only models:** ``i2c_memory_model.sv``, the memory on the I2C bus of ``soc_dut.sv``.
 -  **TB-only checkers:** ``obi_protocol_checker.sv``, instantiated in ``soc_dut.sv``
    on the core's instruction and data buses, and ``soc_axi_protocol_checker.sv``,
    instantiated in ``soc_dut.sv``, ``axi_adapter_dut.sv`` and ``tb_axi_to_mem.sv``
