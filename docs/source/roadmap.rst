@@ -23,7 +23,7 @@ for VeeR EL2 (AXKU5 only).
 Platform pieces:
 
 -  The generic ``soc_top`` has a smoke-simulation target and a cocotb
-   software-simulation flow that runs compiled C tests.
+   software-simulation flow that runs compiled C tests and boots Zephyr.
 -  The central AXI4 fabric routes core instruction, core data, and debug SBA
    traffic to the APB UART, debug module, CLINT, PLIC, and DMA-configuration
    targets, plus SBA's RAM access. RAM traffic from the CPUs and the iDMA
@@ -147,8 +147,8 @@ Software and validation flow:
    plus ``plic_smoke``, ``irq_state_smoke``, ``self_check``, ``timer_uart_smoke``,
    ``gpio_smoke``, ``spi_smoke``, ``crc_smoke`` and ``dma_smoke`` on all nine cores.
    That brings the software sweep to 81 runs using the prebuilt ``toolchain-v2``
-   toolchain. Zephyr is a candidate for further coverage. Vivado builds and
-   hardware acceptance still run locally.
+   toolchain. Zephyr boots on Ibex, CVA6 and SERV. Vivado builds and hardware
+   acceptance still run locally.
 
 Platform Architecture Direction
 -------------------------------
@@ -451,8 +451,8 @@ Software Ecosystem
 -  Define the missing RTOS-facing platform services explicitly before
    promoting any core to ``software.zephyr.status: supported``. This includes
    automated FPGA timer-smoke acceptance, Zephyr flash/debug runner
-   integration, a simulation acceptance path, and broader regression
-   coverage.
+   integration, and broader regression coverage. ``make sim-run-zephyr`` is
+   the simulation acceptance path.
 
 Longer-Term Direction
 ---------------------

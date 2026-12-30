@@ -268,3 +268,20 @@ jobs:
         run: |
           source ./sourceme.sh
           make -o deps-core sim-run-sw CORE="$CORE" SW_APP=dma_smoke SIM_TIMEOUT_CYCLES=8000000
+
+      # An RV32 core, the RV64 one, and one without external interrupts. Fetching
+      # only the pinned commits (about 120 MB) takes some 20 s, so it is not cached.
+      - name: Fetch Zephyr
+        if: contains(fromJSON('["ibex", "cva6", "serv"]'), matrix.core)
+        shell: bash
+        run: |
+          source ./sourceme.sh
+          make zephyr-init ZEPHYR_UPDATE_ARGS="--narrow --fetch-opt=--depth=1"
+          make zephyr-python-deps
+
+      - name: Boot Zephyr on ${{ matrix.core }}
+        if: contains(fromJSON('["ibex", "cva6", "serv"]'), matrix.core)
+        shell: bash
+        run: |
+          source ./sourceme.sh
+          make -o deps-core sim-run-zephyr CORE="$CORE"

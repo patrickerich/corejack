@@ -63,6 +63,7 @@ zephyr:
   # core (CONFIG_UART_INTERRUPT_DRIVEN). Every Zephyr core on the debug path has
   # an external interrupt input; SERV, the one loader-path Zephyr core, has none,
   # so its last line is the timer line. Revisit if that pairing changes.
+  # make sim-run-zephyr picks one of the two the same way.
   alive:
     debug: "PLIC external interrupt path is alive."
     loader: "Machine timer interrupt path is alive."

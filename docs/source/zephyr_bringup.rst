@@ -180,6 +180,37 @@ transmitter-empty interrupt and waits for it to arrive through the PLIC, the
 same event ``sw/c/plic_smoke`` uses. A missing interrupt prints a ``FAILED``
 line instead, which the acceptance check catches.
 
+Simulation
+----------
+
+``make sim-run-zephyr`` builds the demo app and boots it in the same Verilator
+model as ``make sim-run-sw`` (see :doc:`simulation`). It needs no board:
+
+.. code:: bash
+
+   make sim-run-zephyr CORE=ibex
+
+The run passes once the UART has printed all the lines above, in that order
+(on SERV without the last one). It fails if they have not appeared within
+``SIM_TIMEOUT_CYCLES``, for example because the kernel stopped.
+
+The image differs from the FPGA's only in the UART baud, which
+:repofile:`sw/zephyr/sim.overlay` raises to the fastest one the UART can send. It
+has its own build directory, ``corejack_hello-sim``, so the image for the board
+stays as it was.
+
+A run takes about 0.55 million cycles, or 1.15 million on SERV: 7 to 18 seconds
+of simulation on a busy workstation, plus the Zephyr build and, the first time,
+the model build. On Ibex the 10 ms ``k_sleep`` accounts for 425,000 of the 532,000
+cycles, because the app runs at 100 ticks per second and a sleep ends on a tick.
+At the board's 115200 baud, Ibex needs 942,000 cycles.
+
+CI runs it on Ibex, CVA6 and SERV. Its workspace holds only the pinned commits:
+
+.. code:: bash
+
+   make zephyr-init ZEPHYR_UPDATE_ARGS="--narrow --fetch-opt=--depth=1"
+
 Zephyr Shell
 ------------
 
@@ -444,7 +475,6 @@ following platform services must be validated or explicitly ruled out:
 -  automated FPGA timer-smoke acceptance coverage for every supported loading
    path
 -  Zephyr flash/debug runner integration
--  simulation acceptance path
 -  broader FPGA OpenOCD/GDB load/run acceptance path
 
 Debug-capable cores use the existing FPGA debug flow to load ``zephyr.elf`` into
