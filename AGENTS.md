@@ -181,8 +181,9 @@ than `ubuntu-latest`.
 | iDMA CSR | `0x0100_0000` | APB CSR leg; IRQ status W1C at `+0xF00` |
 | Accelerator (APB) | `0x0100_1000` | the block `soc_top.AccelType` selects in `corejack_accel_region`; default `soc_crc` |
 | CLINT | `0x0200_0000` | machine timer / software IRQ |
-| PLIC | `0x0C00_0000` | standard layout; src 1 = UART, src 2 = iDMA done, src 3 = GPIO, src 4 = SPI, src 5 = accelerator |
+| PLIC | `0x0C00_0000` | standard layout; src 1 = UART, src 2 = iDMA done, src 3 = GPIO, src 4 = SPI, src 5 = accelerator, src 6 = I2C |
 | UART (APB) | `0x1000_0000` | 16550, 115200 baud; sim_ctrl magic at `0x1000_2000` |
 | GPIO (APB) | `0x1000_1000` | `soc_gpio`; the board wrapper sets `NumGpio`: Arty 20, AXKU5 11 |
 | SPI (APB) | `0x1000_3000` | `soc_spi`, SiFive register layout; on Pmod JB (Arty), J8 pins 11-14 and the micro SD slot (AXKU5) |
+| I2C (APB) | `0x1000_4000` | `soc_i2c`, OpenCores register layout; not on board pins yet |
 | RAM | `0x8000_0000` | banked 64-bit SRAM (`soc_mem_ss`), board-sized |

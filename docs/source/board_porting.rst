@@ -214,6 +214,8 @@ The board wrapper should provide only board-specific adaptation:
    the board has a Zephyr devicetree, set ``ngpios`` there to the same number
 -  SPI pin wiring: chip select, MOSI, MISO and SCK. ``spi_smoke`` needs a wire
    between MOSI and MISO
+-  I2C: no board connects it to pins yet. Tie each input to the inverse of its output
+   enable, as the existing wrappers do, so that the controller sees an empty bus
 -  instantiation of the generic CoreJack SoC top
 -  pass-through of the ``CoreType`` parameter into the generic SoC
 

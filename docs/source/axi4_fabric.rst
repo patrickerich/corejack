@@ -35,13 +35,13 @@ five fabric targets:
 
 -  RAM through ``soc_axi_to_mem`` (debug SBA and any other fabric-routed RAM
    access)
--  UART, GPIO, SPI, the iDMA configuration window and the accelerator registers
+-  UART, GPIO, SPI, I2C, the iDMA configuration window and the accelerator registers
    through one ``soc_axi_to_apb``
 -  debug module register/ROM window through ``soc_axi_to_dm``
 -  CLINT (``rtl/platform/soc_clint.sv``) through ``soc_axi_to_reg``
 -  the PLIC (``rtl/platform/soc_plic.sv``) through a second ``soc_axi_to_reg``;
    it aggregates the platform interrupt sources (UART, the iDMA
-   completion interrupt, GPIO, SPI and the accelerator) onto each core's machine external
+   completion interrupt, GPIO, SPI, I2C and the accelerator) onto each core's machine external
    interrupt line, with the standard RISC-V PLIC register layout (see
    `Platform Interrupts <#platform-interrupts>`__)
 
@@ -106,12 +106,13 @@ PLIC                ``PlicBaseAddr``  ``0x0C000000`` ``0x00400000``
 UART                ``UartBaseAddr``  ``0x10000000`` ``0x00001000``
 GPIO                ``GpioBaseAddr``  ``0x10001000`` ``0x00001000``
 SPI                 ``SpiBaseAddr``   ``0x10003000`` ``0x00001000``
+I2C                 ``I2cBaseAddr``   ``0x10004000`` ``0x00001000``
 RAM                 ``RamBaseAddr``   ``0x80000000`` ``RamWords * 4``
 =================== ================= ============== ================
 
 The decode windows exclude the upper bound (``[base, base + size)``).
 ``make axi-addr-map-check`` checks for overlaps and verifies that only UART,
-GPIO, SPI, iDMA and the accelerator share a crossbar target.
+GPIO, SPI, I2C, iDMA and the accelerator share a crossbar target.
 
 The registers inside these windows are listed in :doc:`registers`.
 
@@ -121,9 +122,9 @@ The registers inside these windows are listed in :doc:`registers`.
 Shared APB bridge
 -----------------
 
-Independent crossbar rules route the UART, iDMA, GPIO, SPI and accelerator windows to
-target 1. The gaps between windows still reach the crossbar's decode error slave.
-The bridge serializes accesses to the five peripherals, so a UART wait
+Independent crossbar rules route the UART, iDMA, GPIO, SPI, I2C and accelerator
+windows to target 1. The gaps between windows still reach the crossbar's decode error slave.
+The bridge serializes accesses to the six peripherals, so a UART wait
 state can delay an iDMA register access. The iDMA data path continues to
 use its dedicated SRAM ports.
 
@@ -131,7 +132,8 @@ For each 32-bit transfer, ``soc_axi_to_apb`` subtracts the peripheral base
 address and selects the matching window. Only the selected peripheral sees
 ``PSEL`` and ``PENABLE`` and supplies ready, data and error responses.
 APB port 0 drives the UART, port 1 the iDMA, port 2 the GPIO, port 3 the SPI
-controller and port 4 the accelerator. The iDMA adapter converts these accesses to the register bus.
+controller, port 4 the accelerator and port 5 the I2C controller. The iDMA adapter
+converts these accesses to the register bus.
 
 Peripheral access widths
 ------------------------
@@ -264,6 +266,48 @@ Bare-metal software drives the controller through ``sw/c/common/spi.h``, and
 Zephyr has a driver, see :doc:`zephyr_bringup`.
 ``spi_smoke`` expects its own data back: the simulation feeds MOSI back to MISO,
 and a board needs a wire between the two pins.
+
+I2C
+---
+
+``soc_i2c`` is an I2C controller. Its registers have the layout of the OpenCores
+I2C controller, 32 bits apart, which SiFive's I2C uses as well, so existing drivers
+for those can use it. Software sends and receives one byte per command, and a command
+can include the START before the byte and the STOP after it. It never answers as a
+target.
+
+SCL runs at the SoC clock divided by ``5 * (prescaler + 1)``, less the time the line
+needs to rise and the few cycles until the controller sees it high. A prescaler for
+100 or 400 kHz meets the times that the I2C specification requires for that
+speed. The driver calculates it. Both inputs are synchronized and filtered: at
+400 kHz, pulses of up to 50 ns are removed, as the specification asks.
+
+The controller handles these conditions on the bus:
+
+-  A target may stretch the clock for as long as it likes. There is no timeout in
+   hardware: software that gives up clears ``CONTROL.enable``, which releases both
+   lines at once.
+-  Other controllers may share the bus. A START waits until the bus is free,
+   the clock follows the slower controller, and ``STATUS.arbitration_lost`` reports
+   that another one won.
+-  A target that was reset or interrupted halfway through a read can hold SDA low,
+   which blocks the bus. A ``read`` command with ``nack`` but without ``start`` sends nine
+   clock pulses to free it. Then send a ``stop``.
+
+Every command ends with ``STATUS.interrupt``, which raises PLIC source 6 if
+``CONTROL.interrupt_enable`` is set. Write ``clear_interrupt``, alone or with the
+next command, before completing the interrupt at the PLIC.
+
+``TXDATA`` and ``RXDATA`` share an address, and so do ``COMMAND`` and ``STATUS``: the first
+of each pair can only be written, the second only be read.
+
+Both lines are open-drain. ``soc_top`` has an input and an active-high output enable for each:
+while the enable is set, the pad pulls the line low, and otherwise a pull-up
+resistor pulls it high. The board wrappers do not connect them to pins yet.
+
+Bare-metal software drives the controller through ``sw/c/common/i2c.h``. ``i2c_smoke``
+writes and reads the 16-byte memory at address 0x50 that the simulation has on the
+bus. On a board it transfers no data: it only addresses a device that is not there.
 
 Accelerator socket
 ------------------
@@ -418,6 +462,8 @@ become PLIC sources instead of per-core wiring decisions:
 | 4         | SPI (a FIFO level beyond its watermark, enabled in ``IE``)                          |
 +-----------+-------------------------------------------------------------------------------------+
 | 5         | Accelerator (CRC: ``done`` or ``error`` in ``INTR_STATE``, if enabled)              |
++-----------+-------------------------------------------------------------------------------------+
+| 6         | I2C (a command has ended; clear the flag before completing at the PLIC)             |
 +-----------+-------------------------------------------------------------------------------------+
 
 Software drives it through ``sw/c/common/plic.h``; ``plic_smoke`` validates

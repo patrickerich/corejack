@@ -13,6 +13,7 @@
 #define PLIC_SRC_GPIO0  3u
 #define PLIC_SRC_SPI0   4u
 #define PLIC_SRC_ACCEL0 5u
+#define PLIC_SRC_I2C0   6u
 
 /* Set the priority of a source (0 disables it; the platform implements
  * priorities 0..7). */

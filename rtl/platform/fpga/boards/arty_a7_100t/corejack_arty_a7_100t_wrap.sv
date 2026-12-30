@@ -57,6 +57,9 @@ module corejack_arty_a7_100t_wrap #(
   logic [NumGpio-1:0] gpio_in;
   logic [NumGpio-1:0] gpio_out;
   logic [NumGpio-1:0] gpio_oe;
+  // The I2C controller has no pins yet: it sees its own lines, with pull-ups.
+  logic i2c_scl_oe;
+  logic i2c_sda_oe;
   soc_apb_req_t apb_req_unused;
   soc_apb_resp_t apb_rsp_unused;
 
@@ -129,6 +132,10 @@ module corejack_arty_a7_100t_wrap #(
     .spi_cs_o               (spi_cs),
     .spi_mosi_o             (spi_mosi),
     .spi_miso_i             (spi_miso),
+    .i2c_scl_i              (!i2c_scl_oe),
+    .i2c_scl_oe_o           (i2c_scl_oe),
+    .i2c_sda_i              (!i2c_sda_oe),
+    .i2c_sda_oe_o           (i2c_sda_oe),
     .jtag_tck_i             (jtag_tck),
     .jtag_tms_i             (jtag_tms),
     .jtag_trst_ni           (jtag_trst_n),

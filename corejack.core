@@ -131,6 +131,9 @@ filesets:
       - rtl/generated/soc_spi_regs_pkg.sv
       - rtl/generated/soc_spi_regs.sv
       - rtl/platform/soc_spi.sv
+      - rtl/generated/soc_i2c_regs_pkg.sv
+      - rtl/generated/soc_i2c_regs.sv
+      - rtl/platform/soc_i2c.sv
       - rtl/generated/soc_crc_regs_pkg.sv
       - rtl/generated/soc_crc_regs.sv
       - rtl/platform/soc_crc.sv
@@ -170,6 +173,7 @@ filesets:
       - tb/axi_sim_ctrl_monitor.sv
       - tb/obi_protocol_checker.sv
       - tb/soc_axi_protocol_checker.sv
+      - tb/i2c_memory_model.sv
       - tb/soc_dut.sv
     file_type: systemVerilogSource
 
@@ -253,6 +257,19 @@ filesets:
   tb_spi_cocotb:
     files:
       - tb/test_spi.py : {file_type : user, copyto : .}
+
+  tb_i2c_sv:
+    files:
+      - rtl/pkg/soc_bus_pkg.sv
+      - rtl/generated/soc_i2c_regs_pkg.sv
+      - rtl/generated/soc_i2c_regs.sv
+      - rtl/platform/soc_i2c.sv
+      - tb/i2c_dut.sv
+    file_type: systemVerilogSource
+
+  tb_i2c_cocotb:
+    files:
+      - tb/test_i2c.py : {file_type : user, copyto : .}
 
   tb_crc_sv:
     files:
@@ -605,6 +622,23 @@ targets:
       - lint_waivers
       - sim_public
     toplevel: spi_dut
+
+  i2c-sim:
+    flow: sim
+    flow_options:
+      tool: verilator
+      cocotb_module: test_i2c
+      timescale: 1ns/1ps
+      verilator_options:
+        - trace_fst ? (--trace-fst --trace-structs)
+        - trace_vcd ? (--trace --trace-structs)
+    filesets:
+      - common_deps
+      - tb_i2c_sv
+      - tb_i2c_cocotb
+      - lint_waivers
+      - sim_public
+    toplevel: i2c_dut
 
   crc-sim:
     flow: sim

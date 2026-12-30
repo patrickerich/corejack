@@ -136,6 +136,24 @@ module soc_dut #(
   // MOSI connected to MISO, as spi_smoke needs it.
   logic spi_data;
 
+  // I2C lines with pull-ups, and the memory that i2c_smoke uses.
+  logic i2c_scl;
+  logic i2c_sda;
+  logic i2c_scl_oe;
+  logic i2c_sda_oe;
+  logic i2c_target_sda_oe;
+
+  assign i2c_scl = !i2c_scl_oe;
+  assign i2c_sda = !i2c_sda_oe && !i2c_target_sda_oe;
+
+  i2c_memory_model i_i2c_memory (
+    .clk_i(clk_i),
+    .rst_ni(rst_ni),
+    .scl_i(i2c_scl),
+    .sda_i(i2c_sda),
+    .sda_oe_o(i2c_target_sda_oe)
+  );
+
   soc_top #(
     .CoreType(SocCoreType),
     .RamWords(RamWords),
@@ -158,6 +176,10 @@ module soc_dut #(
     .spi_cs_o(),
     .spi_mosi_o(spi_data),
     .spi_miso_i(spi_data),
+    .i2c_scl_i(i2c_scl),
+    .i2c_scl_oe_o(i2c_scl_oe),
+    .i2c_sda_i(i2c_sda),
+    .i2c_sda_oe_o(i2c_sda_oe),
 `ifdef DEBUG_TEST_HOOKS
     .jtag_tck_i(dbg_jtag_tck),
     .jtag_tms_i(dbg_jtag_tms),
