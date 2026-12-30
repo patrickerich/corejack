@@ -303,11 +303,45 @@ of each pair can only be written, the second only be read.
 
 Both lines are open-drain. ``soc_top`` has an input and an active-high output enable for each:
 while the enable is set, the pad pulls the line low, and otherwise a pull-up
-resistor pulls it high. The board wrappers do not connect them to pins yet.
+resistor pulls it high.
+
+.. list-table:: I2C pins on the boards
+   :header-rows: 1
+
+   * - Board
+     - Connected to
+     - SCL
+     - SDA
+     - Pull-ups
+   * - Arty A7-100T
+     - header J3
+     - ``SCL``
+     - ``SDA``
+     - on the board
+   * - AXKU5
+     - EEPROM 24LC04 (addresses 0x50 to 0x57) and real-time clock DS1338 (0x68)
+     - on the board
+     - on the board
+     - on the board
+   * - AXKU5
+     - temperature sensor LM75A (0x48)
+     - on the board
+     - on the board
+     - on the board
+   * - AXKU5
+     - header J8
+     - pin 15
+     - pin 16
+     - add your own
+
+The pins use 3.3 V signals; a 5 V device needs a level shifter. On the AXKU5 the three
+pin pairs form one bus: the wrapper pulls all of them low together, and reads a line
+as low if any of its pins is low. A device on J8 therefore needs an address that
+the devices on the board do not use, and resistors of about 2.2 to 4.7 kOhm from both
+lines to 3.3 V. The EEPROM and the clock share their pins with the camera connector.
 
 Bare-metal software drives the controller through ``sw/c/common/i2c.h``. ``i2c_smoke``
-writes and reads the 16-byte memory at address 0x50 that the simulation has on the
-bus. On a board it transfers no data: it only addresses a device that is not there.
+tests it with the devices that each board has, see :doc:`fpga_sw_flow`.
 
 Accelerator socket
 ------------------

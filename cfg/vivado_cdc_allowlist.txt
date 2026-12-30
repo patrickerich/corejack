@@ -9,7 +9,7 @@
 # the RTL or add an entry here with the reason.
 #
 # CoreJack's own RTL runs on the single SoC clock, so every reviewed crossing
-# below belongs to the JTAG debug transport or to an asynchronous GPIO input.
+# below belongs to the JTAG debug transport or to an asynchronous GPIO or I2C input.
 
 # riscv-dbg's DMI crossing between the JTAG TCK and SoC clocks (dmi_cdc):
 # common_cells cdc_2phase_clearable, a two-phase handshake whose data registers
@@ -40,6 +40,14 @@ CDC-3  gpio_header*  *.i_gpio/gen_pins*.gen_sync.i_sync/*
 CDC-3  btn*          *.i_gpio/gen_pins*.gen_sync.i_sync/*
 CDC-3  sw*           *.i_gpio/gen_pins*.gen_sync.i_sync/*
 CDC-3  key*          *.i_gpio/gen_pins*.gen_sync.i_sync/*
+
+# I2C inputs: SCL and SDA each pass their own two-stage ASYNC_REG synchronizer in
+# soc_i2c, followed by a filter that wants three equal samples. A device has to
+# keep SDA stable around the edges of SCL, so the two need not stay aligned.
+# The AXKU5 wrapper ANDs three pins in front of each synchronizer; the filter also
+# removes the glitches that this can cause.
+CDC-3  i2c_scl*  *.i_i2c/i_scl_sync/*
+CDC-3  i2c_sda*  *.i_i2c/i_sda_sync/*
 
 # The board reset input into the wrapper's reset synchronizer has no entry:
 # with ASYNC_REG on both synchronizer flops, report_cdc does not report it. A

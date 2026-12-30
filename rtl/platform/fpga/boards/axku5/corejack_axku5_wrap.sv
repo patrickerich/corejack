@@ -24,6 +24,10 @@ module corejack_axku5_wrap #(
   output logic       sd_mosi,
   input  logic       sd_miso,
   output logic       sd_sck,
+  // I2C: 0 = J8 pins 15 and 16, 1 = EEPROM and clock, 2 = temperature sensor. Wires because
+  // they are bidirectional.
+  inout  wire  [2:0] i2c_scl,
+  inout  wire  [2:0] i2c_sda,
   output logic       uart_tx,
   input  logic       uart_rx,
   input  logic       jtag_tck,
@@ -43,6 +47,8 @@ module corejack_axku5_wrap #(
   localparam int unsigned NumGpio = 11;
   // SPI chip select 0: header, 1: micro SD slot.
   localparam int unsigned NumSpiCs = 2;
+  // Pin pairs that together form the I2C bus.
+  localparam int unsigned NumI2cPairs = 3;
 
   logic clk_in_200;
   logic clk_in_200_buf;
@@ -62,7 +68,8 @@ module corejack_axku5_wrap #(
   logic [NumGpio-1:0] gpio_in;
   logic [NumGpio-1:0] gpio_out;
   logic [NumGpio-1:0] gpio_oe;
-  // The I2C controller has no pins yet: it sees its own lines, with pull-ups.
+  logic [NumI2cPairs-1:0] i2c_scl_in;
+  logic [NumI2cPairs-1:0] i2c_sda_in;
   logic i2c_scl_oe;
   logic i2c_sda_oe;
   logic [NumSpiCs-1:0] soc_spi_cs;
@@ -147,9 +154,9 @@ module corejack_axku5_wrap #(
     .spi_cs_o               (soc_spi_cs),
     .spi_mosi_o             (soc_spi_mosi),
     .spi_miso_i             (soc_spi_miso),
-    .i2c_scl_i              (!i2c_scl_oe),
+    .i2c_scl_i              (&i2c_scl_in),
     .i2c_scl_oe_o           (i2c_scl_oe),
-    .i2c_sda_i              (!i2c_sda_oe),
+    .i2c_sda_i              (&i2c_sda_in),
     .i2c_sda_oe_o           (i2c_sda_oe),
     .jtag_tck_i             (jtag_tck),
     .jtag_tms_i             (jtag_tms),
@@ -185,6 +192,23 @@ module corejack_axku5_wrap #(
   assign sd_sck       = soc_spi_sck;
   assign sd_mosi      = soc_spi_mosi;
   assign soc_spi_miso = soc_spi_cs[1] ? spi_miso : sd_miso;
+
+  // I2C lines are open-drain: pull them low or let go. The pin pairs behave as one
+  // bus: the controller pulls all of them low, and sees a line low if any pair is.
+  for (genvar i = 0; i < NumI2cPairs; i++) begin : gen_i2c
+    IOBUF i_scl_iobuf (
+      .I  (1'b0),
+      .O  (i2c_scl_in[i]),
+      .T  (~i2c_scl_oe),
+      .IO (i2c_scl[i])
+    );
+    IOBUF i_sda_iobuf (
+      .I  (1'b0),
+      .O  (i2c_sda_in[i]),
+      .T  (~i2c_sda_oe),
+      .IO (i2c_sda[i])
+    );
+  end
 
   // Stable board status:
   // led[0]: SoC reset released,
