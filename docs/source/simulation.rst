@@ -206,7 +206,7 @@ use the default limit of one million. These commands reproduce the ten checks fo
 The Ibex, CVA6 and SERV jobs then run ``sim-run-zephyr``. They cover RV32, RV64
 and the polled UART of a core without an external interrupt input. They fetch only
 the pinned Zephyr commits, not the history; see :doc:`zephyr_bringup`. Ibex and CVA6
-also run the test of the Zephyr CRC driver.
+also run the tests of the Zephyr CRC and I2C drivers.
 
 SERV and PicoRV32 exercise PLIC, GPIO, SPI, accelerator and I2C polling and DMA transfers. Cores with an
 external interrupt input also check interrupt masking and delivery. See

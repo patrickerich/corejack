@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: Apache-2.0
+
+description: |
+  CoreJack I2C controller (rtl/platform/soc_i2c.sv). clock-frequency is the speed
+  of the bus: 100000 or 400000. The driver polls, so there is no interrupts
+  property.
+
+compatible: "corejack,i2c"
+
+include: [i2c-controller.yaml, base.yaml]
+
+properties:
+  reg:
+    required: true
+
+  clock-frequency:
+    default: 100000
+
+  input-clock-frequency:
+    type: int
+    required: true
+    description: Frequency of the SoC clock in Hz, from which the bus clock is derived

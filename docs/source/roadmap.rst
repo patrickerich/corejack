@@ -303,8 +303,8 @@ The first system IP has landed:
    has a driver. It was written for CoreJack so that its timing follows
    the I2C specification at each speed and its lines are filtered. Validated by
    ``i2c-sim`` and the ``i2c_smoke`` app. The Arty connects it to header J3, and the
-   AXKU5 to its EEPROM, real-time clock, temperature sensor and header J8. A Zephyr
-   driver comes next.
+   AXKU5 to its EEPROM, real-time clock, temperature sensor and header J8; see
+   :doc:`zephyr_bringup` for Zephyr.
 -  **Example accelerator - integrated**: ``soc_crc`` (``rtl/platform/soc_crc.sv``)
    calculates the CRC-32 of a buffer in RAM, on PLIC source 5 and its own
    ``soc_mem_ss`` ports. It shows what an accelerator needs in CoreJack and stays

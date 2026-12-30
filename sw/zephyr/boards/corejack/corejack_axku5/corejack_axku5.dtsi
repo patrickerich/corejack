@@ -4,6 +4,7 @@
  */
 
 #include <zephyr/dt-bindings/gpio/gpio.h>
+#include <zephyr/dt-bindings/i2c/i2c.h>
 #include <zephyr/dt-bindings/input/input-event-codes.h>
 
 / {
@@ -72,5 +73,30 @@
 			compatible = "zephyr,sdmmc-disk";
 			disk-name = "SD";
 		};
+	};
+};
+
+/*
+ * One bus on the board and J8 pins 15 (SCL) and 16 (SDA). The board also has a
+ * DS1338 clock at address 0x68. It is not described here, because Zephyr's driver
+ * for the similar DS1307 does not store the month in the way these clocks need.
+ */
+&i2c0 {
+	status = "okay";
+	clock-frequency = <I2C_BITRATE_FAST>;
+
+	temp0: temperature-sensor@48 {
+		compatible = "lm75";
+		reg = <0x48>;
+	};
+
+	/* 24LC04: two blocks of 256 bytes, the second one at address 0x51. */
+	eeprom0: eeprom@50 {
+		compatible = "atmel,at24";
+		reg = <0x50>;
+		size = <512>;
+		pagesize = <16>;
+		address-width = <8>;
+		timeout = <5>;
 	};
 };

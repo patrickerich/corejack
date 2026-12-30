@@ -24,6 +24,13 @@ if(CONFIG_SPI AND CONFIG_DT_HAS_COREJACK_SPI_ENABLED)
   zephyr_include_directories(${ZEPHYR_BASE}/drivers/spi)
 endif()
 
+# CoreJack's I2C driver, built when the app enables I2C. It uses the i2c-priv.h that
+# is private to Zephyr's own drivers.
+if(CONFIG_I2C AND CONFIG_DT_HAS_COREJACK_I2C_ENABLED)
+  zephyr_sources(${CMAKE_CURRENT_LIST_DIR}/../../../drivers/i2c/i2c_corejack.c)
+  zephyr_include_directories(${ZEPHYR_BASE}/drivers/i2c)
+endif()
+
 # CoreJack's CRC driver, built when the app enables CRC.
 if(CONFIG_CRC_DRIVER AND CONFIG_DT_HAS_COREJACK_CRC_ENABLED)
   zephyr_sources(${CMAKE_CURRENT_LIST_DIR}/../../../drivers/crc/crc_corejack.c)
