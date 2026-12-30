@@ -31,6 +31,7 @@ WINDOWS = {
     "gpio": "Gpio",
     "spi": "Spi",
     "i2c": "I2c",
+    "timer": "Timer",
 }
 # Devicetree node name -> RDL block and register at the node's address.
 DTS_NODES = {
@@ -49,10 +50,19 @@ UART_DIVISOR = {"dll", "dlm"}
 
 
 def load_blocks() -> dict[str, AddrmapNode]:
+    """Return the blocks by name; of an array of equal blocks, the first one."""
     compiler = RDLCompiler()
     compiler.compile_file(str(ROOT / "rdl/corejack.rdl"), incl_search_paths=[str(ROOT / "rdl")])
     top = compiler.elaborate().top
-    return {block.inst_name: block for block in top.children()}
+    blocks: dict[str, AddrmapNode] = {}
+    for block in top.children(unroll=True):
+        blocks.setdefault(block.inst_name, block)
+    return blocks
+
+
+def extent(block: AddrmapNode) -> int:
+    """Return the bytes from the start of a block, or an array of blocks, to its end."""
+    return block.size + ((block.n_elements - 1) * block.array_stride if block.is_array else 0)
 
 
 def offsets(block: AddrmapNode) -> dict[str, int]:
@@ -82,7 +92,7 @@ def check_soc_top(blocks: dict[str, AddrmapNode], soc_top: Path) -> list[str]:
         {name: values[f"{prefix}BaseAddr"] for name, prefix in WINDOWS.items()},
     )
     for name, prefix in WINDOWS.items():
-        if blocks[name].size > values[f"{prefix}Size"]:
+        if extent(blocks[name]) > values[f"{prefix}Size"]:
             errors.append(f"{name}: registers do not fit the {prefix}Size window")
     sources = blocks["plic"].get_child_by_name("priority").n_elements - 1
     if sources != values["PlicNumSources"]:

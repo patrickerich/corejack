@@ -107,7 +107,8 @@ def main() -> int:
             return 1
         windows.append((idx, start, end, base_name.removesuffix("BaseAddr").lower()))
 
-    # UART, DMA, GPIO, SPI, I2C and accelerator have distinct windows on the same APB bridge.
+    # UART, DMA, GPIO, SPI, I2C, timers and accelerator have distinct windows on the same
+    # APB bridge.
     # Every other target still owns exactly one window.
     ports = values.get("FabricAxiPorts", 0)
     indices = {idx for idx, *_ in windows}
@@ -115,9 +116,10 @@ def main() -> int:
         print("ERROR: AXI address rules do not cover the configured targets", file=sys.stderr)
         return 1
     apb = [name for idx, _, _, name in windows if idx == 1]
-    if sorted(apb) != ["accel", "dma", "gpio", "i2c", "spi", "uart"] or len(windows) != ports + 5:
+    expected = ["accel", "dma", "gpio", "i2c", "spi", "timer", "uart"]
+    if sorted(apb) != expected or len(windows) != ports + 6:
         print(
-            "ERROR: only UART, DMA, GPIO, SPI, I2C and accelerator may share AXI target 1",
+            "ERROR: only UART, DMA, GPIO, SPI, I2C, timers and accelerator may share AXI target 1",
             file=sys.stderr,
         )
         return 1

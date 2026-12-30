@@ -158,6 +158,7 @@ module corejack_axku5_wrap #(
     .i2c_scl_oe_o           (i2c_scl_oe),
     .i2c_sda_i              (&i2c_sda_in),
     .i2c_sda_oe_o           (i2c_sda_oe),
+    .pwm_o                  (),
     .jtag_tck_i             (jtag_tck),
     .jtag_tms_i             (jtag_tms),
     .jtag_trst_ni           (jtag_trst_n),

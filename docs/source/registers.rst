@@ -35,9 +35,10 @@ Compare those with the RTL by hand when a dependency is updated.
 Generated Register RTL
 ----------------------
 
-The GPIO, SPI, I2C and CRC registers in ``rtl/generated/`` are generated from
+The GPIO, SPI, I2C, timer and CRC registers in ``rtl/generated/`` are generated from
 :repofile:`rdl/platform/gpio.rdl`, :repofile:`rdl/platform/spi.rdl`,
-:repofile:`rdl/platform/i2c.rdl` and :repofile:`rdl/platform/crc.rdl` with PeakRDL-regblock. New CoreJack-owned
+:repofile:`rdl/platform/i2c.rdl`, :repofile:`rdl/platform/timer.rdl` and
+:repofile:`rdl/platform/crc.rdl` with PeakRDL-regblock. New CoreJack-owned
 peripherals start this way. All other blocks keep their own RTL, so their
 description has to be changed together with it. Add a new block to
 ``REGISTER_RTL_BLOCKS`` in :repofile:`mk/project.mk`.
@@ -45,7 +46,8 @@ description has to be changed together with it. Add a new block to
 The generated module holds the address decoding, the APB port and the plain
 read/write registers. The behavior around it is hand-written, in
 :repofile:`rtl/platform/soc_gpio.sv`, :repofile:`rtl/platform/soc_spi.sv`,
-:repofile:`rtl/platform/soc_i2c.sv` and :repofile:`rtl/platform/soc_crc.sv`.
+:repofile:`rtl/platform/soc_i2c.sv`, :repofile:`rtl/platform/soc_timer_unit.sv` and
+:repofile:`rtl/platform/soc_crc.sv`.
 Do not edit the generated files.
 
 Describe a register as ``external`` if hardware and software can change it in
@@ -54,7 +56,7 @@ flags. PeakRDL-regblock decides between hardware and software for the field as a
 whole: an event on one pin would then discard the clear of another. The GPIO
 interrupt flags are ``external`` for this reason, and ``soc_gpio`` holds them. So
 are registers whose access has a side effect, such as the SPI FIFOs or the I2C command. Flags that are
-separate one-bit fields, such as those of the CRC block, do not need it.
+separate one-bit fields, such as those of the CRC block and the timers, do not need it.
 
 Using The Header
 ----------------
@@ -62,7 +64,8 @@ Using The Header
 ``corejack_regs.h`` has macros only, so C and assembly can both include it. For
 every block it defines ``COREJACK_<BLOCK>_BASE_ADDR``. For every register it
 defines an ``_OFFSET``, and for every field a ``_MASK`` and a ``_SHIFT``. The
-offset of a register array takes the index as an argument.
+offset of a register array takes the index as an argument, and so does the base address
+of a block that exists several times, such as the timers.
 
 PeakRDL can also generate a header with C structs. CoreJack does not use it,
 because the structs are packed: GCC then splits a 32-bit access through a pointer

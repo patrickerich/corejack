@@ -2,12 +2,13 @@
 //
 // rtl/platform/soc_plic.sv. NumSources is soc_top's PlicNumSources.
 
-addrmap plic #(longint unsigned NumSources = 6) {
+addrmap plic #(longint unsigned NumSources = 10) {
   name = "Platform interrupt controller (PLIC)";
   desc = "Standard RISC-V PLIC layout with one M-mode context. Source 1 is the UART,
           source 2 the iDMA completion flag, source 3 the GPIO block, source 4 the SPI
-          controller, source 5 the accelerator and source 6 the I2C controller. Write whole
-          32-bit words: a partial write returns an error and changes nothing.";
+          controller, source 5 the accelerator, source 6 the I2C controller and sources 7 to 10
+          are timers 0 to 3. Write whole 32-bit words: a partial write returns an error and
+          changes nothing.";
 
   default regwidth = 32;
   default sw = rw;

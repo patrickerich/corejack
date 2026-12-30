@@ -35,14 +35,14 @@ five fabric targets:
 
 -  RAM through ``soc_axi_to_mem`` (debug SBA and any other fabric-routed RAM
    access)
--  UART, GPIO, SPI, I2C, the iDMA configuration window and the accelerator registers
+-  UART, GPIO, SPI, I2C, the timers, the iDMA configuration window and the accelerator registers
    through one ``soc_axi_to_apb``
 -  debug module register/ROM window through ``soc_axi_to_dm``
 -  CLINT (``rtl/platform/soc_clint.sv``) through ``soc_axi_to_reg``
 -  the PLIC (``rtl/platform/soc_plic.sv``) through a second ``soc_axi_to_reg``;
    it aggregates the platform interrupt sources (UART, the iDMA
-   completion interrupt, GPIO, SPI, I2C and the accelerator) onto each core's machine external
-   interrupt line, with the standard RISC-V PLIC register layout (see
+   completion interrupt, GPIO, SPI, I2C, the timers and the accelerator) onto each core's
+   machine external interrupt line, with the standard RISC-V PLIC register layout (see
    `Platform Interrupts <#platform-interrupts>`__)
 
 The crossbar runs with ``LatencyMode = CUT_ALL_AX`` (registered AW/AR channels
@@ -107,12 +107,13 @@ UART                ``UartBaseAddr``  ``0x10000000`` ``0x00001000``
 GPIO                ``GpioBaseAddr``  ``0x10001000`` ``0x00001000``
 SPI                 ``SpiBaseAddr``   ``0x10003000`` ``0x00001000``
 I2C                 ``I2cBaseAddr``   ``0x10004000`` ``0x00001000``
+Timers              ``TimerBaseAddr`` ``0x10005000`` ``0x00001000``
 RAM                 ``RamBaseAddr``   ``0x80000000`` ``RamWords * 4``
 =================== ================= ============== ================
 
 The decode windows exclude the upper bound (``[base, base + size)``).
 ``make axi-addr-map-check`` checks for overlaps and verifies that only UART,
-GPIO, SPI, I2C, iDMA and the accelerator share a crossbar target.
+GPIO, SPI, I2C, the timers, iDMA and the accelerator share a crossbar target.
 
 The registers inside these windows are listed in :doc:`registers`.
 
@@ -122,9 +123,9 @@ The registers inside these windows are listed in :doc:`registers`.
 Shared APB bridge
 -----------------
 
-Independent crossbar rules route the UART, iDMA, GPIO, SPI, I2C and accelerator
+Independent crossbar rules route the UART, iDMA, GPIO, SPI, I2C, timer and accelerator
 windows to target 1. The gaps between windows still reach the crossbar's decode error slave.
-The bridge serializes accesses to the six peripherals, so a UART wait
+The bridge serializes accesses to the seven peripherals, so a UART wait
 state can delay an iDMA register access. The iDMA data path continues to
 use its dedicated SRAM ports.
 
@@ -132,8 +133,8 @@ For each 32-bit transfer, ``soc_axi_to_apb`` subtracts the peripheral base
 address and selects the matching window. Only the selected peripheral sees
 ``PSEL`` and ``PENABLE`` and supplies ready, data and error responses.
 APB port 0 drives the UART, port 1 the iDMA, port 2 the GPIO, port 3 the SPI
-controller, port 4 the accelerator and port 5 the I2C controller. The iDMA adapter
-converts these accesses to the register bus.
+controller, port 4 the accelerator, port 5 the I2C controller and port 6 the timers. The iDMA
+adapter converts these accesses to the register bus.
 
 Peripheral access widths
 ------------------------
@@ -343,6 +344,39 @@ lines to 3.3 V. The EEPROM and the clock share their pins with the camera connec
 Bare-metal software drives the controller through ``sw/c/common/i2c.h``. ``i2c_smoke``
 tests it with the devices that each board has, see :doc:`fpga_sw_flow`.
 
+Timers and PWM
+--------------
+
+``soc_timer`` holds the timers. ``NumTimers`` in ``soc_top`` sets how many there are, from 1 to
+4 with a default of 4, and each has its own PWM output and interrupt. The registers
+of a timer have the layout of AMD's AXI Timer, for which Zephyr and Linux have drivers.
+Timer ``n`` is at offset ``n * 0x100``. The CLINT keeps the core's own timer
+interrupt, which Zephyr uses for its clock.
+
+Each timer has two 32-bit counters that run at the SoC clock:
+
+-  As a **timer**, each counter raises an event periodically or once. The time between
+   periodic events is the load value plus 2 clock cycles, up to 171 seconds at 25 MHz.
+-  As a **PWM output**, counter 0 sets the period and counter 1 the high time, also with 2
+   clock cycles added. The output is a flip-flop, so it has no glitches.
+
+A running PWM output takes new load values over when a period starts, and never cuts off a
+pulse. A high time equal to the period gives 0 %, and a longer one gives 100 %.
+Software that changes both the period and the high time writes two registers. If a period starts in
+between, that one has the new length and the old high time.
+
+An event sets ``CONTROL.interrupt`` of its counter, and raises the interrupt of the timer if
+``interrupt_enable`` is set. Write 1 to the flag before completing the interrupt at the
+PLIC.
+
+These parts of the AXI Timer are left out: the capture inputs, the 64-bit mode and the freeze
+input. ``CONTROL.enable_all`` always reads 0. A driver that writes back what it has read
+therefore cannot start the other counter by accident.
+
+Bare-metal software uses the timers through ``sw/c/common/timer.h``, and ``timer_smoke``
+tests them, see :doc:`fpga_sw_flow`. The PWM outputs are not connected to pins on the boards
+yet, and Zephyr does not use the timers yet.
+
 Accelerator socket
 ------------------
 
@@ -498,6 +532,9 @@ become PLIC sources instead of per-core wiring decisions:
 | 5         | Accelerator (CRC: ``done`` or ``error`` in ``INTR_STATE``, if enabled)              |
 +-----------+-------------------------------------------------------------------------------------+
 | 6         | I2C (a command has ended; clear the flag before completing at the PLIC)             |
++-----------+-------------------------------------------------------------------------------------+
+| 7 to 10   | Timers 0 to 3 (an event of either counter; clear its flag before completing at the  |
+|           | PLIC)                                                                               |
 +-----------+-------------------------------------------------------------------------------------+
 
 Software drives it through ``sw/c/common/plic.h``; ``plic_smoke`` validates

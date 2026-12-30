@@ -96,6 +96,10 @@ sources:
     - rtl/generated/soc_i2c_regs_pkg.sv
     - rtl/generated/soc_i2c_regs.sv
     - rtl/platform/soc_i2c.sv
+    - rtl/generated/soc_timer_regs_pkg.sv
+    - rtl/generated/soc_timer_regs.sv
+    - rtl/platform/soc_timer_unit.sv
+    - rtl/platform/soc_timer.sv
     - rtl/generated/soc_crc_regs_pkg.sv
     - rtl/generated/soc_crc_regs.sv
     - rtl/platform/soc_crc.sv

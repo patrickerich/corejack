@@ -48,6 +48,7 @@ module smoke_dut (
     .i2c_scl_oe_o(),
     .i2c_sda_i(1'b1),
     .i2c_sda_oe_o(),
+    .pwm_o(),
     .jtag_tck_i(1'b0),
     .jtag_tms_i(1'b0),
     .jtag_trst_ni(1'b0),

@@ -175,7 +175,7 @@ Being honest about scope avoids future surprises:
    and broader regression coverage are explicit follow-up work — see
    :doc:`zephyr_bringup`.
 -  **You want a large peripheral library.** CoreJack ships exactly what
-   the platform needs (APB UART, GPIO, SPI, I2C, CLINT, PLIC, banked SRAM, debug, the
+   the platform needs (APB UART, GPIO, SPI, I2C, timers, CLINT, PLIC, banked SRAM, debug, the
    iDMA system DMA and an example accelerator). LiteX is
    much better suited if peripheral variety is the point.
 -  **You want generator-driven RTL.** CoreJack favours explicit,

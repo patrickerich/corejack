@@ -324,6 +324,17 @@ Its data transfers depend on what is on the bus:
    app then plays an I2C device itself through GPIO 0 and 1, at 1 kHz. Without the
    wires it skips this part.
 
+``timer_smoke`` compares the timers with the CLINT's clock, and checks that each one reaches its
+own PLIC source. On cores with an external interrupt, it also takes periodic interrupts:
+
+.. code:: bash
+
+   make sim-run-sw SW_APP=timer_smoke
+
+SERV needs ``SIM_TIMEOUT_CYCLES=8000000`` here as well. The app also measures the PWM output of
+timer 0 through GPIO 2. The simulation connects the two. The boards have no pin for the
+output yet, so the app skips this part there.
+
 ``timer_uart_smoke`` takes one CLINT machine-timer interrupt. On CV32E40X
 and CVW it first checks that ``rdtime`` and ``rdtimeh`` track the memory-mapped
 counter, temporarily writing a nonzero high word and then restoring it.
@@ -419,7 +430,7 @@ the following command.
 
    make fpga-accept BOARD=arty_a7_100t UART_DEV="$UART_DEV" \
      FPGA_ACCEPT_CORES="ibex cvw cva6" \
-     FPGA_ACCEPT_APPS="hello_world dma_smoke plic_smoke gpio_smoke spi_smoke crc_smoke i2c_smoke"
+     FPGA_ACCEPT_APPS="hello_world dma_smoke plic_smoke gpio_smoke spi_smoke crc_smoke i2c_smoke timer_smoke"
 
 Omit ``FPGA_ACCEPT_CORES`` for the board's full supported set. For one
 core, ``make fpga-debug-accept CORE=ibex`` accepts the same application list.
@@ -448,7 +459,7 @@ use the helper directly. Its ``--app`` option also accepts comma-separated names
 .. code:: bash
 
    bin/fpga_debug_acceptance.sh --board arty_a7_100t --cores ibex --uart "$UART_DEV" \
-     --app hello_world,dma_smoke,plic_smoke,gpio_smoke,spi_smoke,crc_smoke,i2c_smoke \
+     --app hello_world,dma_smoke,plic_smoke,gpio_smoke,spi_smoke,crc_smoke,i2c_smoke,timer_smoke \
      --skip-sim --skip-bit
 
 For an existing build in a custom directory, pass the same work root
@@ -460,7 +471,7 @@ the bitstream path using that directory.
    FPGA_WORK_ROOT="$PWD/build/custom/arty_a7_100t/ibex" \
      bin/fpga_debug_acceptance.sh --board arty_a7_100t --cores ibex \
        --uart "$UART_DEV" \
-       --app hello_world,dma_smoke,plic_smoke,gpio_smoke,spi_smoke,crc_smoke,i2c_smoke \
+       --app hello_world,dma_smoke,plic_smoke,gpio_smoke,spi_smoke,crc_smoke,i2c_smoke,timer_smoke \
        --skip-sim --skip-bit
 
 .. _bench-smoke-csv:
