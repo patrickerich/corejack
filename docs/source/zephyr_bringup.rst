@@ -41,9 +41,10 @@ Initial Target
    ``mtimecmp`` at ``0x02004000``
 -  Zephyr timer frequency: ``12.5 MHz``
 -  PLIC: ``0x0C000000`` (``sifive,plic-1.0.0``, machine external interrupt 11),
-   sources 1 = UART, 2 = iDMA completion, 3 = GPIO, 4 = SPI,
-   5 = accelerator (neither used by its driver) and 6 = I2C (no driver yet); the console UART is interrupt-driven through it. SERV has no external
-   interrupt input, so its devicetree disables the PLIC and its UART stays polled.
+   sources 1 = UART, 2 = iDMA completion, 3 = GPIO, 4 = SPI, 5 = accelerator and
+   6 = I2C (the drivers of the last three do not use it); the console UART is
+   interrupt-driven through it. SERV has no external interrupt
+   input, so its devicetree disables the PLIC and its UART stays polled.
 
 The Zephyr app uses out-of-tree board and SoC definitions. This follows
 Zephyr's current hardware model, where board and SoC metadata are kept in
@@ -423,6 +424,52 @@ On SERV, run both tests with ``make fpga-uart-load-zephyr`` and add
 ``-DCONFIG_SYS_CLOCK_TICKS_PER_SEC=100`` to ``ZEPHYR_EXTRA_ARGS``.
 ``spi_loopback`` also needs ``-DCONFIG_SPI_IDEAL_TRANSFER_DURATION_SCALING=400``
 there, because it checks how long a transfer takes.
+
+I2C
+---
+
+The I2C controller is the devicetree node ``i2c0`` (``corejack,i2c``), driven by
+:repofile:`sw/zephyr/drivers/i2c/i2c_corejack.c`. The driver is built only into apps
+that set ``CONFIG_I2C=y``, and offers the standard Zephyr I2C API. A device is a child
+node of ``i2c0`` whose ``reg`` is its address. :doc:`axi4_fabric` lists the board pins.
+
+The Arty has no I2C device of its own, and ``i2c0`` runs at 100 kHz there. On the AXKU5
+it runs at 400 kHz, with the board's temperature sensor (``temp0``, Zephyr's ``lm75``
+driver) and EEPROM (``eeprom0``, ``atmel,at24``). The board's real-time clock is not
+described, because Zephyr's driver for the similar DS1307 does not store the month in
+the way these clocks need.
+
+The registers are those of the OpenCores and SiFive controllers, but Zephyr's driver for
+them (``sifive,i2c0``) is not used. It waits forever if a device holds SCL low, does not
+send a STOP after an error, and reads data from a device that did not answer.
+
+Limits:
+
+-  The bus runs at 100 or 400 kHz. Other speeds, 10-bit addresses and target mode are not
+   supported.
+-  The driver polls the controller, so a transfer keeps the calling thread busy. At 25 MHz,
+   handling an interrupt takes longer than a byte at 400 kHz. Reading 16 bytes from
+   a register of a device takes about 0.9 ms at 400 kHz and 2.2 ms at 100 kHz on Ibex,
+   and 4.2 and 5.7 ms on SERV.
+-  A transfer ends with ``-ETIMEDOUT`` after 100 ms plus 1 ms per byte, for example because
+   a device holds SCL low. If a device holds SDA low, ``i2c_recover_bus()`` sends the
+   clock pulses that free it. The driver also does this when it starts.
+
+:repofile:`sw/zephyr/tests/i2c/i2c_corejack` tests the driver, in simulation or on a
+board:
+
+.. code:: bash
+
+   make sim-run-zephyr CORE=ibex SIM_TIMEOUT_CYCLES=8000000 \
+     ZEPHYR_APP=i2c_corejack ZEPHYR_APP_DIR=sw/zephyr/tests/i2c/i2c_corejack
+   make fpga-run-zephyr CORE=ibex BOARD=axku5 GDB_TIMEOUT=15 \
+     ZEPHYR_APP=i2c_corejack ZEPHYR_APP_DIR=sw/zephyr/tests/i2c/i2c_corejack
+
+The simulation has a small memory on the bus, which the test also writes. On the AXKU5
+it reads the sensor and the EEPROM, and never writes the EEPROM. On the Arty, it can
+hold each line low through GPIO: connect ``SCL`` on header J3 to Pmod JA pin 1 and ``SDA``
+to Pmod JA pin 2. Without these wires, it skips that part. In simulation, SERV needs
+``SIM_TIMEOUT_CYCLES=30000000``.
 
 CRC
 ---

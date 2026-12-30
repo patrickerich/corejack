@@ -99,3 +99,8 @@
 &spi0 {
 	status = "okay";
 };
+
+/* Header J3. The board has no I2C device of its own. */
+&i2c0 {
+	status = "okay";
+};

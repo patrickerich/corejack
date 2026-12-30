@@ -5,3 +5,20 @@
 &uart0 {
 	current-speed = <781250>;
 };
+
+/* The simulated I2C bus has a 16-byte memory instead of the board's devices. */
+&i2c0 {
+	temperature-sensor@48 {
+		reg = <0x48>;
+		status = "disabled";
+	};
+
+	eeprom0: eeprom@50 {
+		compatible = "atmel,at24";
+		reg = <0x50>;
+		size = <16>;
+		pagesize = <16>;
+		address-width = <8>;
+		timeout = <5>;
+	};
+};

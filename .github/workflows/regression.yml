@@ -300,3 +300,12 @@ jobs:
           source ./sourceme.sh
           make -o deps-core sim-run-zephyr CORE="$CORE" SIM_TIMEOUT_CYCLES=5000000 \
             ZEPHYR_APP=crc_corejack ZEPHYR_APP_DIR=sw/zephyr/tests/crc/crc_corejack
+
+      # SERV would need some 25 million cycles.
+      - name: Test the Zephyr I2C driver on ${{ matrix.core }}
+        if: contains(fromJSON('["ibex", "cva6"]'), matrix.core)
+        shell: bash
+        run: |
+          source ./sourceme.sh
+          make -o deps-core sim-run-zephyr CORE="$CORE" SIM_TIMEOUT_CYCLES=8000000 \
+            ZEPHYR_APP=i2c_corejack ZEPHYR_APP_DIR=sw/zephyr/tests/i2c/i2c_corejack

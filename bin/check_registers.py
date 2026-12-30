@@ -40,6 +40,7 @@ DTS_NODES = {
     "timer": ("clint", "mtime_low"),
     "gpio": ("gpio", None),
     "spi": ("spi", None),
+    "i2c": ("i2c", None),
     "crc": ("crc", None),
 }
 # UART registers that share an address with another one and exist only while
