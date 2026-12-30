@@ -224,8 +224,6 @@ through the standard descriptor / wrapper / XDC / board FuseSoC core structure
 documented in :doc:`board_porting`. No further board is
 scheduled.
 
-.. _system-ip-and-accelerator-expansion:
-
 System IP And Accelerator Expansion
 -----------------------------------
 
@@ -247,7 +245,7 @@ the external-interrupt-capable cores.
 
 A second socket is free for a user's accelerator. ``corejack_accel_region`` selects
 the block in it, and a CRC-32 block is there by default; see
-:doc:`axi4_fabric`.
+:doc:`axi4_fabric` and :doc:`adding_an_accelerator`.
 
 The direction is to grow the set of integrated system IP that plugs
 into the shared AXI fabric the same way cores do, so hobbyists and IP
@@ -303,8 +301,8 @@ The first system IP has landed:
    calculates the CRC-32 of a buffer in RAM, on PLIC source 5 and its own
    ``soc_mem_ss`` ports. It shows what an accelerator needs in CoreJack and stays
    small enough to read in one sitting. Validated by ``crc-sim`` and the
-   ``crc_smoke`` app. A guide for adding another accelerator and a Zephyr driver
-   are the next steps.
+   ``crc_smoke`` app. :doc:`adding_an_accelerator` uses it as the example. A Zephyr
+   driver is the next step.
 
 Candidate near-term additions (planned, not yet started):
 

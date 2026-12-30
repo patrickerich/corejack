@@ -271,6 +271,7 @@ Accelerator socket
 ``soc_top`` has a place for one accelerator. ``corejack_accel_region``
 (``rtl/platform/corejack_accel_region.sv``) puts the block chosen by the
 ``AccelType`` parameter there, as ``corejack_core_region`` does for the cores.
+:doc:`adding_an_accelerator` shows how to add your own.
 The accelerator sees only the signals of ``accel_socket_if``:
 
 -  an APB port for its registers, at ``AccelBaseAddr``. Addresses start at 0

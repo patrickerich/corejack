@@ -40,7 +40,7 @@ Who It's For
    that IP into a working application, not just a unit test. The
    accelerator socket is a validated contract, with a small CRC-32
    accelerator as a working example - see
-   :ref:`system-ip-and-accelerator-expansion`.
+   :doc:`adding_an_accelerator`.
 -  Researchers and educators who want a SystemVerilog-only platform that
    is small enough to read end-to-end in an afternoon.
 -  Engineers prototyping toward an ASIC integration who want the FPGA
