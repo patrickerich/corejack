@@ -14,6 +14,7 @@
 `include "platform/i2c.rdl"
 `include "platform/plic.rdl"
 `include "platform/spi.rdl"
+`include "platform/timer.rdl"
 
 addrmap corejack {
   name = "CoreJack SoC";
@@ -28,5 +29,6 @@ addrmap corejack {
   gpio         gpio         @ 0x1000_1000;
   spi          spi          @ 0x1000_3000;
   i2c          i2c          @ 0x1000_4000;
+  timer        timer[4]     @ 0x1000_5000 += 0x100;
   veer_el2_pic veer_el2_pic @ 0xF00C_0000;
 };

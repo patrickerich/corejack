@@ -10,8 +10,14 @@ act on more than once.
 </%doc>\
 <%
     # Registers are named [top, block, register]; get_reg_types() names the
-    # matching bit layout block__register.
+    # matching bit layout block__register. Registers that share a layout have its
+    # name and a number.
     layouts = {reg_type["name"]: reg_type for reg_type in reg_types}
+
+    def layout(reg):
+        name = "__".join(reg["name"][1:])
+        return layouts[name if name in layouts else name.rstrip("0123456789")]
+
     top_blocks = [block for block in blocks if len(block["name"]) == 2]
 %>\
 /* SPDX-License-Identifier: Apache-2.0 */
@@ -22,20 +28,25 @@ act on more than once.
 % for block in top_blocks:
 
 /* ${block["name"][1]} */
+% if block["array_info"]:
+#define ${"_".join(block["name"]).upper()}_BASE_ADDR(i) (${f'0x{block["addr"]:08x}'} + (i) * ${f'0x{block["stride"]:x}'})
+% else:
 #define ${"_".join(block["name"]).upper()}_BASE_ADDR ${f'0x{block["addr"]:08x}'}
+% endif
 % for reg in registers:
 <%
     if reg["name"][:2] != block["name"]:
         continue
     prefix = "_".join(reg["name"]).upper()
     offset = f'0x{reg["addr"] - block["addr"]:x}'
+    array = reg["array_info"][len(block["array_info"]):]
 %>\
-% if reg["array_info"]:
-#define ${prefix}_OFFSET(i) (${offset} + (i) * ${f'0x{reg["array_info"][0]["stride"]:x}'})
+% if array:
+#define ${prefix}_OFFSET(i) (${offset} + (i) * ${f'0x{array[0]["stride"]:x}'})
 % else:
 #define ${prefix}_OFFSET ${offset}
 % endif
-% for field in layouts["__".join(reg["name"][1:])]["fields"]:
+% for field in layout(reg)["fields"]:
 <%
     mask = f'0x{((1 << field["width"]) - 1) << field["lsb"]:x}'
 %>\

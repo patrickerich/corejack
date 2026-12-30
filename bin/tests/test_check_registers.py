@@ -32,10 +32,16 @@ def test_moved_block_is_reported(tmp_path: Path) -> None:
     assert errors == ["base address of uart: RDL 0x10000000, source 0x11000000"]
 
 
-def test_new_plic_source_is_reported(tmp_path: Path) -> None:
-    soc_top = edited(SOC_TOP, tmp_path, "PlicNumSources = 6", "PlicNumSources = 7")
+def test_too_small_window_is_reported(tmp_path: Path) -> None:
+    soc_top = edited(SOC_TOP, tmp_path, "TimerSize = 32'h0000_1000", "TimerSize = 32'h0000_0100")
     errors = check_registers.check_soc_top(check_registers.load_blocks(), soc_top)
-    assert errors == ["plic: 6 sources in RDL, 7 in soc_top"]
+    assert errors == ["timer: registers do not fit the TimerSize window"]
+
+
+def test_new_plic_source_is_reported(tmp_path: Path) -> None:
+    soc_top = edited(SOC_TOP, tmp_path, "PlicNumSources = 10", "PlicNumSources = 11")
+    errors = check_registers.check_soc_top(check_registers.load_blocks(), soc_top)
+    assert errors == ["plic: 10 sources in RDL, 11 in soc_top"]
 
 
 def test_moved_devicetree_node_is_reported(tmp_path: Path) -> None:

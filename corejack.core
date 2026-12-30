@@ -34,6 +34,11 @@ parameters:
     default: 1
     paramtype: vlogparam
     description: Number of chip selects in the spi-sim testbench
+  NumTimers:
+    datatype: int
+    default: 1
+    paramtype: vlogparam
+    description: Number of timers in the timer-sim testbench
   # VeeR EL2's build switches, for the FPGA target. The simulation targets
   # pass the same three as -D options.
   RV_BUILD_AXI4:
@@ -134,6 +139,10 @@ filesets:
       - rtl/generated/soc_i2c_regs_pkg.sv
       - rtl/generated/soc_i2c_regs.sv
       - rtl/platform/soc_i2c.sv
+      - rtl/generated/soc_timer_regs_pkg.sv
+      - rtl/generated/soc_timer_regs.sv
+      - rtl/platform/soc_timer_unit.sv
+      - rtl/platform/soc_timer.sv
       - rtl/generated/soc_crc_regs_pkg.sv
       - rtl/generated/soc_crc_regs.sv
       - rtl/platform/soc_crc.sv
@@ -270,6 +279,20 @@ filesets:
   tb_i2c_cocotb:
     files:
       - tb/test_i2c.py : {file_type : user, copyto : .}
+
+  tb_timer_sv:
+    files:
+      - rtl/pkg/soc_bus_pkg.sv
+      - rtl/generated/soc_timer_regs_pkg.sv
+      - rtl/generated/soc_timer_regs.sv
+      - rtl/platform/soc_timer_unit.sv
+      - rtl/platform/soc_timer.sv
+      - tb/timer_dut.sv
+    file_type: systemVerilogSource
+
+  tb_timer_cocotb:
+    files:
+      - tb/test_timer.py : {file_type : user, copyto : .}
 
   tb_crc_sv:
     files:
@@ -639,6 +662,25 @@ targets:
       - lint_waivers
       - sim_public
     toplevel: i2c_dut
+
+  timer-sim:
+    flow: sim
+    parameters:
+      - NumTimers
+    flow_options:
+      tool: verilator
+      cocotb_module: test_timer
+      timescale: 1ns/1ps
+      verilator_options:
+        - trace_fst ? (--trace-fst --trace-structs)
+        - trace_vcd ? (--trace --trace-structs)
+    filesets:
+      - common_deps
+      - tb_timer_sv
+      - tb_timer_cocotb
+      - lint_waivers
+      - sim_public
+    toplevel: timer_dut
 
   crc-sim:
     flow: sim

@@ -8,7 +8,7 @@ RTL
 ---
 
 -  ``rtl/top/soc_top.sv`` - generic SoC top: core region, AXI4 fabric, debug,
-   APB UART, GPIO, SPI, I2C, CLINT, PLIC, iDMA and accelerator sockets, banked SRAM,
+   APB UART, GPIO, SPI, I2C, timers, CLINT, PLIC, iDMA and accelerator sockets, banked SRAM,
    and the optional UART SRAM loader.
 -  ``rtl/pkg/platform_pkg.sv`` - shared enums (``core_type_e``, ``accel_type_e``, memory map style,
    memory technology, interconnect style).
@@ -41,6 +41,8 @@ RTL
    around generated registers.
 -  ``rtl/platform/soc_i2c.sv`` - I2C controller with the OpenCores register layout,
    around generated registers as well.
+-  ``rtl/platform/soc_timer.sv`` and ``soc_timer_unit.sv`` - timers with PWM outputs and
+   the AXI Timer register layout, also around generated registers.
 -  ``rtl/platform/soc_idma.sv`` - PULP iDMA system DMA wrapper (register
    frontend, ND midend, AXI backend, burst splitter, fabric cuts), and
    ``rtl/platform/corejack_idma_socket_adapter.sv``, its accelerator-socket
@@ -74,7 +76,7 @@ Register Descriptions
 -  ``rdl/corejack_regs.h.mako`` - template of the generated C header
    ``sw/common/corejack_regs.h`` (``make registers``). See :doc:`registers`.
 -  ``rtl/generated/`` - register RTL generated from ``crc.rdl``, ``gpio.rdl``,
-   ``i2c.rdl`` and ``spi.rdl`` in ``rdl/platform/``.
+   ``i2c.rdl``, ``spi.rdl`` and ``timer.rdl`` in ``rdl/platform/``.
 
 Tooling And Build Glue
 ----------------------
@@ -120,24 +122,21 @@ Testbenches And Software
 -  ``tb/`` - cocotb harnesses and TB-only monitors: ``soc_dut.sv``,
    ``smoke_dut.sv``, ``axi_adapter_dut.sv``, ``uart_sram_loader_dut.sv``,
    ``plic_dut.sv``, ``gpio_dut.sv``, ``spi_dut.sv``, ``crc_dut.sv``,
-   ``i2c_dut.sv``, ``mem_ss_bench_dut.sv``, ``i2c_memory_model.sv``, ``uart_apb_tx_monitor.sv``,
-   ``sim_ctrl_monitor.sv``, ``axi_sim_ctrl_monitor.sv``, the bus checkers
-   ``obi_protocol_checker.sv`` and ``soc_axi_protocol_checker.sv``, the
-   self-checking
-   SystemVerilog benches ``tb_mem_ss.sv`` and ``tb_axi_to_mem.sv``
-   (``make sv-tb``), plus the cocotb tests
-   ``test_soc_sw.py``, ``test_smoke.py``, ``test_axi_adapters.py``,
-   ``test_debug_integration.py``, ``test_uart_sram_loader.py``,
-   ``test_plic.py``, ``test_gpio.py``, ``test_spi.py``, ``test_crc.py``,
-   ``test_i2c.py``, ``test_mem_ss_bench.py``,
-   ``test_cva6_reset_isolation.py``, and ``test_core_reset.py``.
+   ``i2c_dut.sv``, ``timer_dut.sv``, ``mem_ss_bench_dut.sv``, ``i2c_memory_model.sv``,
+   ``uart_apb_tx_monitor.sv``, ``sim_ctrl_monitor.sv``, ``axi_sim_ctrl_monitor.sv``, the bus
+   checkers ``obi_protocol_checker.sv`` and ``soc_axi_protocol_checker.sv``, the self-checking
+   SystemVerilog benches ``tb_mem_ss.sv`` and ``tb_axi_to_mem.sv`` (``make sv-tb``), plus the
+   cocotb tests ``test_soc_sw.py``, ``test_smoke.py``, ``test_axi_adapters.py``,
+   ``test_debug_integration.py``, ``test_uart_sram_loader.py``, ``test_plic.py``,
+   ``test_gpio.py``, ``test_spi.py``, ``test_crc.py``, ``test_i2c.py``, ``test_timer.py``,
+   ``test_mem_ss_bench.py``, ``test_cva6_reset_isolation.py``, and ``test_core_reset.py``.
 -  ``sw/c/`` - bare-metal apps (``hello_world``, ``self_check``, ``bench_smoke``,
    ``timer_uart_smoke``, ``dma_smoke``, ``plic_smoke``, ``gpio_smoke``,
-   ``spi_smoke``, ``crc_smoke``, ``i2c_smoke``, ``irq_state_smoke``, ``mem_bw_smoke``) sharing
-   ``sw/common/link.ld.in`` (the board-RAM-sized linker template) and the
-   common runtime under ``sw/c/common/`` (UART, printf, sim_ctrl, and the
-   iDMA, PLIC, GPIO, SPI, CRC and I2C drivers ``dma.{c,h}`` / ``plic.{c,h}`` / ``gpio.{c,h}`` /
-   ``spi.{c,h}`` / ``crc.{c,h}`` / ``i2c.{c,h}``).
+   ``spi_smoke``, ``crc_smoke``, ``i2c_smoke``, ``timer_smoke``, ``irq_state_smoke``,
+   ``mem_bw_smoke``) sharing ``sw/common/link.ld.in`` (the board-RAM-sized linker template) and
+   the common runtime under ``sw/c/common/`` (UART, printf, sim_ctrl, and the iDMA, PLIC, GPIO,
+   SPI, CRC, I2C and timer drivers ``dma.{c,h}`` / ``plic.{c,h}`` / ``gpio.{c,h}`` /
+   ``spi.{c,h}`` / ``crc.{c,h}`` / ``i2c.{c,h}`` / ``timer.{c,h}``).
 -  ``sw/zephyr/`` - out-of-tree Zephyr boards, SoC definitions, devicetree
    fragments and bindings, the iDMA, GPIO, SPI, I2C and CRC drivers, overlays for
    Zephyr's own tests, and the CoreJack Zephyr smoke app.

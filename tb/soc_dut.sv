@@ -128,10 +128,18 @@ module soc_dut #(
   assign apb_req = '0;
 
   // The pads as gpio_smoke needs them: an output reads back its own level, and
-  // an undriven pad is pulled low.
+  // an undriven pad is pulled low. PWM output 0 is wired to GPIO 2 for
+  // timer_smoke, and an enabled GPIO output overrides it.
   localparam int unsigned NumGpio = 20;
   logic [NumGpio-1:0] gpio_out;
   logic [NumGpio-1:0] gpio_oe;
+  logic [NumGpio-1:0] gpio_pad;
+  logic [3:0]         pwm;
+
+  always_comb begin
+    gpio_pad = gpio_out & gpio_oe;
+    if (!gpio_oe[2]) gpio_pad[2] = pwm[0];
+  end
 
   // MOSI connected to MISO, as spi_smoke needs it.
   logic spi_data;
@@ -169,7 +177,7 @@ module soc_dut #(
     .apb_rsp_o(apb_rsp),
     .uart_rx_i(1'b1),
     .uart_tx_o(),
-    .gpio_i(gpio_out & gpio_oe),
+    .gpio_i(gpio_pad),
     .gpio_o(gpio_out),
     .gpio_oe_o(gpio_oe),
     .spi_sck_o(),
@@ -180,6 +188,7 @@ module soc_dut #(
     .i2c_scl_oe_o(i2c_scl_oe),
     .i2c_sda_i(i2c_sda),
     .i2c_sda_oe_o(i2c_sda_oe),
+    .pwm_o(pwm),
 `ifdef DEBUG_TEST_HOOKS
     .jtag_tck_i(dbg_jtag_tck),
     .jtag_tms_i(dbg_jtag_tms),

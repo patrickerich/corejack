@@ -217,6 +217,9 @@ The board wrapper should provide only board-specific adaptation:
 -  I2C pin wiring: an open-drain pad for SCL and for SDA, which pulls the line low while
    its output enable is set. Without I2C pins, tie each input to the inverse of its
    output enable, so that the controller sees an empty bus
+-  PWM pin wiring, if the board has pins for it: ``pwm_o`` has one output per timer. Set
+   ``NumTimers`` if the board needs fewer than four. The bare-metal driver and
+   ``timer_smoke`` expect four
 -  instantiation of the generic CoreJack SoC top
 -  pass-through of the ``CoreType`` parameter into the generic SoC
 

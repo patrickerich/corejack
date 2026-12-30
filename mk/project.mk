@@ -64,7 +64,7 @@ RENDER_REGISTERS = "$(VENV_PY)" -m peakrdl raw-header rdl/corejack.rdl -I rdl --
 # Register RTL, for the blocks CoreJack owns: $(1) is the output directory. The
 # address width covers the whole 4 KiB window, so unused offsets return an error.
 REGISTER_RTL_DIR := rtl/generated
-REGISTER_RTL_BLOCKS := crc gpio i2c spi
+REGISTER_RTL_BLOCKS := crc gpio i2c spi timer
 define RENDER_REGISTER_RTL
 @set -e; for block in $(REGISTER_RTL_BLOCKS); do \
 	"$(VENV_PY)" -m peakrdl regblock "rdl/platform/$$block.rdl" --module-name "soc_$${block}_regs" \

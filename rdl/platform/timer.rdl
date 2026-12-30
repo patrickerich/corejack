@@ -1,0 +1,73 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// One timer with the register layout of AMD's AXI Timer (product guide PG079), so
+// that existing drivers work. `make registers` generates the register RTL in
+// rtl/generated/ from this file; rtl/platform/soc_timer_unit.sv holds the behavior.
+// soc_timer has up to four of these, 0x100 apart.
+
+addrmap timer {
+  name = "Timer and PWM";
+  desc = "Register-compatible with AMD's AXI Timer, without its capture mode, its 64-bit mode and
+          its freeze input. A timer has two 32-bit counters, 0 and 1, which run at the core
+          clock. They work independently, or together as one PWM output: counter 0 then sets the
+          period and counter 1 the time that the output is high. Timer n raises PLIC source 7 + n
+          while either counter has both its interrupt and its interrupt_enable bit set. The
+          NumTimers parameter of soc_top sets how many timers a build has. Accesses to the others
+          return an error.";
+
+  default regwidth = 32;
+  default sw = rw;
+  default hw = r;
+
+  reg control {
+    name = "Control and status";
+    desc = "Bits 0, 3 and 11 select modes that this timer does not have. They read 0 and ignore
+            writes.";
+    field { desc = "Count down to 0 instead of up to 0xFFFFFFFF."; } count_down[1:1] = 0;
+    field { desc = "Needed in both counters for PWM. No effect otherwise."; }
+      output_enable[2:2] = 0;
+    field {
+      desc = "Start again from the load register after the end value. While it is 0, the counter
+              stays at its end value until load is set. In PWM mode counter 0 also restarts
+              counter 1, whose own bit then has no effect.";
+    } auto_reload[4:4] = 0;
+    field { desc = "Copy the load register to the counter and hold it there."; } load[5:5] = 0;
+    field { desc = "Let the interrupt bit raise the interrupt."; } interrupt_enable[6:6] = 0;
+    field { desc = "Run the counter. Clearing it stops the counter at its current value."; hwset; }
+      enable[7:7] = 0;
+    field {
+      desc = "The counter has reached its end value. Write 1 to clear. An event in the same cycle
+              wins.";
+      onwrite = woclr; hwset; precedence = hw;
+    } interrupt[8:8] = 0;
+    field {
+      desc = "PWM mode, if it is set in both counters. The output is low outside PWM mode.";
+    } pwm[9:9] = 0;
+    field {
+      desc = "Write 1 to set the enable bit of both counters in the same cycle. Reads 0.";
+      singlepulse;
+    } enable_all[10:10] = 0;
+  };
+
+  reg load {
+    name = "Load value";
+    desc = "The counter takes a new value over when it restarts. With auto_reload the period is
+            value + 2 clock cycles when counting down, and 0xFFFFFFFF - value + 2 when counting up.
+            In PWM mode the same holds for the high time of counter 1. If both counters have the
+            same value the output stays low, and if the high time is longer than the period it
+            stays high.";
+    field { desc = "Start value of the counter."; } value[32] = 0;
+  };
+
+  reg count {
+    name = "Current value";
+    field { desc = "Value of the counter."; sw = r; hw = w; } value[32];
+  };
+
+  control control0 @ 0x00;
+  load    load0    @ 0x04;
+  count   count0   @ 0x08;
+  control control1 @ 0x10;
+  load    load1    @ 0x14;
+  count   count1   @ 0x18;
+};

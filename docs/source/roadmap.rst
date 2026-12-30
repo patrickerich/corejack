@@ -145,10 +145,10 @@ Software and validation flow:
 -  **Extend software coverage in CI.** The fast smoke workflow guards every
    PR. The :doc:`simulation` regression covers the full ``make axi-smoke`` set
    plus ``plic_smoke``, ``irq_state_smoke``, ``self_check``, ``timer_uart_smoke``,
-   ``gpio_smoke``, ``spi_smoke``, ``crc_smoke``, ``i2c_smoke`` and ``dma_smoke`` on all
-   nine cores. That brings the software sweep to 90 runs using the prebuilt ``toolchain-v2``
-   toolchain. Zephyr boots on Ibex, CVA6 and SERV. Vivado builds and hardware
-   acceptance still run locally.
+   ``gpio_smoke``, ``spi_smoke``, ``crc_smoke``, ``i2c_smoke``, ``timer_smoke`` and
+   ``dma_smoke`` on all nine cores. That brings the software sweep to 99 runs using the
+   prebuilt ``toolchain-v2`` toolchain. Zephyr boots on Ibex, CVA6 and SERV. Vivado builds and
+   hardware acceptance still run locally.
 
 Platform Architecture Direction
 -------------------------------
@@ -181,7 +181,7 @@ Platform Architecture Direction
    arbitration, multiple outstanding requests; **this is now in place**,
    having replaced the ``soc_axi_arbiter`` + ``soc_axi_demux`` pair); and a
    **peripheral subsystem** (one ``soc_axi_to_apb`` bridge shared by UART,
-   GPIO, SPI, I2C, the iDMA and the accelerator registers today, with CLINT, debug
+   GPIO, SPI, I2C, the timers, the iDMA and the accelerator registers today, with CLINT, debug
    registers and timers planned). Memory-heavy initiators
    (the RV32 CPU instruction and data paths via their native ``soc_mem_ss``
    ports, CVA6, the iDMA and the accelerator via dedicated 64-bit ports, plus
@@ -259,15 +259,14 @@ The first system IP has landed:
    M-mode subset of the RISC-V PLIC specification with the standard
    (SiFive/QEMU ``virt``) register layout at ``PlicBaseAddr``, so stock
    Zephyr/Linux PLIC drivers work unmodified. It multiplexes platform
-   interrupt sources (UART, the iDMA completion, GPIO, SPI, I2C and the accelerator) onto the one
-   interrupt line every core contract provides - machine external - in
-   place of the vendor-specific fast-IRQ inputs only the Ibex/CV32E40\*
-   family has. A hand-written controller was chosen over vendoring
-   ``pulp-platform/rv_plic`` because the standard layout decodes cleanly
-   from parameters (no offline regmap generation step) and the IP is
-   small; the spec-compliant layout is the part that matters for driver
-   compatibility. Validated by the ``plic-sim`` cocotb regression and the
-   ``plic_smoke`` app (ibex, cv32e40p, and cva6 in simulation).
+   interrupt sources (UART, the iDMA completion, GPIO, SPI, I2C, the timers and the
+   accelerator) onto the one interrupt line every core contract provides - machine external -
+   in place of the vendor-specific fast-IRQ inputs only the Ibex/CV32E40\* family has. A
+   hand-written controller was chosen over vendoring ``pulp-platform/rv_plic`` because the
+   standard layout decodes cleanly from parameters (no offline regmap generation step) and the
+   IP is small; the spec-compliant layout is the part that matters for driver compatibility.
+   Validated by the ``plic-sim`` cocotb regression and the ``plic_smoke`` app (ibex, cv32e40p,
+   and cva6 in simulation).
 -  **DMA engine - integrated, first socket tenant**: PULP ``iDMA``
    (``rtl/platform/soc_idma.sv``) - the ``idma_reg32_3d`` register frontend, ND
    midend, and ``idma_backend_rw_axi`` behind a burst splitter, with its data
@@ -305,17 +304,17 @@ The first system IP has landed:
    ``i2c-sim`` and the ``i2c_smoke`` app. The Arty connects it to header J3, and the
    AXKU5 to its EEPROM, real-time clock, temperature sensor and header J8; see
    :doc:`zephyr_bringup` for Zephyr.
+-  **Timers and PWM - integrated**: ``soc_timer`` (``rtl/platform/soc_timer.sv``) has four timers
+   with one PWM output each, on PLIC sources 7 to 10, with a bare-metal driver. It has
+   the register layout of AMD's AXI Timer, for which Zephyr has a timer and a PWM
+   driver and Linux a PWM driver. Validated by ``timer-sim`` and the ``timer_smoke``
+   app. Next are the pins on both boards and Zephyr.
 -  **Example accelerator - integrated**: ``soc_crc`` (``rtl/platform/soc_crc.sv``)
    calculates the CRC-32 of a buffer in RAM, on PLIC source 5 and its own
    ``soc_mem_ss`` ports. It shows what an accelerator needs in CoreJack and stays
    small enough to read in one sitting. Validated by ``crc-sim`` and the
    ``crc_smoke`` app. :doc:`adding_an_accelerator` uses it as the example. With
    the Zephyr driver, Zephyr's own ``crc32_ieee()`` uses it; see :doc:`zephyr_bringup`.
-
-Candidate near-term additions (planned, not yet started):
-
--  **More APB peripherals**: additional timers behind
-   the existing APB peripheral path so applications have more to talk to.
 
 Adding a new system IP follows the same pattern as adding a core: a
 small descriptor or FuseSoC plugin, a thin adapter into the AXI/APB
@@ -427,7 +426,7 @@ other representations are generated from it with `PeakRDL
 top-level SoC address map instantiates one file per block.
 
 -  **CoreJack-owned blocks** may also generate their register RTL. New
-   peripherals start this way; GPIO, SPI, I2C and the CRC accelerator do. The block's
+   peripherals start this way; GPIO, SPI, I2C, the timers and the CRC accelerator do. The block's
    behavior stays hand-written around the generated registers. Existing
    blocks such as ``soc_plic`` keep their RTL unless there is a reason to change
    it.
