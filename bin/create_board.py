@@ -259,6 +259,7 @@ def board_wrapper(args: argparse.Namespace) -> str:
     .i2c_sda_oe_o           (i2c_sda_oe),
     // TODO: connect the PWM outputs of the timers.
     .pwm_o                  (),
+    .pwm_oe_o               (),
     .jtag_tck_i             (jtag_tck),
     .jtag_tms_i             (jtag_tms),
     .jtag_trst_ni           (jtag_trst_n),

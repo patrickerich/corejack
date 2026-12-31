@@ -135,10 +135,11 @@ module soc_dut #(
   logic [NumGpio-1:0] gpio_oe;
   logic [NumGpio-1:0] gpio_pad;
   logic [3:0]         pwm;
+  logic [3:0]         pwm_oe;
 
   always_comb begin
     gpio_pad = gpio_out & gpio_oe;
-    if (!gpio_oe[2]) gpio_pad[2] = pwm[0];
+    if (!gpio_oe[2]) gpio_pad[2] = pwm[0] && pwm_oe[0];
   end
 
   // MOSI connected to MISO, as spi_smoke needs it.
@@ -189,6 +190,7 @@ module soc_dut #(
     .i2c_sda_i(i2c_sda),
     .i2c_sda_oe_o(i2c_sda_oe),
     .pwm_o(pwm),
+    .pwm_oe_o(pwm_oe),
 `ifdef DEBUG_TEST_HOOKS
     .jtag_tck_i(dbg_jtag_tck),
     .jtag_tms_i(dbg_jtag_tms),

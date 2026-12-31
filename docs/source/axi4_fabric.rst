@@ -374,8 +374,39 @@ input. ``CONTROL.enable_all`` always reads 0. A driver that writes back what it 
 therefore cannot start the other counter by accident.
 
 Bare-metal software uses the timers through ``sw/c/common/timer.h``, and ``timer_smoke``
-tests them, see :doc:`fpga_sw_flow`. The PWM outputs are not connected to pins on the boards
-yet, and Zephyr does not use the timers yet.
+tests them, see :doc:`fpga_sw_flow`. For Zephyr, see :doc:`zephyr_bringup`.
+
+``soc_top`` has an output ``pwm_o`` and an output enable ``pwm_oe_o`` for each timer. The enable is
+only high in PWM mode, so the pin of an unused output is not driven, and a pull-down in the
+FPGA keeps it low. A signal from outside on such a pin does no harm until a program
+starts PWM on it.
+
+.. list-table:: PWM pins on the boards
+   :header-rows: 1
+
+   * - Output
+     - Arty A7-100T, Pmod JC
+     - Arty A7-100T, LED
+     - AXKU5
+   * - PWM 0
+     - pin 1
+     - LD0 red
+     - J8 pin 17
+   * - PWM 1
+     - pin 2
+     - LD0 green, shared with GPIO 16
+     - J8 pin 18
+   * - PWM 2
+     - pin 3
+     - LD0 blue
+     - J8 pin 19
+   * - PWM 3
+     - pin 4
+     - LD1 red
+     - J8 pin 20
+
+The green part of LD0 lights if its GPIO or PWM 1 is high. The header pins use 3.3 V signals and
+can drive a few mA: connect a motor or a servo through a driver or its own supply.
 
 Accelerator socket
 ------------------

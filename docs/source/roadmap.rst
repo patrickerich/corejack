@@ -307,8 +307,9 @@ The first system IP has landed:
 -  **Timers and PWM - integrated**: ``soc_timer`` (``rtl/platform/soc_timer.sv``) has four timers
    with one PWM output each, on PLIC sources 7 to 10, with a bare-metal driver. It has
    the register layout of AMD's AXI Timer, for which Zephyr has a timer and a PWM
-   driver and Linux a PWM driver. Validated by ``timer-sim`` and the ``timer_smoke``
-   app. Next are the pins on both boards and Zephyr.
+   driver and Linux a PWM driver. The outputs are on pins of both boards, and on
+   the RGB LEDs of the Arty. Validated by ``timer-sim``, the ``timer_smoke`` app and
+   Zephyr's own timer and PWM tests.
 -  **Example accelerator - integrated**: ``soc_crc`` (``rtl/platform/soc_crc.sv``)
    calculates the CRC-32 of a buffer in RAM, on PLIC source 5 and its own
    ``soc_mem_ss`` ports. It shows what an accelerator needs in CoreJack and stays

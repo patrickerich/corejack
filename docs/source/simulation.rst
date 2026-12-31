@@ -213,7 +213,7 @@ for SERV.
 The Ibex, CVA6 and SERV jobs then run ``sim-run-zephyr``. They cover RV32, RV64
 and the polled UART of a core without an external interrupt input. They fetch only
 the pinned Zephyr commits, not the history; see :doc:`zephyr_bringup`. Ibex and CVA6
-also run the tests of the Zephyr CRC and I2C drivers.
+also run the tests of the Zephyr CRC, I2C and timer drivers.
 
 SERV and PicoRV32 exercise PLIC, GPIO, SPI, accelerator, I2C and timer polling and DMA
 transfers. Cores with an external interrupt input also check interrupt masking and delivery.
@@ -306,7 +306,7 @@ select (``-DCOREJACK_CORE_*``). The table lists each build in a full run.
    * - ``timer-sim``, 3x
      - ``test_timer``
      - none
-     - 31
+     - 32
    * - ``mem-ss-bench``
      - ``test_mem_ss_bench``
      - none
@@ -340,7 +340,7 @@ select (``-DCOREJACK_CORE_*``). The table lists each build in a full run.
      - one per ``AXI_SMOKE_CORES`` entry
      - 1 each
 
-That is **37 simulations and 437 cocotb tests**. The four ``sv-tb`` runs report
+That is **37 simulations and 440 cocotb tests**. The four ``sv-tb`` runs report
 PASS or FAIL themselves. The counts differ because a testbench
 file holds one or more ``@cocotb.test()`` functions and they all share the one
 model that simulation built - ``test_axi_adapters.py`` alone contributes 21. Tests

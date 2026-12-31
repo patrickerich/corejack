@@ -20,6 +20,17 @@
 #define COREJACK_FLASH_BYTES 0x40000
 #endif
 
+/* What Zephyr's drivers need to know about every timer: two counters of 32 bits,
+ * and outputs that are high while active. */
+#define COREJACK_TIMER_PROPERTIES \
+	xlnx,count-width = <32>; \
+	xlnx,one-timer-only = <0>; \
+	xlnx,gen0-assert = <1>; \
+	xlnx,gen1-assert = <1>; \
+	xlnx,trig0-assert = <1>; \
+	xlnx,trig1-assert = <1>; \
+	#pwm-cells = <3>;
+
 / {
 	#address-cells = <1>;
 	#size-cells = <1>;
@@ -102,10 +113,58 @@
 		};
 
 		/*
+		 * rtl/platform/soc_timer.sv: four timers with the registers of AMD's AXI
+		 * Timer, driven by Zephyr's own drivers for it. A timer is either a PWM
+		 * output (pwm_xlnx_axi_timer.c) or a counter (counter_xlnx_axi_timer.c). Its
+		 * compatible decides which, and an app can change that in an overlay. A
+		 * board enables the PWM outputs that it has pins for.
+		 */
+		timer0: pwm@10005000 {
+			compatible = "xlnx,xps-timer-1.00.a-pwm";
+			reg = <0x10005000 0x100>;
+			interrupt-parent = <&plic>;
+			interrupts = <7 1>;
+			clock-frequency = <25000000>;
+			COREJACK_TIMER_PROPERTIES
+			status = "disabled";
+		};
+
+		timer1: pwm@10005100 {
+			compatible = "xlnx,xps-timer-1.00.a-pwm";
+			reg = <0x10005100 0x100>;
+			interrupt-parent = <&plic>;
+			interrupts = <8 1>;
+			clock-frequency = <25000000>;
+			COREJACK_TIMER_PROPERTIES
+			status = "disabled";
+		};
+
+		timer2: pwm@10005200 {
+			compatible = "xlnx,xps-timer-1.00.a-pwm";
+			reg = <0x10005200 0x100>;
+			interrupt-parent = <&plic>;
+			interrupts = <9 1>;
+			clock-frequency = <25000000>;
+			COREJACK_TIMER_PROPERTIES
+			status = "disabled";
+		};
+
+		timer3: counter@10005300 {
+			compatible = "xlnx,xps-timer-1.00.a";
+			reg = <0x10005300 0x100>;
+			interrupt-parent = <&plic>;
+			interrupts = <10 1>;
+			clock-frequency = <25000000>;
+			COREJACK_TIMER_PROPERTIES
+			status = "okay";
+		};
+
+		/*
 		 * rtl/platform/soc_plic.sv: M-mode, one context (context 0), sources
-		 * 1 = UART, 2 = iDMA completion and 3 = GPIO, 3 priority bits, a 4 MiB
-		 * window. Zephyr's driver only accepts local IRQ IDs below riscv,ndev,
-		 * and ID 0 is reserved, so the three sources need riscv,ndev = 4.
+		 * 1 = UART, 2 = iDMA completion, 3 = GPIO and 7 to 10 = timers, 3
+		 * priority bits, a 4 MiB window. Zephyr's driver only accepts local IRQ
+		 * IDs below riscv,ndev, and ID 0 is reserved, so the highest source
+		 * needs riscv,ndev = 11.
 		 */
 		plic: interrupt-controller@c000000 {
 			compatible = "sifive,plic-1.0.0";
@@ -115,7 +174,7 @@
 			interrupts-extended = <&cpu0_intc 11>;
 			reg = <0x0c000000 0x00400000>;
 			riscv,max-priority = <7>;
-			riscv,ndev = <4>;
+			riscv,ndev = <11>;
 		};
 
 		/*

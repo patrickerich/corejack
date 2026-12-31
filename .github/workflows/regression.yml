@@ -316,3 +316,12 @@ jobs:
           source ./sourceme.sh
           make -o deps-core sim-run-zephyr CORE="$CORE" SIM_TIMEOUT_CYCLES=8000000 \
             ZEPHYR_APP=i2c_corejack ZEPHYR_APP_DIR=sw/zephyr/tests/i2c/i2c_corejack
+
+      # SERV would need some 14 million cycles.
+      - name: Test Zephyr's timer and PWM drivers on ${{ matrix.core }}
+        if: contains(fromJSON('["ibex", "cva6"]'), matrix.core)
+        shell: bash
+        run: |
+          source ./sourceme.sh
+          make -o deps-core sim-run-zephyr CORE="$CORE" SIM_TIMEOUT_CYCLES=5000000 \
+            ZEPHYR_APP=timer_corejack ZEPHYR_APP_DIR=sw/zephyr/tests/timer/timer_corejack

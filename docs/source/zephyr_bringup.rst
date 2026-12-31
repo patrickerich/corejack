@@ -42,7 +42,7 @@ Initial Target
 -  Zephyr timer frequency: ``12.5 MHz``
 -  PLIC: ``0x0C000000`` (``sifive,plic-1.0.0``, machine external interrupt 11),
    sources 1 = UART, 2 = iDMA completion, 3 = GPIO, 4 = SPI, 5 = accelerator,
-   6 = I2C and 7 to 10 = timers (Zephyr uses only the first three); the console UART is
+   6 = I2C and 7 to 10 = timers (the drivers for 4 to 6 do not use it); the console UART is
    interrupt-driven through it. SERV has no external interrupt
    input, so its devicetree disables the PLIC and its UART stays polled.
 
@@ -470,6 +470,69 @@ it reads the sensor and the EEPROM, and never writes the EEPROM. On the Arty, it
 hold each line low through GPIO: connect ``SCL`` on header J3 to Pmod JA pin 1 and ``SDA``
 to Pmod JA pin 2. Without these wires, it skips that part. In simulation, SERV needs
 ``SIM_TIMEOUT_CYCLES=30000000``.
+
+Timers and PWM
+--------------
+
+The timers are the devicetree nodes ``timer0`` to ``timer3``, driven by Zephyr's own drivers for
+AMD's AXI Timer. The ``compatible`` of a node decides what the timer is:
+
+-  ``xlnx,xps-timer-1.00.a-pwm``: a PWM output, for apps with ``CONFIG_PWM=y``. This is the
+   setting of ``timer0`` to ``timer2``.
+-  ``xlnx,xps-timer-1.00.a``: a counter with a periodic callback and one alarm, for apps with
+   ``CONFIG_COUNTER=y``. This is the setting of ``timer3``.
+
+All four nodes have the properties for both, so an app can change one in a devicetree
+overlay:
+
+.. code:: dts
+
+   &timer3 {
+           compatible = "xlnx,xps-timer-1.00.a-pwm";
+   };
+
+:doc:`axi4_fabric` lists the board pins. On the Arty, the three colors of LD0 are PWM LEDs
+with the names that Zephyr's samples expect, so ``samples/basic/blinky_pwm``,
+``samples/basic/fade_led`` and ``samples/basic/rgb_led`` run unchanged. The green part of LD0 is
+also ``led0``, and lights if either of them is on.
+
+Limits, all from Zephyr's drivers:
+
+-  The PWM driver restarts the output at every change, so one period is irregular. That is
+   not visible on an LED, but a servo or motor driver gets one odd pulse. The bare-metal
+   driver has no such pulse.
+-  A pulse, or the pause between two pulses, of one clock cycle (40 ns) is refused.
+-  Alarms are relative, for example 5 ms from now. Absolute ones return ``-ENOTSUP``.
+-  The counter driver needs its interrupt, so ``timer3`` is disabled on SERV. PWM works there.
+
+:repofile:`sw/zephyr/tests/timer/timer_corejack` tests the counter, its alarm and PWM 0, in
+simulation or on a board:
+
+.. code:: bash
+
+   make sim-run-zephyr CORE=ibex SIM_TIMEOUT_CYCLES=5000000 \
+     ZEPHYR_APP=timer_corejack ZEPHYR_APP_DIR=sw/zephyr/tests/timer/timer_corejack
+   make fpga-run-zephyr CORE=ibex BOARD=arty_a7_100t GDB_TIMEOUT=15 \
+     ZEPHYR_APP=timer_corejack ZEPHYR_APP_DIR=sw/zephyr/tests/timer/timer_corejack
+
+It measures PWM 0 through GPIO 2, which the simulation connects to it. On a board this takes a
+wire: Pmod JC pin 1 to Pmod JA pin 3 on the Arty, J8 pin 17 to J8 pin 5 on the AXKU5. Without
+it, the test skips this part. On SERV, add ``-DCONFIG_SYS_CLOCK_TICKS_PER_SEC=100`` to
+``ZEPHYR_EXTRA_ARGS``. In simulation it also needs ``SIM_TIMEOUT_CYCLES=20000000``.
+
+Zephyr's own test ``tests/drivers/counter/counter_basic_api`` finds the counter by itself. It
+skips the cases that need more than one alarm or absolute ones. In simulation it takes 55
+million cycles, so run it on a board. ``tests/drivers/pwm/pwm_gpio_loopback`` uses the same wire,
+with :repofile:`sw/zephyr/tests/pwm/corejack.overlay` and
+:repofile:`sw/zephyr/tests/pwm/corejack.conf`. It needs GPIO interrupts, so it does not work on
+SERV:
+
+.. code:: bash
+
+   make fpga-run-zephyr CORE=ibex BOARD=arty_a7_100t GDB_TIMEOUT=20 \
+     ZEPHYR_APP=pwm_gpio_loopback \
+     ZEPHYR_APP_DIR=.tools/zephyrproject/zephyr/tests/drivers/pwm/pwm_gpio_loopback \
+     ZEPHYR_EXTRA_ARGS="-DEXTRA_DTC_OVERLAY_FILE=$PWD/sw/zephyr/tests/pwm/corejack.overlay -DEXTRA_CONF_FILE=$PWD/sw/zephyr/tests/pwm/corejack.conf"
 
 CRC
 ---

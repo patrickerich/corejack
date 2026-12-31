@@ -186,5 +186,5 @@ than `ubuntu-latest`.
 | GPIO (APB) | `0x1000_1000` | `soc_gpio`; the board wrapper sets `NumGpio`: Arty 20, AXKU5 11 |
 | SPI (APB) | `0x1000_3000` | `soc_spi`, SiFive register layout; on Pmod JB (Arty), J8 pins 11-14 and the micro SD slot (AXKU5) |
 | I2C (APB) | `0x1000_4000` | `soc_i2c`, OpenCores register layout; on header J3 (Arty), J8 pins 15-16 and the EEPROM, clock and temperature sensor (AXKU5) |
-| Timers (APB) | `0x1000_5000` | `soc_timer`, AXI Timer register layout, `0x100` apart; `NumTimers` (default 4) timers with one PWM output each, not on board pins yet |
+| Timers (APB) | `0x1000_5000` | `soc_timer`, AXI Timer register layout, `0x100` apart; `NumTimers` (default 4) timers with one PWM output each; on Pmod JC and the RGB LEDs (Arty), J8 pins 17-20 (AXKU5) |
 | RAM | `0x8000_0000` | banked 64-bit SRAM (`soc_mem_ss`), board-sized |
