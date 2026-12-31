@@ -8,10 +8,10 @@ second per 1,000 LUTs on both boards. **SERV** used the fewest LUTs and took
 writes one word in SRAM. See :doc:`fpga_coremark` for a workload that
 exercises list processing, matrix operations and a state machine.
 
-All **17 supported FPGA configurations** passed on 30 December 2026. The
+All **17 supported FPGA configurations** passed on 31 December 2026. The
 eight cores shared by the Digilent Arty A7-100T and ALINX AXKU5 recorded
-**identical cycle counts** on the two boards. :doc:`VeeR EL2 <veer_el2>` runs
-on the AXKU5 only.
+**identical cycle counts** on the two boards, except that Ibex and SERV differed
+by one timer tick (80 ns). :doc:`VeeR EL2 <veer_el2>` runs on the AXKU5 only.
 
 :download:`Download all 17 hardware and nine simulation results (CSV) <media/bench_smoke.csv>`
 
@@ -21,36 +21,36 @@ Throughput and logic use
 The AXKU5 runs show how much work each system completed at the same clock
 frequency and how much logic the complete design used. For example, CVA6
 completed about 65% more iterations per second than PicoRV32 and used about
-60% more LUTs. Their throughput per 1,000 LUTs differed by about 3% on
+57% more LUTs. Their throughput per 1,000 LUTs differed by about 5% on
 this workload.
 
 .. figure:: media/bench_smoke.svg
-   :alt: AXKU5 throughput and whole-SoC LUTs by core. Ibex leads at 229,346
-         iterations per second with 20,285 LUTs. SERV uses 17,526 LUTs and
-         VeeR EL2 uses 45,996, the smallest and largest designs respectively.
+   :alt: AXKU5 throughput and whole-SoC LUTs by core. Ibex leads at 229,348
+         iterations per second with 21,402 LUTs. SERV uses 18,647 LUTs and
+         VeeR EL2 uses 47,128, the smallest and largest designs respectively.
 
    AXKU5 builds in descending order of throughput. The two bar scales start
    at zero. Longer bars mean more work per second on the left and more LUTs
    used on the right.
 
 Cycle count, time, throughput and image size come from the AXKU5 and apply
-to both boards for each shared core. The **Arty** and **AXKU5** columns give iterations per second
-**per 1,000 LUTs**. The boards use different FPGA families and the routed
+to both boards for each shared core, apart from that one timer tick. The
+**Arty** and **AXKU5** columns give iterations per second **per 1,000 LUTs**. The boards use different FPGA families and the routed
 LUT counts differ even when the loop takes the same number of cycles.
 
 .. csv-table::
    :header: Core, Cycles, Time (ms), Iterations/s, Image (B), Arty, AXKU5
    :widths: auto
 
-   ibex, "446,486", 17.859, "229,346", "9,432", "11,255", "11,306"
-   cv32e40p, "503,828", 20.153, "203,244", "9,500", "9,778", "9,891"
-   cv32e40x, "512,022", 20.481, "199,991", "9,500", "9,697", "9,797"
-   cv32e40s, "512,036", 20.481, "199,986", "9,500", "9,550", "9,630"
-   veer_el2, "659,520", 26.381, "155,264", "9,528", —, "3,376"
-   cva6, "737,376", 29.495, "138,871", "9,904", "4,557", "4,563"
-   picorv32, "1,216,574", 48.663, "84,171", "9,468", "4,371", "4,430"
-   cvw, "1,687,656", 67.506, "60,676", "9,500", "2,860", "2,894"
-   serv, "6,689,108", 267.564, "15,308", "13,048", 866, 873
+   ibex, "446,484", 17.859, "229,348", "9,432", "10,584", "10,716"
+   cv32e40p, "503,828", 20.153, "203,244", "9,500", "9,246", "9,363"
+   cv32e40x, "512,022", 20.481, "199,991", "9,500", "9,140", "9,256"
+   cv32e40s, "512,036", 20.481, "199,986", "9,500", "9,042", "9,131"
+   veer_el2, "659,520", 26.381, "155,264", "9,528", —, "3,295"
+   cva6, "737,376", 29.495, "138,871", "9,904", "4,376", "4,387"
+   picorv32, "1,216,574", 48.663, "84,171", "9,468", "4,129", "4,179"
+   cvw, "1,687,656", 67.506, "60,676", "9,500", "2,723", "2,760"
+   serv, "6,689,110", 267.564, "15,308", "13,048", 812, 821
 
 **Image** is the loadable ``bench_smoke.bin`` size in bytes, including
 alignment padding and excluding the stack and BSS. For every shared core,
@@ -76,7 +76,7 @@ for both. Each row uses the same workload and expected checksum.
    :header: Core, Sim cycles, FPGA cycles, Change, Sim image (B)
    :widths: auto
 
-   ibex, "438,308", "446,486", +1.87%, "9,460"
+   ibex, "438,308", "446,484", +1.87%, "9,460"
    cv32e40p, "454,680", "503,828", +10.81%, "9,528"
    cv32e40x, "438,296", "512,022", +16.82%, "9,528"
    cv32e40s, "438,314", "512,036", +16.82%, "9,528"
@@ -84,7 +84,7 @@ for both. Each row uses the same workload and expected checksum.
    cva6, "675,928", "737,376", +9.09%, "9,936"
    picorv32, "1,130,554", "1,216,574", +7.61%, "9,496"
    cvw, "1,589,334", "1,687,656", +6.19%, "9,528"
-   serv, "6,553,934", "6,689,108", +2.06%, "13,080"
+   serv, "6,553,934", "6,689,110", +2.06%, "13,080"
 
 The two targets compile different firmware. Simulation enables the
 ``sim_ctrl`` completion signal and uses a faster UART setting. These
@@ -93,7 +93,7 @@ timing even though printing occurs outside the timed interval.
 
 In a separate **Ibex** check, Verilator and the Arty both measured **446,484
 cycles** when running the same FPGA firmware image. That is one timer tick
-below the sweep result on both boards. Use identical images
+below the Arty's sweep result and equal to the AXKU5's. Use identical images
 when investigating a simulation discrepancy. Only Ibex underwent this
 additional check.
 
@@ -113,7 +113,7 @@ for both targets, giving ``4,096 × 25,000,000 / cycles`` iterations per second.
 It multiplies that rate by 1,000 and divides by the routed SoC LUT count
 to obtain each board's normalized result.
 
-The snapshot uses the firmware in commit ``a4a6d52``, RISC-V GCC 16.1.0 with
+The snapshot uses the firmware in commit ``9ae3257``, RISC-V GCC 16.1.0 with
 ``-O3``, Verilator 5.052 and the Vivado 2025.2.1 builds described in
 :doc:`fpga_metrics`. All 17 bitstream manifests matched the tracked design
 inputs. The CSV retains the collector's measurement fields and omits the

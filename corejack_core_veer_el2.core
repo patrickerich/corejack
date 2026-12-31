@@ -1,6 +1,6 @@
 CAPI=2:
 
-name: corejack:cores:veer_el2:0.6.0
+name: corejack:cores:veer_el2:0.7.0
 description: VeeR EL2 RTL and CoreJack adapter used by the CoreJack platform
 
 filesets:
