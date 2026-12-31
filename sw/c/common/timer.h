@@ -42,7 +42,7 @@ void timer_intr_disable(uint32_t timer, uint32_t counter);
  * time. This cannot happen while the period stays the same. */
 void timer_pwm_set(uint32_t timer, uint32_t period, uint32_t high);
 
-/* Stop the PWM output and make it low. */
+/* Stop the PWM output. The pin goes low, and a board no longer drives it. */
 void timer_pwm_stop(uint32_t timer);
 
 #endif

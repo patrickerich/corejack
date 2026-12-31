@@ -50,6 +50,15 @@ def test_moved_devicetree_node_is_reported(tmp_path: Path) -> None:
     assert errors == [f"{dts.name} node timer: RDL 0x200bff8, source 0x2004000"]
 
 
+def test_misplaced_timer_node(tmp_path: Path) -> None:
+    blocks = check_registers.load_blocks()
+    # The timers are equal, so one node may have the address of another timer.
+    assert check_registers.check_dts(blocks, edited(DTS, tmp_path, "5300 {", "5200 {")) == []
+    dts = edited(DTS, tmp_path, "pwm@10005100", "pwm@10005400")
+    errors = check_registers.check_dts(blocks, dts)
+    assert errors == [f"{dts.name} node pwm: RDL 0x10005000, source 0x10005400"]
+
+
 def test_gpio_pin_count_mismatch_is_reported(tmp_path: Path) -> None:
     dts = ROOT / "sw/zephyr/boards/corejack/corejack_axku5/corejack_axku5.dtsi"
     assert check_registers.check_gpio_pins("axku5", dts) == []

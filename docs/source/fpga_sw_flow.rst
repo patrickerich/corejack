@@ -332,8 +332,10 @@ own PLIC source. On cores with an external interrupt, it also takes periodic int
    make sim-run-sw SW_APP=timer_smoke
 
 SERV needs ``SIM_TIMEOUT_CYCLES=8000000`` here as well. The app also measures the PWM output of
-timer 0 through GPIO 2. The simulation connects the two. The boards have no pin for the
-output yet, so the app skips this part there.
+timer 0 through GPIO 2. The simulation connects the two. On a board this takes a wire: Pmod JC
+pin 1 to Pmod JA pin 3 (Arty) or J8 pin 17 to J8 pin 5 (AXKU5). Without it, the app skips
+this part. The wire can stay in place for the other apps, because the PWM pin is only
+driven in PWM mode.
 
 ``timer_uart_smoke`` takes one CLINT machine-timer interrupt. On CV32E40X
 and CVW it first checks that ``rdtime`` and ``rdtimeh`` track the memory-mapped

@@ -18,6 +18,9 @@ module corejack_arty_a7_100t_wrap #(
   input  logic [3:0] btn,
   input  logic [3:0] sw,
   output logic [3:0] rgb_led_g,   // green part of the RGB LEDs LD0-LD3
+  output logic [1:0] rgb_led_r,   // red part of LD0 and LD1
+  output logic       rgb_led_b,   // blue part of LD0
+  output logic [3:0] pwm_header,  // PWM: Pmod JC pins 1-4
   output logic       spi_cs,      // SPI: Pmod JB pins 1-4
   output logic       spi_mosi,
   input  logic       spi_miso,
@@ -43,6 +46,7 @@ module corejack_arty_a7_100t_wrap #(
   localparam int unsigned CoreClkHz = 25_000_000;
   // GPIO 0-7: header, 8-11: buttons, 12-15: switches, 16-19: RGB LEDs.
   localparam int unsigned NumGpio = 20;
+  localparam int unsigned NumTimers = 4;
 
   logic clk_in_100;
   logic core_clk_raw;
@@ -61,6 +65,8 @@ module corejack_arty_a7_100t_wrap #(
   logic [NumGpio-1:0] gpio_in;
   logic [NumGpio-1:0] gpio_out;
   logic [NumGpio-1:0] gpio_oe;
+  logic [NumTimers-1:0] pwm;
+  logic [NumTimers-1:0] pwm_oe;
   logic i2c_scl_in;
   logic i2c_scl_oe;
   logic i2c_sda_in;
@@ -122,6 +128,7 @@ module corejack_arty_a7_100t_wrap #(
     .UartLoaderClockHz(CoreClkHz),
     .RamWords         (RamWords),
     .NumGpio          (NumGpio),
+    .NumTimers        (NumTimers),
     .MemImpl          (mem_ss_pkg::MemImplXilinx)
   ) i_soc_top (
     .clk_i                  (core_clk),
@@ -141,7 +148,8 @@ module corejack_arty_a7_100t_wrap #(
     .i2c_scl_oe_o           (i2c_scl_oe),
     .i2c_sda_i              (i2c_sda_in),
     .i2c_sda_oe_o           (i2c_sda_oe),
-    .pwm_o                  (),
+    .pwm_o                  (pwm),
+    .pwm_oe_o               (pwm_oe),
     .jtag_tck_i             (jtag_tck),
     .jtag_tms_i             (jtag_tms),
     .jtag_trst_ni           (jtag_trst_n),
@@ -169,9 +177,23 @@ module corejack_arty_a7_100t_wrap #(
   assign gpio_in[11:8]  = btn;
   assign gpio_in[15:12] = sw;
 
-  // The LEDs are outputs only and read back their own level.
-  assign rgb_led_g      = gpio_out[19:16] & gpio_oe[19:16];
-  assign gpio_in[19:16] = rgb_led_g;
+  // GPIO 16-19 are outputs only and read back their own level.
+  assign gpio_in[19:16] = gpio_out[19:16] & gpio_oe[19:16];
+
+  // LD0 shows PWM 0 (red), 1 (green) and 2 (blue), and the red part of LD1 PWM 3.
+  // The green part of LD0 also lights for GPIO 16.
+  assign rgb_led_r = {pwm[3], pwm[0]};
+  assign rgb_led_g = gpio_in[19:16] | {3'b000, pwm[1]};
+  assign rgb_led_b = pwm[2];
+
+  // PWM header pins, driven only while the timer is in PWM mode.
+  for (genvar i = 0; i < NumTimers; i++) begin : gen_pwm_header
+    OBUFT i_obuft (
+      .I (pwm[i]),
+      .T (~pwm_oe[i]),
+      .O (pwm_header[i])
+    );
+  end
 
   // I2C lines are open-drain: pull them low or let go.
   IOBUF i_i2c_scl_iobuf (

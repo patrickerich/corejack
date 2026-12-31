@@ -82,6 +82,18 @@ set_property PULLTYPE PULLUP [get_ports {i2c_scl[*] i2c_sda[*]}]
 set_false_path -from [get_ports {i2c_scl[*] i2c_sda[*]}]
 set_false_path -to [get_ports {i2c_scl[*] i2c_sda[*]}]
 
+# PWM. The outputs come from flip-flops, and nothing samples them with the SoC
+# clock, so the ports have no timing requirement. A pin is only driven while its
+# timer is in PWM mode; until then the pull-down keeps it low.
+# PWM 0-3: J8 pins 17-20.
+set_property PACKAGE_PIN G9 [get_ports {pwm_header[0]}]
+set_property PACKAGE_PIN G10 [get_ports {pwm_header[1]}]
+set_property PACKAGE_PIN H9 [get_ports {pwm_header[2]}]
+set_property PACKAGE_PIN J9 [get_ports {pwm_header[3]}]
+set_property IOSTANDARD LVCMOS33 [get_ports {pwm_header[*]}]
+set_property PULLTYPE PULLDOWN [get_ports {pwm_header[*]}]
+set_false_path -to [get_ports {pwm_header[*]}]
+
 set_property PACKAGE_PIN AD15 [get_ports uart_tx]
 set_property PACKAGE_PIN AE15 [get_ports uart_rx]
 set_property IOSTANDARD LVCMOS33 [get_ports uart_tx]

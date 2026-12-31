@@ -16,6 +16,7 @@ module soc_timer #(
   output apb_rsp_t apb_rsp_o,
 
   output logic [NumTimers-1:0] pwm_o,
+  output logic [NumTimers-1:0] pwm_oe_o,  // high while the timer is in PWM mode
   output logic [NumTimers-1:0] irq_o
 );
   // Bits 11 to 8 of the address select the timer, bits 7 to 0 its register.
@@ -48,6 +49,7 @@ module soc_timer #(
       .apb_req_i (unit_req[i]),
       .apb_rsp_o (unit_rsp[i]),
       .pwm_o     (pwm_o[i]),
+      .pwm_oe_o  (pwm_oe_o[i]),
       .irq_o     (irq_o[i])
     );
   end

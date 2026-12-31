@@ -8,6 +8,8 @@
 // A counter that runs from N to its end value takes N + 1 cycles to raise its
 // interrupt flag, and restarts one cycle later, so its period is N + 2 cycles.
 // The output is high for as many cycles as counter 1 would need for a period.
+// pwm_oe_o is high in PWM mode only, so that a board can leave the pin of an
+// unused output undriven.
 
 module soc_timer_unit #(
   parameter type apb_req_t = soc_bus_pkg::soc_apb_req_t,
@@ -20,6 +22,7 @@ module soc_timer_unit #(
   output apb_rsp_t apb_rsp_o,
 
   output logic pwm_o,
+  output logic pwm_oe_o,
   output logic irq_o
 );
   import soc_timer_regs_pkg::*;
@@ -44,6 +47,7 @@ module soc_timer_unit #(
   logic [1:0]                 expired_q, expired_d;  // at its end value, run over
   logic                       pulse_end_q;
   logic                       pwm_q, pwm_d;
+  logic                       pwm_oe_q;
 
   soc_timer_regs i_regs (
     .clk           (clk_i),
@@ -131,16 +135,20 @@ module soc_timer_unit #(
       expired_q   <= '0;
       pulse_end_q <= 1'b0;
       pwm_q       <= 1'b0;
+      pwm_oe_q    <= 1'b0;
     end else begin
       count_q     <= count_d;
       fresh_q     <= fresh_d;
       expired_q   <= expired_d;
       pulse_end_q <= expired_q[1];
       pwm_q       <= pwm_d;
+      // Drive a high output low for a cycle before letting go of the pin.
+      pwm_oe_q    <= pwm_mode || pwm_q;
     end
   end
 
-  assign pwm_o = pwm_q;
-  assign irq_o = (control[0].interrupt.value && control[0].interrupt_enable.value) ||
-                 (control[1].interrupt.value && control[1].interrupt_enable.value);
+  assign pwm_o    = pwm_q;
+  assign pwm_oe_o = pwm_oe_q;
+  assign irq_o    = (control[0].interrupt.value && control[0].interrupt_enable.value) ||
+                    (control[1].interrupt.value && control[1].interrupt_enable.value);
 endmodule

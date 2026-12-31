@@ -100,3 +100,16 @@
 		timeout = <5>;
 	};
 };
+
+/* PWM outputs on J8 pins 17-19. The output of timer3, a counter, is on pin 20. */
+&timer0 {
+	status = "okay";
+};
+
+&timer1 {
+	status = "okay";
+};
+
+&timer2 {
+	status = "okay";
+};

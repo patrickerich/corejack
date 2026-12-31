@@ -6,6 +6,11 @@
 	current-speed = <781250>;
 };
 
+/* The simulated SoC has as many GPIOs as the Arty. */
+&gpio0 {
+	ngpios = <20>;
+};
+
 /* The simulated I2C bus has a 16-byte memory instead of the board's devices. */
 &i2c0 {
 	temperature-sensor@48 {

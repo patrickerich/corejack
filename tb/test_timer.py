@@ -409,6 +409,52 @@ async def pwm_mode_bits(dut: HierarchyObject) -> None:
             await timer.write(CONTROL[counter], ZEPHYR_PWM | ENABLE)
 
 
+@cocotb.test(timeout_time=1, timeout_unit="ms")
+async def pwm_output_enable(dut: HierarchyObject) -> None:
+    """The pin is driven in PWM mode only, and driven low for a cycle before it is let go."""
+    await reset_dut(dut)
+    timer = Timer(dut)
+
+    async def driven() -> bool:
+        await FallingEdge(dut.clk_i)
+        await ReadOnly()
+        value = int(dut.pwm_oe_o.value)
+        await RisingEdge(dut.clk_i)
+        assert value & ~(1 << timer.index) == 0, "another output is driven"
+        return value != 0
+
+    assert not await driven()
+    await timer.write(LOAD[0], 5)
+    await timer.write(CONTROL[0], ZEPHYR_TOP | ENABLE)
+    for _ in range(30):
+        assert not await driven(), "driven by a plain timer"
+
+    await timer.start_pwm(20, 30)
+    for load, control in ((18, ENABLE), (3, ENABLE), (3, HOLD), (3, 0), (3, ENABLE)):
+        await timer.write(LOAD[1], load)
+        await timer.write(CONTROL[1], ZEPHYR_PWM | control)
+        for _ in range(50):
+            assert await driven(), f"not driven with load {load}, control {control:#x}"
+
+    await timer.start_pwm(20, 30)
+    await clock_cycles(dut, 50)
+    trace: list[tuple[int, int]] = []
+
+    async def record() -> None:
+        while True:
+            await FallingEdge(dut.clk_i)
+            await ReadOnly()
+            trace.append(
+                tuple(int(sig.value) >> timer.index & 1 for sig in (dut.pwm_oe_o, dut.pwm_o))
+            )
+
+    recorder = cocotb.start_soon(record())
+    await timer.write(CONTROL[0], 0)
+    await clock_cycles(dut, 10)
+    recorder.cancel()
+    assert [pins for pins, _ in groupby(trace)] == [(1, 1), (1, 0), (0, 0)]
+
+
 @cocotb.test(timeout_time=5, timeout_unit="ms")
 async def pwm_change_while_running(dut: HierarchyObject) -> None:
     """A new load value takes effect at the next period, without a period that has neither."""

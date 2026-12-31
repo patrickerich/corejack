@@ -1,0 +1,16 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/*
+ * Pins for Zephyr's PWM test (tests/drivers/pwm/pwm_gpio_loopback); see
+ * docs/source/zephyr_bringup.rst. It measures PWM 0 through GPIO 2, which takes a
+ * wire: Pmod JC pin 1 to Pmod JA pin 3 on the Arty, J8 pin 17 to J8 pin 5 on the
+ * AXKU5. The simulation has this connection.
+ */
+#include <zephyr/dt-bindings/gpio/gpio.h>
+#include <zephyr/dt-bindings/pwm/pwm.h>
+
+/ {
+	zephyr,user {
+		pwms = <&timer0 0 PWM_MSEC(1) PWM_POLARITY_NORMAL>;
+		gpios = <&gpio0 2 GPIO_ACTIVE_HIGH>;
+	};
+};

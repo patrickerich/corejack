@@ -20,6 +20,7 @@ module timer_dut #(
   output logic        pslverr_o,
 
   output logic [NumTimers-1:0] pwm_o,
+  output logic [NumTimers-1:0] pwm_oe_o,
   output logic [NumTimers-1:0] irq_o
 );
   soc_bus_pkg::soc_apb_req_t  apb_req;
@@ -47,6 +48,7 @@ module timer_dut #(
     .apb_req_i (apb_req),
     .apb_rsp_o (apb_rsp),
     .pwm_o,
+    .pwm_oe_o,
     .irq_o
   );
 endmodule

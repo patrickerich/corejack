@@ -43,6 +43,8 @@ DTS_NODES = {
     "spi": ("spi", None),
     "i2c": ("i2c", None),
     "crc": ("crc", None),
+    "pwm": ("timer", None),
+    "counter": ("timer", None),
 }
 # UART registers that share an address with another one and exist only while
 # LCR.DLAB is set; SystemRDL cannot describe them.
@@ -104,12 +106,23 @@ def check_dts(blocks: dict[str, AddrmapNode], dts: Path) -> list[str]:
     rdl = {}
     for node, (block, reg) in DTS_NODES.items():
         rdl[node] = blocks[block].absolute_address + (offsets(blocks[block])[reg] if reg else 0)
-    found = {
-        name: int(address, 16)
-        for name, address in re.findall(r"([\w-]+)@([0-9a-f]+) \{", dts.read_text(encoding="utf-8"))
-        if name in DTS_NODES
-    }
-    return compare(f"{dts.name} node", rdl, found)
+    found: dict[str, int] = {}
+    errors = []
+    for name, digits in re.findall(r"([\w-]+)@([0-9a-f]+) \{", dts.read_text(encoding="utf-8")):
+        if name not in DTS_NODES:
+            continue
+        address = int(digits, 16)
+        block = blocks[DTS_NODES[name][0]]
+        if block.is_array:
+            # Each node of an array of equal blocks may be any of them.
+            index, rest = divmod(address - rdl[name], block.array_stride)
+            if rest == 0 and 0 <= index < block.n_elements:
+                address = rdl[name]
+            if name in found:
+                errors += compare(f"{dts.name} node", {name: rdl[name]}, {name: address})
+                continue
+        found[name] = address
+    return errors + compare(f"{dts.name} node", rdl, found)
 
 
 def check_gpio_pins(board: str, dts: Path) -> list[str]:

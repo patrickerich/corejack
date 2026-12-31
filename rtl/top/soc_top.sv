@@ -59,6 +59,7 @@ module soc_top #(
   output logic i2c_sda_oe_o,
   // One PWM output per timer.
   output logic [NumTimers-1:0] pwm_o,
+  output logic [NumTimers-1:0] pwm_oe_o,
   input  logic jtag_tck_i,
   input  logic jtag_tms_i,
   input  logic jtag_trst_ni,
@@ -129,6 +130,7 @@ module soc_top #(
     assign i2c_scl_oe_o             = 1'b0;
     assign i2c_sda_oe_o             = 1'b0;
     assign pwm_o                    = '0;
+    assign pwm_oe_o                 = '0;
     assign jtag_tdo_o               = 1'b0;
     assign dmactive_o               = 1'b0;
     assign debug_req_o              = 1'b0;
@@ -1681,6 +1683,7 @@ module soc_top #(
       .apb_req_i (timer_apb_req),
       .apb_rsp_o (timer_apb_rsp),
       .pwm_o,
+      .pwm_oe_o,
       .irq_o     (timer_irq)
     );
 

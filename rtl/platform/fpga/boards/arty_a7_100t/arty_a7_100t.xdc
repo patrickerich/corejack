@@ -88,6 +88,23 @@ set_property IOSTANDARD LVCMOS33 [get_ports {i2c_scl i2c_sda i2c_scl_pup i2c_sda
 set_false_path -from [get_ports {i2c_scl i2c_sda}]
 set_false_path -to [get_ports {i2c_scl i2c_sda i2c_scl_pup i2c_sda_pup}]
 
+# PWM. The outputs come from flip-flops, and nothing samples them with the SoC
+# clock, so the ports have no timing requirement. A pin is only driven while its
+# timer is in PWM mode; until then the pull-down keeps it low.
+# PWM 0-3: Pmod JC pins 1-4.
+set_property PACKAGE_PIN U12 [get_ports {pwm_header[0]}]
+set_property PACKAGE_PIN V12 [get_ports {pwm_header[1]}]
+set_property PACKAGE_PIN V10 [get_ports {pwm_header[2]}]
+set_property PACKAGE_PIN V11 [get_ports {pwm_header[3]}]
+# PWM 0, 2 and 3 on the RGB LEDs: red and blue part of LD0, red part of LD1. PWM 1
+# shares the green part of LD0 with GPIO 16.
+set_property PACKAGE_PIN G6 [get_ports {rgb_led_r[0]}]
+set_property PACKAGE_PIN G3 [get_ports {rgb_led_r[1]}]
+set_property PACKAGE_PIN E1 [get_ports rgb_led_b]
+set_property IOSTANDARD LVCMOS33 [get_ports {pwm_header[*] rgb_led_r[*] rgb_led_b}]
+set_property PULLTYPE PULLDOWN [get_ports {pwm_header[*]}]
+set_false_path -to [get_ports {pwm_header[*] rgb_led_r[*] rgb_led_b}]
+
 # USB-UART bridge. uart_rxd_out is the FPGA TX; uart_txd_in is the FPGA RX.
 set_property PACKAGE_PIN D10 [get_ports uart_tx]
 set_property PACKAGE_PIN A9 [get_ports uart_rx]

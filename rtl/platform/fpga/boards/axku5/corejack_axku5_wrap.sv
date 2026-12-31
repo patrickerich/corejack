@@ -28,6 +28,7 @@ module corejack_axku5_wrap #(
   // they are bidirectional.
   inout  wire  [2:0] i2c_scl,
   inout  wire  [2:0] i2c_sda,
+  output logic [3:0] pwm_header,  // PWM: J8 pins 17-20
   output logic       uart_tx,
   input  logic       uart_rx,
   input  logic       jtag_tck,
@@ -49,6 +50,7 @@ module corejack_axku5_wrap #(
   localparam int unsigned NumSpiCs = 2;
   // Pin pairs that together form the I2C bus.
   localparam int unsigned NumI2cPairs = 3;
+  localparam int unsigned NumTimers = 4;
 
   logic clk_in_200;
   logic clk_in_200_buf;
@@ -72,6 +74,8 @@ module corejack_axku5_wrap #(
   logic [NumI2cPairs-1:0] i2c_sda_in;
   logic i2c_scl_oe;
   logic i2c_sda_oe;
+  logic [NumTimers-1:0] pwm;
+  logic [NumTimers-1:0] pwm_oe;
   logic [NumSpiCs-1:0] soc_spi_cs;
   logic soc_spi_sck;
   logic soc_spi_mosi;
@@ -139,6 +143,7 @@ module corejack_axku5_wrap #(
     .RamWords         (RamWords),
     .NumGpio          (NumGpio),
     .NumSpiCs         (NumSpiCs),
+    .NumTimers        (NumTimers),
     .MemImpl          (mem_ss_pkg::MemImplXilinx)
   ) i_soc_top (
     .clk_i                  (core_clk),
@@ -158,7 +163,8 @@ module corejack_axku5_wrap #(
     .i2c_scl_oe_o           (i2c_scl_oe),
     .i2c_sda_i              (&i2c_sda_in),
     .i2c_sda_oe_o           (i2c_sda_oe),
-    .pwm_o                  (),
+    .pwm_o                  (pwm),
+    .pwm_oe_o               (pwm_oe),
     .jtag_tck_i             (jtag_tck),
     .jtag_tms_i             (jtag_tms),
     .jtag_trst_ni           (jtag_trst_n),
@@ -208,6 +214,15 @@ module corejack_axku5_wrap #(
       .O  (i2c_sda_in[i]),
       .T  (~i2c_sda_oe),
       .IO (i2c_sda[i])
+    );
+  end
+
+  // PWM header pins, driven only while the timer is in PWM mode.
+  for (genvar i = 0; i < NumTimers; i++) begin : gen_pwm_header
+    OBUFT i_obuft (
+      .I (pwm[i]),
+      .T (~pwm_oe[i]),
+      .O (pwm_header[i])
     );
   end
 
